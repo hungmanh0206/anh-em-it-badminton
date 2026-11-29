@@ -124,6 +124,32 @@
   cursor: pointer;
 }
 
+/* Options with an icon (member avatars): icon and name on one line; options without one keep the icon's space so
+   every name lines up. */
+.glass-select-list li[data-icons] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  padding-left: 8px;
+}
+
+.glass-select-icon {
+  display: inline-flex;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+}
+
+.glass-select-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .glass-select-list li.is-active {
   background: var(--bar-track);
 }

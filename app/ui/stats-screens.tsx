@@ -261,11 +261,12 @@ export function StatsScreen({ data, error, meId, avatar, onOpenMember }: Common)
   const memberId = member && model.byId.has(member) ? member : null;
   const avatarOf = (id: string, size: AvatarSize = "sm") => { const m = model.byId.get(id); return m ? avatar(m, size) : null; };
   const pairName = (q: { ids: string[] }) => q.ids.map(model.nameOf).join(" + ");
-  const plainOptions = () => [...model.active].sort((x, y) => (x.id === me ? -1 : y.id === me ? 1 : collator.compare(x.name, y.name))).map((m) => ({ value: m.id, label: m.name }));
+  // Member pickers show each member's avatar next to their name in the list.
+  const plainOptions = () => [...model.active].sort((x, y) => (x.id === me ? -1 : y.id === me ? 1 : collator.compare(x.name, y.name))).map((m) => ({ value: m.id, label: m.name, icon: avatarOf(m.id) }));
   const memberOptions = (withAll: boolean) => [
     ...(withAll ? [{ value: "", label: "Cả CLB" }] : []),
-    ...(me ? [{ value: me, label: `${model.nameOf(me)} (tôi)` }] : []),
-    ...model.active.filter((m) => m.id !== me).sort((x, y) => collator.compare(x.name, y.name)).map((m) => ({ value: m.id, label: m.name })),
+    ...(me ? [{ value: me, label: `${model.nameOf(me)} (tôi)`, icon: avatarOf(me) }] : []),
+    ...model.active.filter((m) => m.id !== me).sort((x, y) => collator.compare(x.name, y.name)).map((m) => ({ value: m.id, label: m.name, icon: avatarOf(m.id) })),
   ];
   const rangeSelect = <GlassSelect value={rangeOk} options={model.rangeOptions} onChange={(v) => { setRange(v); setAllPairs(false); setOpenPair(null); }} ariaLabel="Thời gian" />;
   // Tổng quan and Đối đầu have only the time field: on phones it sits beside the first block's title.
