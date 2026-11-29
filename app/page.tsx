@@ -1910,8 +1910,7 @@ function Results({ header, monthClosed, scenario, onEditingChange, matches, draw
   };
   const savedScore = (index: number): [string, string] => (confirmedMatches[index] ? scores[index] ?? ["", ""] : ["", ""]);
   return <section className="panel result-entry-panel combined-match-panel">{header}
-    <div className="panel-head"><div><h2>Lịch thi đấu</h2><SchedulePick scenario={scenario} /></div><span className="count-pill match-count-pill"><b>{confirmedCount}</b><small>/{matches.length} trận</small></span></div>
-    {monthClosed && <p className="match-closed-note" role="status">BXH {monthClosed.replace(/^Tháng/, "tháng")} đã chốt nên tỉ số chỉ còn để xem, không thể nhập, sửa hay xóa.</p>}
+    <div className="panel-head"><div><h2>Lịch thi đấu</h2><SchedulePick scenario={scenario} />{monthClosed && <p className="match-closed-line" role="status"><span className="ranking-closed-note" title="Tháng đã chốt BXH nên không thể nhập, sửa hay xóa tỉ số.">Đã chốt BXH {monthClosed.replace(/^Tháng (\d+), \d+$/, "tháng $1")} · chỉ xem tỉ số</span></p>}</div><span className="count-pill match-count-pill"><b>{confirmedCount}</b><small>/{matches.length} trận</small></span></div>
     <div className="result-list">{matches.map((match, i) => {
       const confirmed = Boolean(confirmedMatches[i]);
       const [scoreAText, scoreBText] = savedScore(i);

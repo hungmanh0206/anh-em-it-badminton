@@ -423,22 +423,9 @@
   text-align: center;
 }
 
-/* Step 3 of a session whose month is closed: scores can only be viewed. Same green chip as the ranking's note. */
-.match-closed-note {
-  justify-self: start;
-  width: fit-content;
-  max-width: 100%;
-  margin: 0 0 12px;
-  padding: 6px 12px;
-  border-radius: 12px;
-  background: rgba(34, 197, 94, 0.16);
-  color: #15803d;
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1.4;
-}
-
-:root[data-theme="dark"] .match-closed-note {
-  background: rgba(34, 197, 94, 0.2);
-  color: #86efac;
+/* Step 3 of a session whose month is closed: the ranking's "closed" chip, a line under the block title. */
+.match-closed-line .ranking-closed-note {
+  padding: 2px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
 }
