@@ -528,7 +528,12 @@ export async function GET(request: Request) {
     const finalSessionCompleted = finalSession?.status === "completed";
     const closed = Boolean(nextMonthRows && nextMonthRows > 0);
 
+    // The newest month with a ranking: after a month is closed this is the month it opened, so the month picker
+    // can offer it before the calendar gets there.
+    const latestRankingMonth = ((hallRankingData || []) as MonthlyResultRow[]).reduce((latest, row) => (row.month && row.month > latest ? row.month : latest), "");
+
     return Response.json({
+      latestRankingMonth,
       rankingRows,
       currentRankingRows,
       liveRankingRows,

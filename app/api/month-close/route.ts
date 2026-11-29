@@ -179,7 +179,7 @@ export async function POST(request: Request) {
       .upsert(nextMonthRows, { onConflict: "month,member_id" });
     if (createNextMonthError) throw createNextMonthError;
 
-    return Response.json({ ok: true, month, nextMonth, promotedCount: 4, memberCount: assignments.length });
+    return Response.json({ ok: true, month, nextMonth, promotedCount: ELO_LEVEL_ONE_SIZE, memberCount: assignments.length });
   } catch (error) {
     return jsonError(error);
   }

@@ -56,6 +56,7 @@ type FormByUsername = Record<string, FormResult[]>;
 // One month in the Hall of Fame, as sent by /api/app-data: its label and top three (newest month first).
 type HallOfFameEntry = { month: string; label: string; rows: RankingRow[] };
 type AppDataCachePayload = RankingCachePayload & {
+  latestRankingMonth?: string;
   hallOfFame?: HallOfFameEntry[];
   cardArt?: Record<string, string | null>;
   eloRows: EloRankingRow[];
@@ -484,6 +485,7 @@ export default function Home() {
   const [rankingRefreshTick, setRankingRefreshTick] = useState(0);
   const [historyRefreshTick, setHistoryRefreshTick] = useState(0);
   const [monthCloseStatus, setMonthCloseStatus] = useState<MonthCloseStatus | null>(null);
+  const [latestDataMonthKey, setLatestDataMonthKey] = useState<string | null>(null);
   const [monthCloseNotice, setMonthCloseNotice] = useState("");
   const [closingMonth, setClosingMonth] = useState(false);
   const currentDateLabel = now.toLocaleDateString("vi-VN", {
@@ -501,7 +503,10 @@ export default function Home() {
   const sessionMonthKey = localDateKey(sessionMonthStart);
   const sessionMonthLabel = monthLabel(sessionMonthStart);
   const previousMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const latestRankingMonth = sessionMonthStart > currentMonthStart ? sessionMonthStart : currentMonthStart;
+  // The month picker runs to the newest of: this month, the home session's month, and the newest month with a ranking
+  // (the month a close has just opened, before the calendar reaches it).
+  const latestDataMonthStart = latestDataMonthKey ? monthStartFromKey(latestDataMonthKey) : null;
+  const latestRankingMonth = [sessionMonthStart, latestDataMonthStart].reduce<Date>((latest, date) => (date && date > latest ? date : latest), currentMonthStart);
   const rankingMonthCount = (latestRankingMonth.getFullYear() - firstRankingMonth.getFullYear()) * 12 + latestRankingMonth.getMonth() - firstRankingMonth.getMonth() + 1;
   const rankingMonthOptions = recentMonthStarts(latestRankingMonth, rankingMonthCount).map(monthLabel);
   const previousMonthKey = localDateKey(previousMonthStart);
@@ -935,6 +940,7 @@ export default function Home() {
         setRankingFormByUsername(payload.rankingFormByUsername || payload.formByUsername || {});
         setHistorySessions(payload.historySessions);
         setMonthCloseStatus(payload.monthCloseStatus);
+        if (payload.latestRankingMonth) setLatestDataMonthKey(payload.latestRankingMonth);
       };
       if (useAggregatedAppData) {
         const cached = readBrowserCache<AppDataCachePayload>(appDataCacheKey, instantCacheTtlMs);
