@@ -25,7 +25,10 @@ import { MEMBER_PASSWORD_MIN, usernameFromName } from "@/lib/member-username";
 import { isScoreText, mergeSavedScores, SCORE_FORMAT_ERROR, scoreEntryError } from "@/lib/score-input";
 
 type MemberRole = "admin" | "sub-admin" | "member";
-type Member = { name: string; initials: string; level: 1 | 2; color: string; present: boolean; username: string; password: string; role?: MemberRole; responded?: boolean };
+// level: the member's Level in the session the home screen shows (fixed when that session was created; it drives the
+// draw and the schedule). liveLevel: the Level right now from ELO, for pages about the club (rules, library, members).
+type Member = { name: string; initials: string; level: 1 | 2; liveLevel?: 1 | 2; color: string; present: boolean; username: string; password: string; role?: MemberRole; responded?: boolean };
+const liveLevelOf = (member: Member) => member.liveLevel ?? member.level;
 type RankingRow = { username?: string; name: string; initials: string; level: number; points: number; pointsWon: number; pointsLost: number; pointDiff: number; matches: number; color: string; placeholder?: boolean };
 type EloRankingRow = { memberId: string; username: string; name: string; initials: string; level: number; eloRating: number; rank: number; matches: number; color: string };
 type EloStatus = { source: "database" | "calculated" | "unavailable"; processedMatches: number; message: string };
@@ -592,7 +595,7 @@ export default function Home() {
         const base = previous.find((member) => member.username === profile.username);
         const member = memberFromProfile({ ...profile, level: attendance.level_at_time ?? profile.level }, base);
         if (attendance.choice === "attending" && typeof attendance.drawn_number === "number") nextDrawn[member.name] = attendance.drawn_number;
-        return { ...member, present: attendance.choice === "attending", responded: attendance.choice !== "pending" };
+        return { ...member, liveLevel: Number(profile.level) === 1 ? 1 as const : 2 as const, present: attendance.choice === "attending", responded: attendance.choice !== "pending" };
       }));
     });
     setDrawn(nextDrawn);
@@ -1652,7 +1655,7 @@ function Rules({ members }: { members: Member[] }) {
     level,
     title: level === 1 ? `Top ${ELO_LEVEL_ONE_SIZE} ELO` : "Còn lại",
     note: level === 1 ? "Nhóm có ELO cao nhất tại thời điểm hiện hành." : "Nhóm còn lại theo BXH ELO; tự cập nhật khi ELO thay đổi.",
-    names: members.filter((member) => member.level === level).map((member) => member.name),
+    names: members.filter((member) => liveLevelOf(member) === level).map((member) => member.name),
   }));
 
   return <section className="rules-page">
@@ -1757,7 +1760,7 @@ function Rules({ members }: { members: Member[] }) {
 function ScheduleLibrary({ scenarios, members }: { scenarios: ScheduleScenario[]; members: Member[] }) {
   const [participantFilter, setParticipantFilter] = useState<ParticipantCount>(5);
   // A mix is possible only with enough members of each Level (Level 1 = top ELO_LEVEL_ONE_SIZE ELO, the rest Level 2).
-  const clubLevel1 = members.filter((member) => member.level === 1).length;
+  const clubLevel1 = members.filter((member) => liveLevelOf(member) === 1).length;
   const clubLevel2 = members.length - clubLevel1;
   const isAvailable = (scenario: ScheduleScenario) => scenario.participantCount === 5
     ? members.length >= 5
@@ -2916,7 +2919,7 @@ function Members({ canManage, members, onOpenMember, onAvatarUpdated, onCardArtU
     .trim();
   const normalizedSearch = normalizeSearch(searchTerm);
   const visibleMembers = normalizedSearch
-    ? members.filter((member) => normalizeSearch(`${member.name} ${member.username} ${member.initials} ${memberRoleLabel(member.role)} level ${member.level} l${member.level}`).includes(normalizedSearch))
+    ? members.filter((member) => normalizeSearch(`${member.name} ${member.username} ${member.initials} ${memberRoleLabel(member.role)} level ${liveLevelOf(member)} l${liveLevelOf(member)}`).includes(normalizedSearch))
     : members;
   useEffect(() => {
     let pointerDownTarget: EventTarget | null = null;
@@ -3103,7 +3106,7 @@ function Members({ canManage, members, onOpenMember, onAvatarUpdated, onCardArtU
       </div>
       {roleNotice && <div className="member-role-notice">{roleNotice}</div>}
       {visibleMembers.length === 0 ? <div className="member-table"><div className="empty-ranking">Không tìm thấy thành viên phù hợp với “{searchTerm}”.</div></div> : viewMode === "list" ? <div className="member-table">{visibleMembers.map((member) => <div key={member.username}>
-        <button type="button" className="person member-person-btn" aria-label={`Xem thông tin ${member.name}`} onClick={() => onOpenMember(member.username)}><div className={avatarClassName("avatar", member)} style={avatarStyle(member)}>{member.initials}</div><div><b>{member.name}{effectiveRole(member.role) !== "member" && <span className={"member-card-role " + effectiveRole(member.role)}>{effectiveRole(member.role) === "admin" ? "Admin" : "Sub-admin"}</span>}</b><small>{canManage ? `@${member.username}` : `Level ${member.level}`}</small></div></button>
+        <button type="button" className="person member-person-btn" aria-label={`Xem thông tin ${member.name}`} onClick={() => onOpenMember(member.username)}><div className={avatarClassName("avatar", member)} style={avatarStyle(member)}>{member.initials}</div><div><b>{member.name}{effectiveRole(member.role) !== "member" && <span className={"member-card-role " + effectiveRole(member.role)}>{effectiveRole(member.role) === "admin" ? "Admin" : "Sub-admin"}</span>}</b><small>{canManage ? `@${member.username}` : `Level ${liveLevelOf(member)}`}</small></div></button>
         <span className="status">● Hoạt động</span>
         {canManage && memberMenu(member)}
       </div>)}</div> : <div className="member-cards">{visibleMembers.map((member) => {
