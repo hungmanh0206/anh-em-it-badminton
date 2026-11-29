@@ -277,6 +277,8 @@
   display: grid;
   justify-items: center;
   gap: 2px;
+  /* The label sizes itself to the tile (cqi below). */
+  container-type: inline-size;
   padding: 10px 6px;
   border-radius: 14px;
   background: var(--cc-tile);
@@ -290,12 +292,16 @@
   line-height: 1.1;
 }
 
+/* Labels stay on one line: full size when the tile has room, otherwise just small enough for the longest label
+   ("Hiệu số", about 5.6em wide in capitals with this spacing) to fit the tile. */
 .cc-stats small {
+  max-width: 100%;
   color: var(--cc-sub);
-  font-size: 10.5px;
+  font-size: clamp(8px, calc((100cqi - 2px) / 5.6), var(--cc-label-size, 10.5px));
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 /* No celebration picture: the content takes the whole card. */
@@ -437,7 +443,7 @@
   }
 
   .cc-stats small {
-    font-size: 9px;
+    --cc-label-size: 9px;
   }
 
   .cc-figure {
