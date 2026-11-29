@@ -173,7 +173,9 @@ function useModel(data: StatsPayload | null) {
     const byId = new Map(data.members.map((m) => [m.id, m]));
     const nameOf = (id: string) => byId.get(id)?.name ?? "Thành viên cũ";
     const months = monthsWithMatches(data.matches);
-    const rangeOptions = [{ value: "month", label: "Tháng này" }, { value: "3m", label: "3 tháng" }, { value: "all", label: "Từ đầu" }, ...months.map((ym: string) => ({ value: `m-${ym}`, label: `Tháng ${Number(ym.slice(5))}, ${ym.slice(0, 4)}` }))];
+    // Time filter: everything, or one month with scored matches (newest first). A choice saved before ("month", "3m")
+    // is not in the list any more and falls back to "all".
+    const rangeOptions = [{ value: "all", label: "Tất cả" }, ...months.map((ym: string) => ({ value: `m-${ym}`, label: `Tháng ${Number(ym.slice(5))}, ${ym.slice(0, 4)}` }))];
     const active = data.members.filter((m) => m.active);
     const eloRank = [...active].sort((a, b) => b.elo - a.elo);
     return { byId, nameOf, rangeOptions, active, eloRank };
@@ -238,7 +240,7 @@ export function StatsScreen({ data, error, meId, avatar, onOpenMember }: Common)
   const model = useModel(data);
   const prefs = useMemo(() => (typeof window === "undefined" ? {} : readPrefs()), []);
   const [section, setSection] = useState<Section>(prefs.section ?? "tong-quan");
-  const [range, setRange] = useState(prefs.range ?? "3m");
+  const [range, setRange] = useState(prefs.range ?? "all");
   const [member, setMember] = useState<string | null>(prefs.member ?? null);
   const [person, setPerson] = useState<string | null>(prefs.person ?? null);
   const [vs, setVs] = useState<{ a: string | null; b: string | null }>({ a: null, b: null });
@@ -252,7 +254,7 @@ export function StatsScreen({ data, error, meId, avatar, onOpenMember }: Common)
 
   if (error) return <Empty>{error}</Empty>;
   if (!data || !model) return <div className="st-loading" aria-busy="true">Đang tải số liệu…</div>;
-  const rangeOk = model.rangeOptions.some((o) => o.value === range) ? range : "3m";
+  const rangeOk = model.rangeOptions.some((o) => o.value === range) ? range : "all";
   const rangeLabel = model.rangeOptions.find((o) => o.value === rangeOk)?.label ?? "";
   const { matches, sessions } = inRange(data, rangeOk);
   const st = analyze(matches) as Stats;
@@ -278,7 +280,7 @@ export function StatsScreen({ data, error, meId, avatar, onOpenMember }: Common)
   const tools = <div className="st-tools-right">{rangeSelect}{memberSelect}</div>;
 
   let body: ReactNode;
-  if (!matches.length) body = <section className="panel st-panel"><div className="st-body st-top"><Empty>Chưa có trận nào có tỉ số trong khoảng thời gian này. Chọn “Từ đầu” hoặc một tháng khác.</Empty></div></section>;
+  if (!matches.length) body = <section className="panel st-panel"><div className="st-body st-top"><Empty>Chưa có trận nào có tỉ số trong khoảng thời gian này. Chọn “Tất cả” hoặc một tháng khác.</Empty></div></section>;
   else if (section === "tong-quan") {
     const hl = highlights(st, model.nameOf, pairName, collator);
     const shown = eloIds ?? model.eloRank.slice(0, 5).map((m) => m.id);
@@ -411,7 +413,7 @@ export function StatsScreen({ data, error, meId, avatar, onOpenMember }: Common)
 export function MemberStatsPage({ data, error, meId, avatar, onOpenMember, memberId, backLabel, onBack }: Common & { memberId: string; backLabel: string; onBack: () => void }) {
   const model = useModel(data);
   const prefs = useMemo(() => (typeof window === "undefined" ? {} : readPrefs()), []);
-  const [range, setRange] = useState(prefs.range ?? "3m");
+  const [range, setRange] = useState(prefs.range ?? "all");
   const [allMates, setAllMates] = useState(false);
   const [allOpps, setAllOpps] = useState(false);
   const grown = useGrown();
@@ -420,7 +422,7 @@ export function MemberStatsPage({ data, error, meId, avatar, onOpenMember, membe
   if (!data || !model) return <>{back}<div className="st-loading" aria-busy="true">Đang tải số liệu…</div></>;
   const member = model.byId.get(memberId);
   if (!member) return <>{back}<Empty>Không tìm thấy thành viên này.</Empty></>;
-  const rangeOk = model.rangeOptions.some((o) => o.value === range) ? range : "3m";
+  const rangeOk = model.rangeOptions.some((o) => o.value === range) ? range : "all";
   const rangeLabel = model.rangeOptions.find((o) => o.value === rangeOk)?.label ?? "";
   const { matches, sessions } = inRange(data, rangeOk);
   const st = analyze(matches) as Stats;
