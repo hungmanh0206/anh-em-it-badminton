@@ -149,20 +149,23 @@ button.st-hl:not(#_):not(#_):hover { box-shadow: var(--glass-lift); translate: 0
 .st-rows-head, .st-row:not(#_):not(#_) { display: grid; grid-template-columns: minmax(0, 1fr) 64px 92px 150px 72px 64px; align-items: center; gap: 12px; }
 .st-rows.four .st-rows-head, .st-rows.four .st-row:not(#_):not(#_) { grid-template-columns: minmax(0, 1fr) 48px 84px 132px 64px; }
 .st-rows-head { padding: 0 14px; color: var(--st-faint); font-size: 10px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
-.st-rows-head > * { text-align: right; }
+/* Number columns: title and values centred in the column; the first column (pair / member) stays left. */
+.st-rows-head > * { text-align: center; }
 .st-rows-head > :first-child { text-align: left; }
-.st-rows-head > span { display: flex; justify-content: flex-end; }
+.st-rows-head > span { display: flex; justify-content: center; }
 .st-rows-head > span:first-child { justify-content: flex-start; }
-.st-rows-head button:not(#_):not(#_) { display: inline-flex; align-items: center; justify-content: flex-end; min-height: 32px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.st-rows-head button:not(#_):not(#_) { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .st-rows-head button:not(#_):not(#_):hover { color: var(--bar-text); }
-.st-rows-head [aria-sort="descending"] > button::after { content: " ↓"; color: var(--bar-accent); }
-.st-rows-head [aria-sort="ascending"] > button::after { content: " ↑"; color: var(--bar-accent); }
-.st-row:not(#_):not(#_) { width: 100%; min-height: 52px; margin: 0; padding: 0 14px; border: 0; border-radius: 14px; background: var(--glass-card); box-shadow: none; color: var(--bar-text); font: inherit; font-size: 13.5px; text-align: right; cursor: pointer; transition: background-color 160ms ease; }
+/* The sort arrow hangs just after the title, outside it, so the title stays centred over its column. */
+.st-rows-head [aria-sort] > button:not(#_):not(#_) { position: relative; }
+.st-rows-head [aria-sort="descending"] > button::after { content: "↓"; position: absolute; left: calc(100% + 3px); color: var(--bar-accent); }
+.st-rows-head [aria-sort="ascending"] > button::after { content: "↑"; position: absolute; left: calc(100% + 3px); color: var(--bar-accent); }
+.st-row:not(#_):not(#_) { width: 100%; min-height: 52px; margin: 0; padding: 0 14px; border: 0; border-radius: 14px; background: var(--glass-card); box-shadow: none; color: var(--bar-text); font: inherit; font-size: 13.5px; text-align: center; cursor: pointer; transition: background-color 160ms ease; }
 .st-row:not(#_):not(#_):hover, .st-row.open:not(#_):not(#_) { background: color-mix(in srgb, var(--glass-card) 60%, var(--st-gold-soft)); }
 .st-row.thin:not(#_):not(#_) { opacity: 0.6; }
 .st-row .st-who { font-size: 14px; text-align: left; }
 .st-lbl { display: none; }
-.st-rate { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.st-rate { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .st-track { width: 72px; height: 8px; border-radius: 999px; background: var(--st-track); overflow: hidden; }
 .st-fill { display: block; width: calc(var(--v, 0) * 1%); height: 100%; border-radius: inherit; background: var(--st-win); transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
 .st-fill.low { background: var(--st-lose); }
