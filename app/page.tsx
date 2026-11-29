@@ -19,7 +19,7 @@ import { Toast, useToast } from "@/app/ui/toast";
 import { supabase } from "@/lib/supabase";
 import { homeSessionDateKey, isCheckinWindowOpenForDate, scoreGraceSessionDateKey, sessionDatesOfMonth, sessionStateForDate, sessionWeekdayLabel, sessionWeekInMonth } from "@/lib/session-dates";
 import { reorderMatchesForRest } from "@/lib/schedule-reorder";
-import { drawSlotsForLevel, isDrawSlotValid, LEVEL_TWO_FIRST_SLOT, levelTwoFirstSlotFor } from "@/lib/draw-reassign";
+import { drawSlotsForLevel, isDrawSlotValid, LEVEL_RULES_FROM, LEVEL_TWO_FIRST_SLOT, levelTwoFirstSlotFor } from "@/lib/draw-reassign";
 import { ELO_LEVEL_ONE_SIZE } from "@/lib/elo/constants";
 import { MEMBER_PASSWORD_MIN, usernameFromName } from "@/lib/member-username";
 import { isScoreText, mergeSavedScores, SCORE_FORMAT_ERROR, scoreEntryError } from "@/lib/score-input";
@@ -207,6 +207,25 @@ const scheduleScenarios: ScheduleScenario[] = [
   makeScheduleScenario(9, 5, schedule([[7, 8, 9, 10], [7, 9, 8, 10], [2, 7, 5, 8], [1, 7, 2, 9], [3, 8, 4, 10], [4, 9, 5, 10], [1, 2, 3, 4], [1, 3, 2, 5], [1, 4, 3, 5]])),
   makeScheduleScenario(9, 6, schedule([[2, 7, 6, 8], [3, 7, 4, 9], [4, 8, 6, 9], [1, 2, 3, 4], [6, 7, 5, 9], [1, 7, 2, 8], [1, 3, 5, 6], [5, 8, 3, 9], [1, 5, 2, 4]])),
   makeScheduleScenario(10, 6, schedule([[7, 9, 8, 10], [7, 10, 8, 9], [1, 7, 4, 9], [4, 8, 5, 9], [2, 8, 3, 10], [3, 7, 6, 10], [1, 4, 2, 5], [2, 3, 5, 6], [1, 6, 4, 5], [1, 2, 3, 6]])),
+  // Only reachable once the club has 11 members (6 Level 1 + 5 Level 2). The first four are the legacy schedules of the
+  // same Level mix, with the Level 2 numbers moved up by 2; 10 people 5 + 5 and 11 people 6 + 5 are new.
+  makeScheduleScenario(6, 1, schedule([[1,  7,  8,  9],  [1,  8,  10,  11],  [7,  10,  9,  11],  [1,  10,  7,  9],  [1,  9,  8,  11],  [7,  11,  8,  10]]), relaxedOneLevel1),
+  makeScheduleScenario(7, 2, schedule([[1,  7,  2,  8],  [7,  9,  10,  11],  [1,  8,  2,  9],  [1,  10,  2,  11],  [7,  8,  9,  10],  [1,  11,  2,  7],  [8,  10,  9,  11]])),
+  makeScheduleScenario(8, 3, schedule([[1,  8,  2,  11],  [1,  9,  3,  10],  [2,  10,  3,  11],  [7,  8,  9,  10],  [1,  10,  2,  7],  [1,  11,  3,  8],  [2,  9,  3,  7],  [7,  9,  8,  11]])),
+  makeScheduleScenario(9, 4, schedule([[1,  2,  3,  4],  [1,  3,  2,  4],  [1,  8,  2,  11],  [1,  7,  3,  8],  [2,  9,  4,  10],  [3,  10,  4,  11],  [7,  8,  9,  10],  [7,  9,  8,  11],  [7,  10,  9,  11]])),
+  // 10 people 5 + 5 with nobody on two matches in a row is only possible with every match Level 1 + Level 2 against
+  // Level 1 + Level 2 (a Level 1 + Level 1 match leaves only one Level 1 free for the next match).
+  makeScheduleScenario(10, 5, schedule([[1,  8,  2,  9],  [3,  7,  4,  10],  [1,  9,  5,  11],  [2,  8,  3,  10],  [1,  11,  5,  7],  [2,  10,  4,  9],  [1,  7,  3,  11],  [4,  8,  5,  10],  [2,  7,  3,  9],  [4,  11,  5,  8]])),
+  makeScheduleScenario(11, 6, schedule([[3,  11,  5,  9],  [1,  9,  3,  8],  [2,  9,  6,  7],  [4,  9,  6,  8],  [1,  4,  3,  6],  [2,  8,  4,  11],  [2,  7,  3,  10],  [1,  7,  5,  10],  [1,  2,  5,  6],  [4,  10,  5,  11],  [7,  10,  8,  11]])),
+  // Only reachable once the club has 12 members (6 Level 1 + 6 Level 2): legacy schedules moved up as above, and new
+  // ones for 11 people 5 + 6 and 12 people 6 + 6.
+  makeScheduleScenario(6, 0, schedule([[7,  8,  9,  10],  [7,  9,  11,  12],  [7,  11,  8,  10],  [9,  12,  10,  11],  [7,  12,  8,  9],  [8,  11,  10,  12]])),
+  makeScheduleScenario(7, 1, schedule([[1,  7,  8,  9],  [1,  8,  10,  11],  [7,  9,  11,  12],  [1,  10,  7,  12],  [8,  11,  10,  12],  [1,  9,  8,  10],  [7,  11,  9,  12]]), relaxedOneLevel1),
+  makeScheduleScenario(8, 2, schedule([[1,  7,  2,  8],  [1,  10,  2,  11],  [1,  9,  2,  12],  [1,  11,  2,  10],  [7,  8,  9,  12],  [7,  9,  8,  12],  [7,  12,  10,  11],  [8,  10,  9,  11]])),
+  makeScheduleScenario(9, 3, schedule([[1,  8,  2,  12],  [1,  9,  3,  10],  [2,  10,  3,  12],  [7,  8,  9,  10],  [1,  12,  3,  11],  [1,  7,  2,  8],  [7,  9,  11,  12],  [2,  11,  3,  9],  [7,  11,  8,  10]])),
+  makeScheduleScenario(10, 4, schedule([[1,  3,  2,  4],  [1,  4,  2,  3],  [1,  7,  3,  10],  [2,  10,  3,  11],  [2,  8,  4,  9],  [1,  9,  4,  12],  [7,  10,  8,  11],  [8,  9,  11,  12],  [7,  12,  10,  11],  [7,  8,  9,  12]])),
+  makeScheduleScenario(11, 5, schedule([[3,  9,  4,  12],  [1,  9,  3,  7],  [3,  12,  4,  8],  [7,  8,  9,  11],  [8,  10,  11,  12],  [1,  12,  3,  11],  [1,  11,  2,  9],  [1,  4,  2,  5],  [2,  7,  5,  10],  [2,  10,  5,  8],  [4,  10,  5,  7]])),
+  makeScheduleScenario(12, 6, schedule([[1,  8,  6,  7],  [7,  9,  10,  11],  [2,  12,  3,  7],  [4,  11,  6,  10],  [1,  12,  2,  10],  [5,  7,  6,  12],  [3,  12,  5,  9],  [4,  8,  6,  9],  [1,  3,  2,  4],  [3,  11,  5,  8],  [8,  11,  9,  10],  [1,  2,  4,  5]])),
 ];
 // Sessions before LEVEL_RULES_FROM (top 4 ELO = Level 1, Level 2 draws from 5), kept exactly as they were played.
 const legacyScheduleScenarios: ScheduleScenario[] = [
@@ -1624,6 +1643,9 @@ function Schedule({ header, members, onEditingChange, scenario, drawn, scores, s
     <LiveRankingSnapshot rows={rankingRows} month={rankingMonth} />
   </>;
 }
+// "2026-12-05" -> "05/12/2026": the first session played under the current Level rules.
+const levelRulesFromLabel = LEVEL_RULES_FROM.split("-").reverse().join("/");
+
 function Rules({ members }: { members: Member[] }) {
   // Grouped by the live level (top ELO_LEVEL_ONE_SIZE ELO = Level 1), so the list never goes stale.
   const levelGroups = ([1, 2] as const).map((level) => ({
@@ -1646,7 +1668,7 @@ function Rules({ members }: { members: Member[] }) {
       <h2 className="rules-section-title" id="rules-process-title">Quy trình tham gia</h2>
       <ol className="rules-steps">
         <li><span className="rules-step-no">01</span><div><h3>Điểm danh</h3><p>Thành viên xác nhận tham gia hoặc không tham gia trước khi lập lịch.</p></div></li>
-        <li><span className="rules-step-no">02</span><div><h3>Chọn số</h3><p>Buổi 5 người chọn số 1–5 không phân Level; từ 6 người trở lên, Level 1 nhận số từ 1 và Level 2 nhận số từ {LEVEL_TWO_FIRST_SLOT} trở đi, mỗi Level đúng bằng số người tham gia (ví dụ đủ {ELO_LEVEL_ONE_SIZE} người Level 1 thì bốc 1–{ELO_LEVEL_ONE_SIZE}, vắng 1 người thì không có số {ELO_LEVEL_ONE_SIZE}).</p></div></li>
+        <li><span className="rules-step-no">02</span><div><h3>Chọn số</h3><p>Buổi 5 người chọn số 1–5, không phân Level. Từ 6 người trở lên, Level 1 bốc từ số 1 và Level 2 bốc từ số {LEVEL_TWO_FIRST_SLOT}; mỗi Level có đúng bằng số người tham gia, ai vắng thì bỏ số cuối của Level đó. Ví dụ đủ {ELO_LEVEL_ONE_SIZE} người Level 1 bốc 1–{ELO_LEVEL_ONE_SIZE}, vắng 1 người thì không có số {ELO_LEVEL_ONE_SIZE}; 3 người Level 2 bốc {LEVEL_TWO_FIRST_SLOT}–{LEVEL_TWO_FIRST_SLOT + 2}.</p></div></li>
         <li><span className="rules-step-no">03</span><div><h3>Thi đấu & nhập điểm</h3><p>Admin xác nhận từng trận, BXH tháng cập nhật ngay sau mỗi kết quả được lưu.</p></div></li>
       </ol>
     </section>
@@ -1660,7 +1682,8 @@ function Rules({ members }: { members: Member[] }) {
             <li>Thi đấu theo thể thức đánh đôi, mỗi trận gồm 2 người đấu với 2 người.</li>
             <li>Lịch đấu ưu tiên công bằng về số trận, đồng đội và đối thủ.</li>
             <li>Hạn chế tối đa việc trùng lặp cặp đấu trong cùng một buổi.</li>
-            <li>Phân nhóm Level dựa trên BXH ELO hiện hành để trận đấu vừa sức và hấp dẫn hơn.</li>
+            <li>Phân nhóm Level dựa trên BXH ELO hiện hành để trận đấu vừa sức và hấp dẫn hơn: <strong>{ELO_LEVEL_ONE_SIZE} thành viên ELO cao nhất là Level 1</strong>, các thành viên còn lại là Level 2.</li>
+            <li>Áp dụng từ buổi {levelRulesFromLabel}; các buổi trước đó giữ nguyên cách chia cũ (4 thành viên ELO cao nhất là Level 1) và kết quả đã lưu không thay đổi.</li>
           </ul>
         </div>
         <div className="rules-pane">
@@ -1684,7 +1707,7 @@ function Rules({ members }: { members: Member[] }) {
     <section className="rules-section" aria-labelledby="rules-schedule-title">
       <h2 className="rules-section-title" id="rules-schedule-title">Cấu trúc lịch đấu hằng tuần</h2>
       <div className="rules-pane rules-schedule">
-        <p className="rules-lead">Lịch chỉ được tạo khi có từ 5 thành viên tham gia. Với buổi 5 người, hệ thống dùng lịch riêng không phân Level; từ 6 người trở lên sẽ chọn thư viện lịch phù hợp theo tổng số người và số lượng Level 1 / Level 2 của buổi đó. Nếu một trường hợp không thể áp dụng đủ mọi quy tắc, lịch sẽ ưu tiên các điều kiện khả thi theo thứ tự: đủ 4 trận mỗi người, hạn chế lặp đồng đội, rồi mới đến cân bằng tuyệt đối theo level.</p>
+        <p className="rules-lead">Lịch chỉ được tạo khi có từ 5 thành viên tham gia. Với buổi 5 người, hệ thống dùng lịch riêng không phân Level; từ 6 người trở lên sẽ chọn thư viện lịch phù hợp theo tổng số người và số lượng Level 1 / Level 2 của buổi đó. Nếu một trường hợp không thể áp dụng đủ mọi quy tắc, lịch sẽ ưu tiên các điều kiện khả thi theo thứ tự: đủ 4 trận mỗi người, hạn chế lặp đồng đội, rồi mới đến cân bằng tuyệt đối theo level. Các trường hợp đó là buổi chỉ có 1 người Level 1 hoặc 1 người Level 2, và buổi 6 người gồm 3 Level 1 + 3 Level 2.</p>
         <div className="rules-match-types">
           <div><b><span className="level-one">Level 1</span> + <span className="level-one">Level 1</span></b><span className="rules-vs">VS</span><b><span className="level-one">Level 1</span> + <span className="level-one">Level 1</span></b></div>
           <div><b><span className="level-one">Level 1</span> + <span className="level-two">Level 2</span></b><span className="rules-vs">VS</span><b><span className="level-one">Level 1</span> + <span className="level-two">Level 2</span></b></div>

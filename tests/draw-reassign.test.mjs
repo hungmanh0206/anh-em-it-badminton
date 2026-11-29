@@ -80,7 +80,9 @@ test("sessions before LEVEL_RULES_FROM keep the old draw rules, later ones use 6
   assert.deepEqual(drawSlotsForLevel(2, 6, 4, 10, LEVEL_RULES_FROM), [7, 8, 9, 10]);
   assert.deepEqual(drawSlotsForLevel(1, 5, 4, 9, LEVEL_RULES_FROM), [1, 2, 3, 4, 5]);
   assert.deepEqual(drawSlotsForLevel(2, 6, 2, 8, LEVEL_RULES_FROM), [7, 8]);
-  assert.equal(hasScheduleScenario(8, 3, LEVEL_RULES_FROM), false);
+  // 7 Level 2 never happens under the new rules (at most 6, in a club of 12).
+  assert.equal(hasScheduleScenario(10, 3, LEVEL_RULES_FROM), false);
+  assert.equal(hasScheduleScenario(10, 3, before), true);
   assert.equal(hasScheduleScenario(8, 4, LEVEL_RULES_FROM), true);
   // Five attendees play without Levels under both.
   assert.deepEqual(drawSlotsForLevel(2, 2, 3, 5, LEVEL_RULES_FROM), [1, 2, 3, 4, 5]);

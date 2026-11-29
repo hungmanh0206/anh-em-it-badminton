@@ -49,6 +49,8 @@ const bestKnownMaxStreak = new Map([
   // Current rules: the same match sets as the legacy 6-0, 6-1 and 6-3 below with the Levels swapped.
   ["6-6L1-0L2", 3],
   ["6-5L1-1L2", 3],
+  ["6-0L1-6L2", 3],
+  ["6-1L1-5L2", 3],
   // 6 x L2: with every player on 4 matches, no repeated partners and each opponent pair
   // meeting at most 3 times, no match set can keep every streak at 2 (exhaustively checked).
   ["legacy:6-0L1-6L2", 3],
@@ -60,8 +62,9 @@ const bestKnownMaxStreak = new Map([
   ["legacy:10-3L1-7L2", 2],
 ]);
 
-// Current rules (6 Level 1 + 4 Level 2 in a club of 10): every attendance that can happen has exactly one schedule.
-const CURRENT_CASES = { 6: [2, 3, 4, 5, 6], 7: [3, 4, 5, 6], 8: [4, 5, 6], 9: [5, 6], 10: [6] };
+// Current rules (at most 6 Level 1 and 6 Level 2, up to a club of 12): every attendance that can happen has exactly
+// one schedule.
+const CURRENT_CASES = { 6: [0, 1, 2, 3, 4, 5, 6], 7: [1, 2, 3, 4, 5, 6], 8: [2, 3, 4, 5, 6], 9: [3, 4, 5, 6], 10: [4, 5, 6], 11: [5, 6], 12: [6] };
 
 test("current schedule library: one schedule per possible attendance, each a fair round", () => {
   const current = readScheduleScenarios().filter((scenario) => !scenario.legacy && scenario.participantCount !== 5);
