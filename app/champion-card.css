@@ -209,6 +209,8 @@
   justify-items: start;
   gap: 6px;
   min-width: 0;
+  /* The name sizes itself to this column's width (cqi below). */
+  container-type: inline-size;
 }
 
 /* A quiet label: gold letters on a frosted chip, the trophy leading. */
@@ -243,22 +245,24 @@
   background: linear-gradient(90deg, var(--cc-sub), transparent) bottom left / 100% 1px no-repeat;
 }
 
+/* The whole name always shows: its size is the card's (--cc-name-size) when the name fits, otherwise just small
+   enough for the name (--cc-name-len characters, set by the card) to fit the column on one line; below 22px it wraps
+   onto a second line instead of being cut. */
 .cc-name {
   max-width: 100%;
-  overflow: hidden;
   background: var(--cc-name);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   margin-left: -0.04em;
   padding: 0.04em 0.18em 0.1em 0.04em;
-  font-size: 46px;
+  font-size: clamp(22px, calc((100cqi - 4px) / (var(--cc-name-len, 8) * 0.62 + 0.25)), var(--cc-name-size, 46px));
   font-style: italic;
   font-weight: 900;
   letter-spacing: -0.02em;
   line-height: 1.12;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.18));
 }
 
@@ -349,7 +353,7 @@
   }
 
   .home-champion .cc-name {
-    font-size: 36px;
+    --cc-name-size: 36px;
   }
 
   .home-champion .cc-stats b {
@@ -416,7 +420,7 @@
   }
 
   .cc-name {
-    font-size: 28px;
+    --cc-name-size: 28px;
   }
 
   .cc-stats {

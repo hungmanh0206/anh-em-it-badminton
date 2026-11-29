@@ -2000,7 +2000,7 @@ function HomeChampionCard({ champion, monthLabel: label, onCelebrate }: { champi
       <span className="cc-text">
         <span className="cc-pill"><AppIcon name="trophy" />Nhà vô địch</span>
         <small className="cc-month">{month}</small>
-        <b className="cc-name">{champion.name}</b>
+        <b className="cc-name" style={{ ["--cc-name-len" as string]: [...champion.name].length } as CSSProperties}>{champion.name}</b>
       </span>
       <span className="cc-stats">
         <span><b>{champion.points}</b><small>Điểm</small></span>
