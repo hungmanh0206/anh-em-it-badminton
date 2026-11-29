@@ -1,4 +1,4 @@
-import { ELO_INITIAL_RATING } from "@/lib/elo/constants";
+import { ELO_INITIAL_RATING, ELO_LEVEL_ONE_SIZE } from "@/lib/elo/constants";
 import { isMissingEloFeature, snapshotEloMonthIfAvailable } from "@/lib/elo/server";
 import { jsonError, requireAdmin } from "@/lib/supabase-admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -78,7 +78,7 @@ async function loadEloLevelAssignments(admin: SupabaseClient, activeProfiles: Pr
     .map((row, index) => ({
       memberId: row.memberId,
       rank: index + 1,
-      nextLevel: index < 4 ? "1" as const : "2" as const,
+      nextLevel: index < ELO_LEVEL_ONE_SIZE ? "1" as const : "2" as const,
     }));
 }
 

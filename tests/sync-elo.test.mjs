@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { computeEloState, writeEloInApplication } from "../lib/elo/sync-elo.js";
 
-const profiles = () => ["a", "b", "c", "d", "e"].map((id) => ({ id, is_active: true, description: null, level: "2" }));
+const profiles = () => ["a", "b", "c", "d", "e", "f", "g", "h"].map((id) => ({ id, is_active: true, description: null, level: "2" }));
 // Timestamps change on every write; the rest of a row must not.
 const withoutTimes = (rows) => rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== "updated_at" && key !== "created_at")));
 const match = (id, matchNo, teamA, teamB, scoreA, scoreB) => ({ id, match_no: matchNo, team_a: teamA, team_b: teamB, score_a: scoreA, score_b: scoreB });
@@ -63,7 +63,7 @@ test("counts every scored, decided match, whatever its session's status (as migr
   assert.deepEqual([...new Set(state.history.map((row) => row.match_id))], ["m1", "m2", "m3", "m5"]);
   assert.equal(state.history.length, 16);
   // Doubles ELO is zero-sum, so the ratings still add up to everyone's start.
-  assert.ok(Math.abs(state.ratings.reduce((sum, row) => sum + row.elo_rating, 0) - 5000) < 0.001);
+  assert.ok(Math.abs(state.ratings.reduce((sum, row) => sum + row.elo_rating, 0) - 8000) < 0.001);
 });
 
 test("history rows chain: each player's next elo_before is their previous elo_after", () => {
@@ -85,12 +85,12 @@ test("a member added later starts from the ELO kept in their profile", () => {
   assert.equal(ratings.find((row) => row.member_id === "a").elo_rating, 1000);
 });
 
-test("top four by ELO are Level 1, inactive members get no level", () => {
+test("top six by ELO are Level 1, inactive members get no level", () => {
   const people = profiles();
   people[4].is_active = false;
   const { levels } = computeEloState({ profiles: people, sessions: sessions() });
-  assert.equal(levels.length, 4);
-  assert.ok(levels.every((row) => row.level === "1"));
+  assert.equal(levels.length, 7);
+  assert.equal(levels.filter((row) => row.level === "1").length, 6);
   assert.ok(!levels.some((row) => row.id === "e"));
 });
 
@@ -126,5 +126,5 @@ test("writes ratings, history and levels from the matches, and a second run chan
 test("without the ELO tables it still sets the levels", async () => {
   const tables = { profiles: profiles(), play_sessions: sessions() };
   await writeEloInApplication(fakeAdmin(tables, { missingEloTables: true }));
-  assert.equal(tables.profiles.filter((profile) => profile.level === "1").length, 4);
+  assert.equal(tables.profiles.filter((profile) => profile.level === "1").length, 6);
 });

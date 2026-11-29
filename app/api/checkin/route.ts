@@ -81,7 +81,7 @@ async function resetWorkflowAfterAttendanceChange(admin: SupabaseClient, session
     level: attendance.level_at_time ?? toProfile(attendance.profiles)?.level,
     drawnNumber: attendance.drawn_number,
     isActive: toProfile(attendance.profiles)?.is_active !== false,
-  })), { assignAll: scheduleWasOpen });
+  })), { assignAll: scheduleWasOpen, sessionDate: session.session_date });
   const canOpenDraw = allResponded && reassignmentPlan.canOpenDraw;
 
   const hadResults = await sessionHasResults(admin, session.id);

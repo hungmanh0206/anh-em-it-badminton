@@ -4,19 +4,20 @@ import test from "node:test";
 import { reorderMatchesForRest, summarizeMatchRestBalance } from "../lib/schedule-reorder.js";
 
 const pageSource = fs.readFileSync("app/page.tsx", "utf8");
-const scenarioRegex = /makeScheduleScenario\((\d+),\s*(\d+),\s*schedule\((\[[\s\S]*?\])\)(?:,\s*([^)]*?))?\)/g;
+// Current scenarios: Level 2 draws from 7. Legacy ones (sessions before LEVEL_RULES_FROM) pass LEGACY_FIRST_SLOT: from 5.
+const scenarioRegex = /makeScheduleScenario\((\d+),\s*(\d+),\s*schedule\((\[\[[^\n]*?\]\])(,\s*LEGACY_FIRST_SLOT)?\)/g;
 
-const matchTypeLabel = (team) => team.every((slot) => slot <= 4)
+const matchTypeLabel = (team, levelTwoFirstSlot) => team.every((slot) => slot < levelTwoFirstSlot)
   ? "L1 + L1"
-  : team.every((slot) => slot >= 5)
+  : team.every((slot) => slot >= levelTwoFirstSlot)
     ? "L2 + L2"
     : "L1 + L2";
 
-const schedule = (patterns) => patterns.map(([a1, a2, b1, b2, type]) => {
+const schedule = (patterns, levelTwoFirstSlot) => patterns.map(([a1, a2, b1, b2, type]) => {
   const teamA = [a1, a2];
   const teamB = [b1, b2];
-  const teamALabel = matchTypeLabel(teamA);
-  const teamBLabel = matchTypeLabel(teamB);
+  const teamALabel = matchTypeLabel(teamA, levelTwoFirstSlot);
+  const teamBLabel = matchTypeLabel(teamB, levelTwoFirstSlot);
   return { teamA, teamB, type: type ?? (teamALabel === teamBLabel ? teamALabel : "LINH HOẠT") };
 });
 
@@ -29,12 +30,14 @@ const readScheduleScenarios = () => {
   while ((match = scenarioRegex.exec(pageSource))) {
     const participantCount = Number(match[1]);
     const level1Count = Number(match[2]);
+    const legacy = Boolean(match[4]);
     const patterns = Function(`return ${match[3]}`)();
     scenarios.push({
-      id: participantCount === 5 ? "5-open" : `${participantCount}-${level1Count}L1-${participantCount - level1Count}L2`,
+      id: `${legacy ? "legacy:" : ""}${participantCount === 5 ? "5-open" : `${participantCount}-${level1Count}L1-${participantCount - level1Count}L2`}`,
       participantCount,
       level1Count,
-      matches: schedule(patterns),
+      legacy,
+      matches: schedule(patterns, legacy ? 5 : 7),
     });
   }
   return scenarios;
@@ -42,15 +45,48 @@ const readScheduleScenarios = () => {
 
 const bestKnownMaxStreak = new Map([
   ["5-open", 4],
+  ["legacy:5-open", 4],
+  // Current rules: the same match sets as the legacy 6-0, 6-1 and 6-3 below with the Levels swapped.
+  ["6-6L1-0L2", 3],
+  ["6-5L1-1L2", 3],
   // 6 x L2: with every player on 4 matches, no repeated partners and each opponent pair
   // meeting at most 3 times, no match set can keep every streak at 2 (exhaustively checked).
-  ["6-0L1-6L2", 3],
-  ["6-1L1-5L2", 3],
+  ["legacy:6-0L1-6L2", 3],
+  ["legacy:6-1L1-5L2", 3],
   ["6-3L1-3L2", 3],
+  ["legacy:6-3L1-3L2", 3],
   // 3 Level 1 need six L1 + L2 matches, each using two of the three Level 1 players, so any two of
   // them share a player and cannot be adjacent; the four L2 matches cannot separate six of them.
-  ["10-3L1-7L2", 2],
+  ["legacy:10-3L1-7L2", 2],
 ]);
+
+// Current rules (6 Level 1 + 4 Level 2 in a club of 10): every attendance that can happen has exactly one schedule.
+const CURRENT_CASES = { 6: [2, 3, 4, 5, 6], 7: [3, 4, 5, 6], 8: [4, 5, 6], 9: [5, 6], 10: [6] };
+
+test("current schedule library: one schedule per possible attendance, each a fair round", () => {
+  const current = readScheduleScenarios().filter((scenario) => !scenario.legacy && scenario.participantCount !== 5);
+  const keys = current.map((scenario) => `${scenario.participantCount}-${scenario.level1Count}`).sort();
+  const expected = Object.entries(CURRENT_CASES).flatMap(([count, level1Counts]) => level1Counts.map((level1) => `${count}-${level1}`)).sort();
+  assert.deepEqual(keys, expected);
+  for (const scenario of current) {
+    const level2Count = scenario.participantCount - scenario.level1Count;
+    // Level 1 draws 1…k and Level 2 draws 7…7+m-1: the missing numbers are the last of each Level.
+    const slots = [...Array(scenario.level1Count).keys()].map((index) => 1 + index).concat([...Array(level2Count).keys()].map((index) => 7 + index));
+    const plays = new Map();
+    const partners = new Set();
+    assert.equal(scenario.matches.length, scenario.participantCount, scenario.id);
+    for (const match of scenario.matches) {
+      for (const team of [match.teamA, match.teamB]) {
+        const pair = [...team].sort((a, b) => a - b).join("+");
+        assert.ok(!partners.has(pair), `${scenario.id}: partners ${pair} twice`);
+        partners.add(pair);
+        for (const slot of team) plays.set(slot, (plays.get(slot) ?? 0) + 1);
+      }
+    }
+    assert.deepEqual([...plays.keys()].sort((a, b) => a - b), slots, scenario.id);
+    assert.ok([...plays.values()].every((count) => count === 4), `${scenario.id}: everyone plays 4`);
+  }
+});
 
 test("schedule library reorder keeps every match unchanged", () => {
   for (const scenario of readScheduleScenarios()) {

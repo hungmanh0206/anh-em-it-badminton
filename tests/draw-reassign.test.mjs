@@ -66,3 +66,33 @@ test("clears stale numbers when the changed attendance cannot form a schedule", 
   assert.deepEqual(plan.clearMemberIds.sort(), ["a", "b", "c", "d"]);
   assert.deepEqual(plan.assignments, []);
 });
+
+test("sessions before LEVEL_RULES_FROM keep the old draw rules, later ones use 6 Level 1 + 4 Level 2", async () => {
+  const { LEVEL_RULES_FROM, drawSlotsForLevel, hasScheduleScenario } = await import("../lib/draw-reassign.js");
+  const before = "2026-11-28";
+  assert.ok(before < LEVEL_RULES_FROM);
+  // Old: Level 1 from 1, Level 2 from 5; 3 L1 + 5 L2 (the 28/11 session) still has its schedule.
+  assert.deepEqual(drawSlotsForLevel(1, 3, 5, 8, before), [1, 2, 3]);
+  assert.deepEqual(drawSlotsForLevel(2, 3, 5, 8, before), [5, 6, 7, 8, 9]);
+  assert.equal(hasScheduleScenario(8, 3, before), true);
+  // New: Level 2 from 7; the missing numbers are the last of each Level.
+  assert.deepEqual(drawSlotsForLevel(1, 6, 4, 10, LEVEL_RULES_FROM), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(drawSlotsForLevel(2, 6, 4, 10, LEVEL_RULES_FROM), [7, 8, 9, 10]);
+  assert.deepEqual(drawSlotsForLevel(1, 5, 4, 9, LEVEL_RULES_FROM), [1, 2, 3, 4, 5]);
+  assert.deepEqual(drawSlotsForLevel(2, 6, 2, 8, LEVEL_RULES_FROM), [7, 8]);
+  assert.equal(hasScheduleScenario(8, 3, LEVEL_RULES_FROM), false);
+  assert.equal(hasScheduleScenario(8, 4, LEVEL_RULES_FROM), true);
+  // Five attendees play without Levels under both.
+  assert.deepEqual(drawSlotsForLevel(2, 2, 3, 5, LEVEL_RULES_FROM), [1, 2, 3, 4, 5]);
+  // No date (the schedule library) means the new rules.
+  assert.deepEqual(drawSlotsForLevel(2, 6, 4, 10), [7, 8, 9, 10]);
+});
+
+test("reassignment follows the session's rules", () => {
+  const rows = [1, 2, 3, 4].map((index) => ({ memberId: `l1-${index}`, choice: "attending", level: 1, drawnNumber: null }))
+    .concat([1, 2, 3, 4].map((index) => ({ memberId: `l2-${index}`, choice: "attending", level: 2, drawnNumber: null })));
+  const level2Numbers = (sessionDate) => buildDrawReassignmentPlan(rows, { assignAll: true, random: () => 0.3, sessionDate })
+    .assignments.filter((assignment) => assignment.memberId.startsWith("l2")).map((assignment) => assignment.drawnNumber).sort((a, b) => a - b);
+  assert.deepEqual(level2Numbers("2026-11-28"), [5, 6, 7, 8]);
+  assert.deepEqual(level2Numbers("2026-12-05"), [7, 8, 9, 10]);
+});

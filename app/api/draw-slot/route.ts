@@ -43,11 +43,13 @@ export async function POST(request: Request) {
       .eq("session_id", sessionId);
     // The first attendance read starts together with the session check; retries read again.
     const [{ data: sessionRow, error: sessionError }, firstAttendanceRead] = await Promise.all([
-      admin.from("play_sessions").select("status").eq("id", sessionId).single(),
+      admin.from("play_sessions").select("status, session_date").eq("id", sessionId).single(),
       readAttendances(),
     ]);
     if (sessionError) throw sessionError;
     const sessionStatus = String(sessionRow?.status || "");
+    // Draw numbers follow the rules of this session's date (lib/draw-reassign.js levelRulesFor).
+    const sessionDate = sessionRow?.session_date as string | undefined;
     if (!openDrawStatuses.has(sessionStatus)) {
       return Response.json({ error: "Bước chọn số chưa được mở cho buổi này." }, { status: 400 });
     }
@@ -68,11 +70,11 @@ export async function POST(request: Request) {
       const participantCount = attendingRows.length;
       const level1Count = attendingRows.filter((attendance) => attendanceLevel(attendance) === 1).length;
       const level2Count = attendingRows.length - level1Count;
-      if (!hasScheduleScenario(participantCount, level1Count)) {
+      if (!hasScheduleScenario(participantCount, level1Count, sessionDate)) {
         return Response.json({ error: participantCount < 5 ? "Cần tối thiểu 5 người tham gia để mở chọn số." : `Chưa có mẫu lịch phù hợp cho ${participantCount} người (${level1Count} Level 1 + ${level2Count} Level 2).` }, { status: 400 });
       }
       const selfLevel = toLevel(selfAttendance.level_at_time ?? toProfile(selfAttendance.profiles)?.level ?? profile.level);
-      const pool = drawSlotsForLevel(selfLevel, level1Count, level2Count, participantCount);
+      const pool = drawSlotsForLevel(selfLevel, level1Count, level2Count, participantCount, sessionDate);
       if (!pool.length) return Response.json({ error: "Không có dải số phù hợp với Level của bạn trong buổi này." }, { status: 400 });
 
       const inactiveMemberIdsWithStaleSlots = attendances
@@ -82,7 +84,7 @@ export async function POST(request: Request) {
         .filter((attendance) => typeof attendance.drawn_number === "number")
         .filter((attendance) => {
           const savedLevel = attendanceLevel(attendance);
-          return !isDrawSlotValid(savedLevel, Number(attendance.drawn_number), level1Count, level2Count, participantCount);
+          return !isDrawSlotValid(savedLevel, Number(attendance.drawn_number), level1Count, level2Count, participantCount, sessionDate);
         })
         .map((attendance) => attendance.member_id);
       const memberIdsToClear = [...new Set([...inactiveMemberIdsWithStaleSlots, ...invalidMemberIds])];
@@ -130,7 +132,7 @@ export async function POST(request: Request) {
       );
       const everyoneHasValidSlot = normalizedRows.every((attendance) => {
         const savedLevel = attendanceLevel(attendance);
-        return typeof attendance.drawn_number === "number" && isDrawSlotValid(savedLevel, attendance.drawn_number, level1Count, level2Count, participantCount);
+        return typeof attendance.drawn_number === "number" && isDrawSlotValid(savedLevel, attendance.drawn_number, level1Count, level2Count, participantCount, sessionDate);
       });
       if (everyoneHasValidSlot) {
         const { error: statusError } = await admin

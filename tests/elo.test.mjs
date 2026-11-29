@@ -52,16 +52,20 @@ test("replay sorts matches chronologically before applying ELO", () => {
   assert.equal(replay.history[0].matchId, "earlier");
 });
 
-test("Top 4 ELO become Level 1 with deterministic tie-break", () => {
+test("Top 6 ELO become Level 1 with deterministic tie-break", () => {
   const ranked = rankEloPlayers([
-    { memberId: "d", name: "D", eloRating: 1000 },
+    { memberId: "f", name: "F", eloRating: 1000 },
     { memberId: "a", name: "A", eloRating: 1100 },
-    { memberId: "b", name: "B", eloRating: 1000 },
-    { memberId: "c", name: "C", eloRating: 1000 },
-    { memberId: "e", name: "E", eloRating: 900 },
+    { memberId: "e", name: "E", eloRating: 1000 },
+    { memberId: "b", name: "B", eloRating: 1050 },
+    { memberId: "g", name: "G", eloRating: 1000 },
+    { memberId: "c", name: "C", eloRating: 1050 },
+    { memberId: "d", name: "D", eloRating: 1000 },
+    { memberId: "h", name: "H", eloRating: 900 },
   ]);
-  assert.deepEqual(ranked.map((row) => row.memberId), ["a", "b", "c", "d", "e"]);
-  assert.deepEqual(ranked.map((row) => row.level), [1, 1, 1, 1, 2]);
+  // f and g tie with d and e at 1000; the member id breaks the tie, so g is the one left out.
+  assert.deepEqual(ranked.map((row) => row.memberId), ["a", "b", "c", "d", "e", "f", "g", "h"]);
+  assert.deepEqual(ranked.map((row) => row.level), [1, 1, 1, 1, 1, 1, 2, 2]);
 });
 
 test("historical July-August backfill matches the acceptance table", () => {
@@ -118,11 +122,12 @@ test("matches before ELO_SPLIT_FROM_DATE keep the equal split; later matches use
   assert.notEqual(after[0].eloChange, after[1].eloChange);
 });
 
-test("a new member starts at 1000, or just below the 4th best ELO, so they join as Level 2", () => {
-  assert.equal(newMemberStartRating([1169.6, 1124.7, 1108.3, 1069.8, 1065, 992]), 1000);
-  assert.equal(newMemberStartRating([990, 980, 970, 960.25, 900]), 959.2);
+test("a new member starts at 1000, or just below the 6th best ELO, so they join as Level 2", () => {
+  assert.equal(newMemberStartRating([1169.6, 1124.7, 1108.3, 1069.8, 1065, 1020, 992]), 1000);
+  assert.equal(newMemberStartRating([990, 980, 970, 960, 950, 940.25, 900]), 939.2);
   assert.equal(newMemberStartRating([1200, 1100]), 1000);
-  const ranked = rankEloPlayers([1050, 990, 980, 970, 960].map((eloRating, index) => ({ memberId: `m${index}`, eloRating })).concat({ memberId: "new", eloRating: newMemberStartRating([1050, 990, 980, 970, 960]) }));
+  const club = [1050, 990, 980, 970, 960, 950, 900];
+  const ranked = rankEloPlayers(club.map((eloRating, index) => ({ memberId: `m${index}`, eloRating })).concat({ memberId: "new", eloRating: newMemberStartRating(club) }));
   assert.equal(ranked.find((row) => row.memberId === "new").level, 2);
 });
 
