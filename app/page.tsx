@@ -57,6 +57,7 @@ type FormByUsername = Record<string, FormResult[]>;
 type HallOfFameEntry = { month: string; label: string; rows: RankingRow[] };
 type AppDataCachePayload = RankingCachePayload & {
   latestRankingMonth?: string;
+  rankingMonths?: string[];
   hallOfFame?: HallOfFameEntry[];
   cardArt?: Record<string, string | null>;
   eloRows: EloRankingRow[];
@@ -486,6 +487,7 @@ export default function Home() {
   const [historyRefreshTick, setHistoryRefreshTick] = useState(0);
   const [monthCloseStatus, setMonthCloseStatus] = useState<MonthCloseStatus | null>(null);
   const [latestDataMonthKey, setLatestDataMonthKey] = useState<string | null>(null);
+  const [rankingMonthKeys, setRankingMonthKeys] = useState<string[]>([]);
   const [monthCloseNotice, setMonthCloseNotice] = useState("");
   const [closingMonth, setClosingMonth] = useState(false);
   const currentDateLabel = now.toLocaleDateString("vi-VN", {
@@ -941,6 +943,7 @@ export default function Home() {
         setHistorySessions(payload.historySessions);
         setMonthCloseStatus(payload.monthCloseStatus);
         if (payload.latestRankingMonth) setLatestDataMonthKey(payload.latestRankingMonth);
+        if (payload.rankingMonths) setRankingMonthKeys(payload.rankingMonths);
       };
       if (useAggregatedAppData) {
         const cached = readBrowserCache<AppDataCachePayload>(appDataCacheKey, instantCacheTtlMs);
@@ -1435,7 +1438,10 @@ export default function Home() {
   const currentUser = members.find((member) => member.username === activeUser.username) ?? activeUser;
   const isAdmin = currentUser.role === "admin";
   const canManageSession = isScoreManagerRole(currentUser.role);
-  const canManageScores = canManageSession;
+  // The home session's month is closed once the next month has a ranking (as the server's isMonthClosed): its
+  // scores can then only be viewed. app-data reloads when monthly_results changes, so every open screen locks.
+  const sessionMonthClosed = rankingMonthKeys.includes(localDateKey(nextMonthStartDate(sessionMonthStart)));
+  const canManageScores = canManageSession && !sessionMonthClosed;
   const profileRows = ENABLE_TEST_FLOW ? (liveRankingRows.length ? liveRankingRows : currentRankingRows) : (currentRankingRows.length ? currentRankingRows : rankingRows);
   const profileAchievementMonth = ENABLE_TEST_FLOW ? sessionMonthLabel : currentMonthLabel;
   const profileRank = profileRows.findIndex((row) => row.name === currentUser.name) + 1;
@@ -1512,7 +1518,7 @@ export default function Home() {
         <SessionRulesContext.Provider value={sessionDateKey}>
         {step === 0 && <CheckIn header={stepper} drawOpen={drawOpen} members={members} setMembers={setMembers} onContinue={() => setConfirmation({ title: "Xác nhận điểm danh", message: "Mở chọn số sau khi xác nhận toàn bộ thành viên đã phản hồi?", action: confirmAttendanceAndOpenDraw })} canSchedule={canSchedule} canManageSession={canManageSession} currentUser={currentUser} isCheckinWindowOpen={isCheckinWindowOpen} isCheckinTestMode={isCheckinTestMode} openSelfCheckin={() => { setCheckinPopupMode("manual"); setShowCheckin(true); }} />}
         {step === 1 && <Draw header={stepper} scenario={currentScheduleScenario} scheduleOpen={scheduleOpen} members={present} drawn={validDrawn} allDrawn={allDrawn} drawSelf={drawSelf} spinning={spinning} spinTarget={spinTarget} currentUser={currentUser} canManageSession={canManageSession} onContinue={() => setConfirmation({ title: "Xác nhận tạo lịch", message: "Tạo lịch thi đấu từ kết quả chọn số hiện tại?", action: confirmScheduleFromDraw })} />}
-        {step === 2 && <Schedule header={stepper} members={members} onEditingChange={(rows) => { editingScoreRows.current = new Set(rows); }} scenario={currentScheduleScenario} drawn={validDrawn} scores={scores} setScores={setScores} confirmedMatches={confirmedMatches} setConfirmedMatches={setConfirmedMatches} sessionId={sessionId} canManageScores={canManageScores} rankingRows={liveRankingRows} rankingMonth={sessionMonthLabel} onSaved={(completed) => { setSessionStatus(completed ? "completed" : "scheduled"); if (completed) setHistoryRefreshTick((tick) => tick + 1); setRankingMonth(ENABLE_TEST_FLOW ? sessionMonthLabel : currentMonthLabel); setRankingRefreshTick((tick) => tick + 1); }} />}
+        {step === 2 && <Schedule header={stepper} monthClosed={canManageSession && sessionMonthClosed ? sessionMonthLabel : null} members={members} onEditingChange={(rows) => { editingScoreRows.current = new Set(rows); }} scenario={currentScheduleScenario} drawn={validDrawn} scores={scores} setScores={setScores} confirmedMatches={confirmedMatches} setConfirmedMatches={setConfirmedMatches} sessionId={sessionId} canManageScores={canManageScores} rankingRows={liveRankingRows} rankingMonth={sessionMonthLabel} onSaved={(completed) => { setSessionStatus(completed ? "completed" : "scheduled"); if (completed) setHistoryRefreshTick((tick) => tick + 1); setRankingMonth(ENABLE_TEST_FLOW ? sessionMonthLabel : currentMonthLabel); setRankingRefreshTick((tick) => tick + 1); }} />}
         </SessionRulesContext.Provider>
       </>}</div>
     </section>
@@ -1634,7 +1640,7 @@ function Draw({ header, scenario, scheduleOpen, members, drawn, allDrawn, drawSe
     {canManageSession && <div className="panel-foot draw-actions-foot"><button className="primary" disabled={scheduleOpen || !allDrawn} title={scheduleOpen ? "Đã tạo lịch thi đấu" : undefined} onClick={onContinue}>Tạo lịch thi đấu</button></div>}
   </section>;
 }
-function Schedule({ header, members, onEditingChange, scenario, drawn, scores, setScores, confirmedMatches, setConfirmedMatches, sessionId, canManageScores, rankingRows, rankingMonth, onSaved }: { header?: ReactNode; members: Member[]; onEditingChange: (rows: number[]) => void; scenario: ScheduleScenario | null; drawn: Record<string, number>; scores: Record<number, [string, string]>; setScores: Dispatch<SetStateAction<Record<number, [string, string]>>>; confirmedMatches: Record<number, boolean>; setConfirmedMatches: Dispatch<SetStateAction<Record<number, boolean>>>; sessionId: string | null; canManageScores: boolean; rankingRows: RankingRow[]; rankingMonth: string; onSaved: (completed: boolean) => void }) {
+function Schedule({ header, monthClosed, members, onEditingChange, scenario, drawn, scores, setScores, confirmedMatches, setConfirmedMatches, sessionId, canManageScores, rankingRows, rankingMonth, onSaved }: { header?: ReactNode; monthClosed?: string | null; members: Member[]; onEditingChange: (rows: number[]) => void; scenario: ScheduleScenario | null; drawn: Record<string, number>; scores: Record<number, [string, string]>; setScores: Dispatch<SetStateAction<Record<number, [string, string]>>>; confirmedMatches: Record<number, boolean>; setConfirmedMatches: Dispatch<SetStateAction<Record<number, boolean>>>; sessionId: string | null; canManageScores: boolean; rankingRows: RankingRow[]; rankingMonth: string; onSaved: (completed: boolean) => void }) {
   const people = new Map(members.map((member) => [member.name, member] as const));
   const [focusSlot, setFocusSlot] = useState<number | null>(null);
   // Touch screens: a tap anywhere else clears the highlight.
@@ -1647,7 +1653,7 @@ function Schedule({ header, members, onEditingChange, scenario, drawn, scores, s
   if (!scenario) return <section className="panel">{header}<div className="panel-head"><div><h2>Lịch thi đấu tự động</h2><p>Lịch chỉ được tạo khi có tối thiểu 5 thành viên và đúng tổ hợp trong thư viện lịch.</p></div></div><div className="empty-ranking">Chưa có lịch phù hợp cho danh sách điểm danh hiện tại.</div></section>;
   return <>
     <SlotFocusContext.Provider value={{ slot: focusSlot, setSlot: setFocusSlot }}>
-      <Results header={header} scenario={scenario} key={`${sessionId ?? "local"}-${scenario.id}`} onEditingChange={onEditingChange} matches={scenario.matches} drawn={drawn} people={people} scores={scores} setScores={setScores} confirmedMatches={confirmedMatches} setConfirmedMatches={setConfirmedMatches} sessionId={sessionId} canManageScores={canManageScores} onSaved={onSaved} />
+      <Results header={header} monthClosed={monthClosed} scenario={scenario} key={`${sessionId ?? "local"}-${scenario.id}`} onEditingChange={onEditingChange} matches={scenario.matches} drawn={drawn} people={people} scores={scores} setScores={setScores} confirmedMatches={confirmedMatches} setConfirmedMatches={setConfirmedMatches} sessionId={sessionId} canManageScores={canManageScores} onSaved={onSaved} />
     </SlotFocusContext.Provider>
     <LiveRankingSnapshot rows={rankingRows} month={rankingMonth} />
   </>;
@@ -1830,7 +1836,7 @@ function SchedulePick({ scenario }: { scenario?: ScheduleScenario | null }) {
 function Match({ match, i, namesBySlot }: { match: ScheduleMatch; i: number; namesBySlot?: Record<number, string> }) { const open = match.type === "MỞ"; return <article className="match schedule-match-card"><div className="match-top"><b><small>TRẬN </small>{String(i + 1).padStart(2, "0")}</b></div><div className="teams"><TeamPair team={match.teamA} namesBySlot={namesBySlot} open={open} /><strong>VS</strong><TeamPair team={match.teamB} namesBySlot={namesBySlot} open={open} /></div></article>; }
 // Lịch thi đấu: every match in one list, each row showing both teams and the saved score (green for the winners, red
 // for the losers). A row opens the match: admins enter, change or clear the score there; everyone else sees it.
-function Results({ header, scenario, onEditingChange, matches, drawn, people, scores, setScores, confirmedMatches, setConfirmedMatches, sessionId, canManageScores, onSaved }: { header?: ReactNode; scenario: ScheduleScenario; onEditingChange: (rows: number[]) => void; matches: ScheduleMatch[]; drawn: Record<string, number>; people: Map<string, MatchPerson>; scores: Record<number, [string, string]>; setScores: Dispatch<SetStateAction<Record<number, [string, string]>>>; confirmedMatches: Record<number, boolean>; setConfirmedMatches: Dispatch<SetStateAction<Record<number, boolean>>>; sessionId: string | null; canManageScores: boolean; onSaved: (completed: boolean) => void }) {
+function Results({ header, monthClosed, scenario, onEditingChange, matches, drawn, people, scores, setScores, confirmedMatches, setConfirmedMatches, sessionId, canManageScores, onSaved }: { header?: ReactNode; monthClosed?: string | null; scenario: ScheduleScenario; onEditingChange: (rows: number[]) => void; matches: ScheduleMatch[]; drawn: Record<string, number>; people: Map<string, MatchPerson>; scores: Record<number, [string, string]>; setScores: Dispatch<SetStateAction<Record<number, [string, string]>>>; confirmedMatches: Record<number, boolean>; setConfirmedMatches: Dispatch<SetStateAction<Record<number, boolean>>>; sessionId: string | null; canManageScores: boolean; onSaved: (completed: boolean) => void }) {
   const [openMatch, setOpenMatch] = useState<number | null>(null);
   const [saving, setSaving] = useState<number | null>(null);
   const { toast, showToast, dismissToast } = useToast();
@@ -1905,6 +1911,7 @@ function Results({ header, scenario, onEditingChange, matches, drawn, people, sc
   const savedScore = (index: number): [string, string] => (confirmedMatches[index] ? scores[index] ?? ["", ""] : ["", ""]);
   return <section className="panel result-entry-panel combined-match-panel">{header}
     <div className="panel-head"><div><h2>Lịch thi đấu</h2><SchedulePick scenario={scenario} /></div><span className="count-pill match-count-pill"><b>{confirmedCount}</b><small>/{matches.length} trận</small></span></div>
+    {monthClosed && <p className="match-closed-note" role="status">BXH {monthClosed.replace(/^Tháng/, "tháng")} đã chốt nên tỉ số chỉ còn để xem, không thể nhập, sửa hay xóa.</p>}
     <div className="result-list">{matches.map((match, i) => {
       const confirmed = Boolean(confirmedMatches[i]);
       const [scoreAText, scoreBText] = savedScore(i);

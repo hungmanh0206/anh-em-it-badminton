@@ -531,9 +531,13 @@ export async function GET(request: Request) {
     // The newest month with a ranking: after a month is closed this is the month it opened, so the month picker
     // can offer it before the calendar gets there.
     const latestRankingMonth = ((hallRankingData || []) as MonthlyResultRow[]).reduce((latest, row) => (row.month && row.month > latest ? row.month : latest), "");
+    // Every month with a ranking. A month is closed once the month after it has one (lib/match-result.js
+    // isMonthClosed), so the home screen can lock a closed month's scores the way the server does.
+    const rankingMonths = [...new Set(((hallRankingData || []) as MonthlyResultRow[]).flatMap((row) => (row.month ? [row.month] : [])))].sort();
 
     return Response.json({
       latestRankingMonth,
+      rankingMonths,
       rankingRows,
       currentRankingRows,
       liveRankingRows,
