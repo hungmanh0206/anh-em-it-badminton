@@ -144,7 +144,6 @@ button.st-hl:not(#_):not(#_):hover { box-shadow: var(--glass-lift); translate: 0
 .st-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--card-gap); }
 .st-sort { display: none; }
 .st-check { display: inline-flex; align-items: center; gap: 8px; color: var(--bar-muted); font-size: 13px; font-weight: 700; cursor: pointer; }
-.st-check input { width: 18px; height: 18px; margin: 0; accent-color: #e6a300; }
 .st-rows { display: grid; gap: var(--card-gap); }
 .st-row-wrap { display: grid; gap: var(--card-gap); }
 .st-rows-head, .st-row:not(#_):not(#_) { display: grid; grid-template-columns: minmax(0, 1fr) 64px 92px 150px 72px 64px; align-items: center; gap: 12px; }

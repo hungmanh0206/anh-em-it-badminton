@@ -229,3 +229,46 @@
     flex: 1 1 0;
   }
 }
+
+/* Scrollbar of dropdown lists and menus: a thin rounded bar inset from the list's rounded corners, no track, darker
+   while the pointer is on it. The page sets scrollbar-color on every element, and Chrome ignores the
+   ::-webkit-scrollbar styles below whenever scrollbar-color or scrollbar-width is set, so the lists reset both;
+   Firefox (no ::-webkit-scrollbar) gets its own thin bar instead. */
+:is(.glass-select-list, .member-menu) {
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+
+:is(.glass-select-list, .member-menu)::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+  background: transparent;
+}
+
+:is(.glass-select-list, .member-menu)::-webkit-scrollbar-track {
+  margin: 10px 0;
+  background: transparent;
+}
+
+/* The transparent border with background-clip keeps the visible bar 4px wide, 4px in from the list's edge. */
+:is(.glass-select-list, .member-menu)::-webkit-scrollbar-thumb {
+  min-height: 36px;
+  border: 4px solid transparent;
+  border-radius: 999px;
+  background: var(--pill-hover) padding-box;
+}
+
+:is(.glass-select-list, .member-menu)::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--pill-text) 38%, transparent) padding-box;
+}
+
+:is(.glass-select-list, .member-menu)::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@supports (-moz-appearance: none) {
+  :is(.glass-select-list, .member-menu) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--pill-hover) transparent;
+  }
+}
