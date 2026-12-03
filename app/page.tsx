@@ -2086,14 +2086,15 @@ function Results({ eloByName, header, monthClosed, scenario, onEditingChange, ma
       const resultClassName = hasResultColor ? (Number(scoreAText) > Number(scoreBText) ? " result-a-wins" : " result-b-wins") : "";
       const open = match.type === "MỞ";
       return <div role="button" tabIndex={0} className={"result-row schedule-result-row match-result-row match-open-row " + (confirmed ? "confirmed" : "") + resultClassName} key={i} aria-label={`Trận ${i + 1}${confirmed ? `, tỉ số ${scoreAText}–${scoreBText}` : ", chưa có điểm"}`} onClick={() => setOpenMatch(i)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setOpenMatch(i); } }}>
-        <div className="match-result-meta"><b>{i + 1}</b></div>
+        <div className="match-result-meta"><b>{i + 1}</b>
+          <button type="button" className={`match-expand${expanded.has(i) ? " is-open" : ""}`} aria-expanded={expanded.has(i)} aria-label={`${expanded.has(i) ? "Thu gọn" : "Mở"} thông tin trận ${i + 1}`}
+            onClick={(event) => { event.stopPropagation(); toggleExpanded(i); }} onKeyDown={(event) => event.stopPropagation()}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+        </div>
         <div className="match-result-team match-result-team-a"><TeamPair team={match.teamA} namesBySlot={namesBySlot} open={open} people={people} /></div>
         <div className="match-score-controls" aria-hidden="true"><input readOnly disabled tabIndex={-1} value={scoreAText} /><em>:</em><input readOnly disabled tabIndex={-1} value={scoreBText} /></div>
         <div className="match-result-team match-result-team-b"><TeamPair team={match.teamB} namesBySlot={namesBySlot} open={open} people={people} /></div>
-        <button type="button" className={`match-expand${expanded.has(i) ? " is-open" : ""}`} aria-expanded={expanded.has(i)} aria-label={`${expanded.has(i) ? "Ẩn" : "Xem"} chi tiết trận ${i + 1}`}
-          onClick={(event) => { event.stopPropagation(); toggleExpanded(i); }} onKeyDown={(event) => event.stopPropagation()}>
-          Chi tiết<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-        </button>
         {expanded.has(i) && <MatchDetails sessionId={sessionId} played={confirmed} teamA={match.teamA} teamB={match.teamB} namesBySlot={namesBySlot} people={people} eloByName={eloByName} />}
       </div>;
     })}</div><Toast toast={toast} onClose={dismissToast} />
