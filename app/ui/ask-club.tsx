@@ -4,7 +4,7 @@ import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "re
 import { supabase } from "@/lib/supabase";
 import { backdropDismissProps, Presence } from "./modal";
 
-// "Hỏi AI": a floating button (bottom right, above the phone tab bar) opening a chat about the club — results, rankings,
+// "Hỏi AI": a round floating button with the AI sparkle (bottom right, above the phone tab bar) opening a chat about the club — results, rankings,
 // ELO, rules. Answers come from /api/ask (lib/club-ask.ts). The conversation lives while the app is open.
 // Styles: app/ask-club.css (classes start "ask-").
 
@@ -90,7 +90,7 @@ function AskPanel({ turns, setTurns, onClose }: { turns: Turn[]; setTurns: (upda
       <form className="ask-form" onSubmit={(event) => { event.preventDefault(); void ask(draft); }}>
         <textarea ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} placeholder="Nhập câu hỏi…" rows={1} maxLength={1000} aria-label="Câu hỏi" autoFocus />
         <button type="submit" className="ask-send" disabled={busy || !draft.trim()} aria-label="Gửi">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          <span className="app-icon app-icon-ai" aria-hidden="true" />
         </button>
       </form>
       {turns.length > 0 && <button type="button" className="ask-reset" onClick={() => setTurns(() => [])} disabled={busy}>Cuộc trò chuyện mới</button>}
@@ -106,7 +106,7 @@ export function AskClub() {
   return <>
     {/* Hidden while the chat is open, so it never floats above the popup's backdrop. */}
     {!open && <button type="button" className="ask-fab" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label="Hỏi AI về CLB">
-      <span className="app-icon app-icon-ai" aria-hidden="true" /><span className="ask-fab-label">Hỏi AI</span>
+      <span className="app-icon app-icon-ai" aria-hidden="true" />
     </button>}
     <Presence show={open}>{open && <AskPanel turns={turns} setTurns={setTurns} onClose={close} />}</Presence>
   </>;
