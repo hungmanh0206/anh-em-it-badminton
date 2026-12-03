@@ -2,7 +2,6 @@
    highlights are fills and shadows, never outlines; spacing uses the system tokens. */
 :root {
   --ask-ink: #1f1a10;
-  --ask-page: #faf7ef;
   --ask-muted: #776d5c;
   --ask-bubble: rgba(255, 255, 255, 0.82);
   --ask-bubble-lift: 0 1px 2px rgba(62, 47, 18, 0.06), 0 6px 14px rgba(62, 47, 18, 0.08);
@@ -33,7 +32,6 @@
 
 :root[data-theme="dark"] {
   --ask-ink: #fffaf0;
-  --ask-page: #24211b;
   --ask-muted: #cfc6b4;
   --ask-bubble: rgba(255, 255, 255, 0.09);
   --ask-bubble-lift: 0 2px 4px rgba(0, 0, 0, 0.25), 0 8px 18px rgba(0, 0, 0, 0.3);
@@ -589,10 +587,7 @@
     padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
       max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
     border-radius: 0;
-    background: var(--ask-page);
     box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 
   .ask-header .modal-close:not(#_):not(#_) {
