@@ -151,6 +151,7 @@ const safeStorage = (kind: "localStorage" | "sessionStorage") => {
 };
 const localStorage = safeStorage("localStorage");
 const sessionStorage = safeStorage("sessionStorage");
+const homeTabStorageKey = "aemit-home-tab";
 const isScreenKey = (value: string | null | undefined): value is Screen => Boolean(value && screenKeys.includes(value as Screen));
 const screenFromLocation = () => {
   if (typeof window === "undefined") return "home";
@@ -477,9 +478,10 @@ export default function Home() {
   const [historySessions, setHistorySessions] = useState<HistorySession[]>([]);
   const [calendarOpen, setCalendarOpen] = useState(false);
   // Home has two tabs: the session (check-in, draw, schedule) and the club's news (this week, the title race).
-  const [homeTab, setHomeTab] = useState<"session" | "news">("session");
-  // Measured again when Home appears (after signing in, or coming back from another screen), not only on a tab change.
-  const homeTabsRef = useSlidingIndicator<HTMLDivElement>(`${homeTab}|${screen}|${activeUser?.username ?? ""}`);
+  const [homeTab, setHomeTab] = useState<"session" | "news">(() =>
+    localStorage.getItem(homeTabStorageKey) === "news" ? "news" : "session"
+  );
+  const homeTabsRef = useSlidingIndicator<HTMLDivElement>(homeTab);
   const closeCalendar = useCallback(() => setCalendarOpen(false), []);
   // Xếp hạng › Thống kê and the member pages: loaded from /api/stats while one of them is open, reloaded live.
   const [statsData, setStatsData] = useState<StatsPayload | null>(null);
@@ -1535,7 +1537,7 @@ export default function Home() {
       {activeGroup && activeGroup.screens.length > 1 && <div ref={tabsRef} key={activeGroup.key} className="page-tabs" aria-label={activeGroup.label}>{activeGroup.screens.map((item) => <button key={item.screen} className={screen === item.screen ? "active" : ""} aria-current={screen === item.screen ? "page" : undefined} onClick={() => openScreen(item.screen)}>{item.label}</button>)}<i className="slide-indicator" aria-hidden="true" /></div>}
       <div className="screen-view" key={screen}>{screen === "members" ? <Members canManage={isAdmin} members={members} onOpenMember={openMemberStats} onAvatarUpdated={(username, avatarUrl) => { if (avatarUrl) memberAvatars.set(username, avatarUrl); else memberAvatars.delete(username); removeBrowserCache(memberAvatarsCacheKey); setAvatarRevision((revision) => revision + 1); }} onCardArtUpdated={(username, cardUrl) => { memberCardArt.set(username, cardUrl); setAvatarRevision((revision) => revision + 1); }} onRoleUpdated={(username, role) => setMembers((previous) => previous.map((member) => member.username === username ? { ...member, role } : member))} /> : screen === "rules" ? <Rules members={members} /> : screen === "hall" ? <HallOfFame entries={hallOfFame} onOpenMonth={openRankingMonth} members={members} /> : screen === "schedules" ? <ScheduleLibrary scenarios={scheduleScenarios} members={members} /> : screen === "ranking" ? <Ranking month={rankingMonth} rows={rankingRows} form={rankingFormByUsername} elo={Object.fromEntries(eloRows.map((row) => [row.username, row.eloRating]))} onMonthChange={(month) => { setMonthCloseNotice(""); setRankingMonth(month); }} monthOptions={rankingMonthOptions} isAdmin={isAdmin} closeStatus={monthCloseStatus} closeNotice={monthCloseNotice} closingMonth={closingMonth} onCloseMonth={closeRankingMonth} /> : screen === "stats" ? <StatsScreen data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "member" ? <MemberStatsPage key={statsMember ?? ""} data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} memberId={statsMemberId} backLabel={memberBack === "stats" ? "Thống kê" : "Thành viên"} onBack={() => { const target = memberBack === "member" ? "members" : memberBack; if ((window.history.state as { from?: string } | null)?.from === target) window.history.back(); else openScreen(target); }} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "elo" ? <EloRanking rows={eloRows} status={eloStatus} /> : screen === "history" ? <History sessions={historySessions} currentMonth={currentMonthLabel} /> : screen === "photos" ? <PhotoGallery /> : <>
         <div ref={homeTabsRef} className="page-tabs home-tabs" role="tablist" aria-label="Trang chủ">
-          {([["session", "Buổi đấu"], ["news", "Điểm tin"]] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={homeTab === key} className={homeTab === key ? "active" : ""} onClick={() => setHomeTab(key)}>{label}</button>)}
+          {([["session", "Buổi đấu"], ["news", "Điểm tin"]] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={homeTab === key} className={homeTab === key ? "active" : ""} onClick={() => { setHomeTab(key); localStorage.setItem(homeTabStorageKey, key); }}>{label}</button>)}
           <i className="slide-indicator" aria-hidden="true" />
         </div>
         {homeTab === "news" ? <>
@@ -2173,9 +2175,9 @@ function MatchModal({ index, match, namesBySlot, people, saved, confirmed, canMa
   };
   return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={`Trận ${index + 1}`} {...backdropDismissProps(onClose)}>
     <section className="match-modal">
+      <button type="button" className="modal-close" onClick={onClose} aria-label="Đóng">×</button>
+      <div className="mm-head"><p className="eyebrow">TRẬN {String(index + 1).padStart(2, "0")}</p><h2>{confirmed ? "Kết quả trận đấu" : canManage ? "Nhập tỉ số" : "Chưa có kết quả"}</h2></div>
       <div className="mm-content">
-        <button type="button" className="modal-close" onClick={onClose} aria-label="Đóng">×</button>
-        <div className="mm-head"><p className="eyebrow">TRẬN {String(index + 1).padStart(2, "0")}</p><h2>{confirmed ? "Kết quả trận đấu" : canManage ? "Nhập tỉ số" : "Chưa có kết quả"}</h2></div>
         <div className="mm-board">
           {team("a")}
           <div className="mm-mid">

@@ -51,7 +51,7 @@
   display: contents;
 }
 
-.mm-content > .modal-close:not(#_):not(#_):not(#_) {
+.match-modal > .modal-close:not(#_):not(#_):not(#_) {
   top: 22px !important;
   right: 22px !important;
 }
@@ -405,7 +405,7 @@
     border-radius: 24px;
   }
 
-  .mm-content > .modal-close:not(#_):not(#_):not(#_) {
+  .match-modal > .modal-close:not(#_):not(#_):not(#_) {
     top: 16px !important;
     right: 16px !important;
   }
@@ -481,33 +481,31 @@
 /* Phones: team A, then VS and the score on one line, then team B; Hủy and Lưu share the foot. */
 @media (max-width: 560px) {
   .match-modal {
-    gap: 16px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     width: calc(100% - 24px);
-    padding: 18px 14px 16px;
     border-radius: 22px;
-  }
-
-  .match-modal:has(> .mm-actions) {
-    grid-template-rows: minmax(0, 1fr) auto;
     gap: 0;
     overflow: hidden;
     padding: 0;
   }
 
-  .match-modal:has(> .mm-actions) > .mm-content {
-    position: relative;
+  .mm-content {
     display: grid;
     align-content: start;
     gap: 16px;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
-    padding: 18px 14px 16px;
+    padding: 8px 14px 16px;
   }
 
-  .mm-content > .modal-close:not(#_):not(#_):not(#_) {
+  .match-modal > .modal-close:not(#_):not(#_):not(#_) {
     top: 12px !important;
     right: 12px !important;
+  }
+
+  .mm-head {
+    padding-block: 18px 8px;
   }
 
   .mm-head .eyebrow:not(#_):not(#_) {
