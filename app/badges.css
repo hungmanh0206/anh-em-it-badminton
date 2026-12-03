@@ -8,8 +8,6 @@
   --badge-level1: url("/app-icons/ranking.png?v=badge-placeholder");
   --badge-ink: #1f1a10;
   --badge-muted: #776d5c;
-  --badge-chip: rgba(255, 255, 255, 0.78);
-  --badge-chip-lift: 0 1px 2px rgba(62, 47, 18, 0.05), 0 4px 10px rgba(62, 47, 18, 0.06);
   --badge-count: rgba(255, 200, 61, 0.3);
   --badge-count-ink: #8a5a00;
   --badge-toggle: rgba(60, 48, 28, 0.06);
@@ -18,8 +16,6 @@
 :root[data-theme="dark"] {
   --badge-ink: #fffaf0;
   --badge-muted: #cfc6b4;
-  --badge-chip: rgba(255, 255, 255, 0.07);
-  --badge-chip-lift: 0 2px 4px rgba(0, 0, 0, 0.22);
   --badge-count: rgba(255, 200, 61, 0.18);
   --badge-count-ink: #ffd36b;
   --badge-toggle: rgba(255, 255, 255, 0.07);
@@ -50,14 +46,14 @@
 
 .badge-head {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
 }
 
 .badge-icon {
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -97,41 +93,46 @@
   font-weight: 800;
 }
 
-.badge-holders,
-.badge-others {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+/* Holders (and everyone else's progress): avatar and name, the detail under it; no card per person. */
+.badge-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px var(--card-gap);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.badge-holders li,
-.badge-others li {
+.badge-people li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.badge-people li > span:last-child {
   display: grid;
   gap: 1px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: var(--badge-chip);
-  box-shadow: var(--badge-chip-lift);
+  min-width: 0;
 }
 
-.badge-holders b,
-.badge-others b {
-  font-size: 14px;
+.badge-people b {
+  overflow: hidden;
+  font-size: 14.5px;
   font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.badge-holders small,
-.badge-others small {
+.badge-people small {
   color: var(--badge-muted);
   font-size: 12px;
+  line-height: 1.4;
 }
 
-.badge-others li {
-  box-shadow: none;
-  opacity: 0.85;
+.badge-people.is-others li {
+  opacity: 0.8;
 }
 
 .badge-none:not(#_):not(#_) {
@@ -197,12 +198,16 @@
 
 @media (max-width: 560px) {
   .badge-head {
-    grid-template-columns: 52px minmax(0, 1fr) auto;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
     gap: 12px;
   }
 
   .badge-icon {
-    width: 52px;
-    height: 52px;
+    width: 48px;
+    height: 48px;
+  }
+
+  .badge-people {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

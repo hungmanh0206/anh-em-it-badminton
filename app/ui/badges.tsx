@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 // Xếp hạng › Bảng vàng › Danh hiệu cá nhân: each badge with its icon, rule, holders and an AI line; everyone else's
@@ -17,7 +17,7 @@ async function authHeader() {
   return session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : null;
 }
 
-export function BadgeBoard() {
+export function BadgeBoard({ avatarOf }: { avatarOf: (username: string) => ReactNode }) {
   const [badges, setBadges] = useState<Badge[] | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [tick, setTick] = useState(0);
@@ -77,8 +77,8 @@ export function BadgeBoard() {
         </div>
         <span className="badge-count">{badge.holders.length}</span>
       </div>
-      {badge.holders.length ? <ul className="badge-holders">
-        {badge.holders.map((holder) => <li key={holder.username}><b>{holder.name}</b><small>{holder.detail}{holder.since ? ` · từ ${holder.since}` : ""}</small></li>)}
+      {badge.holders.length ? <ul className="badge-people">
+        {badge.holders.map((holder) => <li key={holder.username}>{avatarOf(holder.username)}<span><b>{holder.name}</b><small>{holder.detail}{holder.since ? ` · từ ${holder.since}` : ""}</small></span></li>)}
       </ul> : <p className="badge-none">Chưa ai đạt danh hiệu này. Ai sẽ là người đầu tiên?</p>}
       {badge.note && <p className="badge-note"><span className="app-icon app-icon-ai" aria-hidden="true" /><span>{badge.note}</span></p>}
       {badge.others.length > 0 && <>
@@ -86,7 +86,7 @@ export function BadgeBoard() {
           {open[badge.id] ? "Ẩn tiến độ" : `Tiến độ ${badge.others.length} người còn lại`}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
         </button>
-        {open[badge.id] && <ul className="badge-others">{badge.others.map((other) => <li key={other.username}><b>{other.name}</b><small>{other.detail}</small></li>)}</ul>}
+        {open[badge.id] && <ul className="badge-people is-others">{badge.others.map((other) => <li key={other.username}>{avatarOf(other.username)}<span><b>{other.name}</b><small>{other.detail}</small></span></li>)}</ul>}
       </>}
     </article>)}
   </div>;
