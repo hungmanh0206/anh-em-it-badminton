@@ -4,7 +4,7 @@ import { type CSSProperties, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { AiReview, type AiReviewLabels } from "./ai-review";
 
-// Xếp hạng › Bảng xếp hạng, the month in progress: each member's chance to be champion (/api/month-race, worked out
+// Trang chủ, the month in progress: each member's chance to be champion (/api/month-race, worked out
 // by playing the rest of the month thousands of times) and a short AI comment, kept live for everyone.
 // Styles: app/predictions.css (classes start "race-").
 

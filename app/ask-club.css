@@ -2,6 +2,7 @@
    highlights are fills and shadows, never outlines; spacing uses the system tokens. */
 :root {
   --ask-ink: #1f1a10;
+  --ask-page: #faf7ef;
   --ask-muted: #776d5c;
   --ask-bubble: rgba(255, 255, 255, 0.82);
   --ask-bubble-lift: 0 1px 2px rgba(62, 47, 18, 0.06), 0 6px 14px rgba(62, 47, 18, 0.08);
@@ -32,6 +33,7 @@
 
 :root[data-theme="dark"] {
   --ask-ink: #fffaf0;
+  --ask-page: #24211b;
   --ask-muted: #cfc6b4;
   --ask-bubble: rgba(255, 255, 255, 0.09);
   --ask-bubble-lift: 0 2px 4px rgba(0, 0, 0, 0.25), 0 8px 18px rgba(0, 0, 0, 0.3);
@@ -92,12 +94,20 @@
 }
 
 /* ---------- Popup: the conversation list beside the chat ---------- */
+.modal-backdrop.ask-backdrop:not(#_) {
+  top: var(--ask-viewport-top, 0px);
+  bottom: auto;
+  height: var(--ask-viewport-height, 100dvh);
+  grid-template-rows: minmax(0, 1fr);
+}
+
 .ask-modal:not(#_) {
   position: relative;
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
   width: min(100%, 900px);
   height: min(86dvh, 720px);
+  max-height: 100%;
   gap: var(--block-gap);
   padding: var(--block-inset);
   border: 0;
@@ -498,6 +508,7 @@
 /* ---------- Input ---------- */
 .ask-form {
   display: flex;
+  flex: none;
   align-items: flex-end;
   gap: 8px;
 }
@@ -564,10 +575,29 @@
   height: 20px;
 }
 
-/* ---------- Narrow popups: the list is a view of its own, opened with the ☰ button ---------- */
-@media (max-width: 760px) {
+/* ---------- Full-screen chat on narrow and short displays ---------- */
+@media (max-width: 850px), (max-height: 480px) and (max-width: 950px) {
+  .modal-backdrop.ask-backdrop:not(#_) {
+    padding: 0;
+  }
+
   .ask-modal:not(#_) {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    width: 100%;
+    height: 100%;
+    padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    border-radius: 0;
+    background: var(--ask-page);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .ask-header .modal-close:not(#_):not(#_) {
+    top: 0;
+    right: 0;
   }
 
   .ask-modal.is-view-chat .ask-side,
@@ -594,7 +624,7 @@
   }
 }
 
-/* ---------- Phones: an icon-only button above the tab bar, a taller popup ---------- */
+/* ---------- Phones: an icon-only button above the tab bar ---------- */
 @media (max-width: 700px), (max-height: 480px) and (max-width: 950px) {
   .ask-fab:not(#_):not(#_) {
     bottom: calc(var(--bottombar-height) + 12px);
@@ -607,16 +637,15 @@
     height: 32px;
   }
 
-  .ask-modal:not(#_) {
-    height: min(88dvh, 720px);
-  }
-
   .ask-header h2:not(#_):not(#_) {
     font-size: 18px;
   }
+}
 
-  /* 16px keeps iOS from zooming in on the field. */
-  .ask-form textarea:not(#_):not(#_) {
+/* 16px keeps iOS from zooming in on the fields, including on iPad. */
+@media (any-pointer: coarse) {
+  .ask-form textarea:not(#_):not(#_),
+  .ask-conv.is-editing input:not(#_):not(#_) {
     font-size: 16px;
   }
 }

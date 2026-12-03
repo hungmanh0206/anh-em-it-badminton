@@ -92,9 +92,32 @@ function AskPanel({ state, setState, onClose }: { state: ChatState; setState: (u
   const [loadingTurns, setLoadingTurns] = useState(false);
   const [view, setView] = useState<"chat" | "list">("chat");
   const [notice, setNotice] = useState("");
+  const backdropRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const pending = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const backdrop = backdropRef.current;
+    if (!viewport || !backdrop) return;
+
+    // The keyboard can resize and pan the visible viewport without resizing the layout viewport.
+    const followViewport = () => {
+      const list = listRef.current;
+      const atBottom = list && list.scrollHeight - list.scrollTop - list.clientHeight <= 2;
+      backdrop.style.setProperty("--ask-viewport-top", `${viewport.offsetTop}px`);
+      backdrop.style.setProperty("--ask-viewport-height", `${viewport.height}px`);
+      if (atBottom) list.scrollTop = list.scrollHeight;
+    };
+    followViewport();
+    viewport.addEventListener("resize", followViewport);
+    viewport.addEventListener("scroll", followViewport);
+    return () => {
+      viewport.removeEventListener("resize", followViewport);
+      viewport.removeEventListener("scroll", followViewport);
+    };
+  }, []);
 
   useEffect(() => {
     const closeOnEscape = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") onClose(); };
@@ -192,7 +215,7 @@ function AskPanel({ state, setState, onClose }: { state: ChatState; setState: (u
   };
   const activeTitle = conversations.find((item) => item.id === activeId)?.title ?? "Cuộc trò chuyện mới";
 
-  return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ask-title" {...backdropDismissProps(onClose)}>
+  return <div ref={backdropRef} className="modal-backdrop ask-backdrop" role="dialog" aria-modal="true" aria-labelledby="ask-title" {...backdropDismissProps(onClose)}>
     <section className={`ask-modal is-view-${view}`}>
       <aside className="ask-side" aria-label="Các cuộc trò chuyện">
         <button type="button" className="ask-new" onClick={startNew}><Icon d={PLUS} />Cuộc trò chuyện mới</button>

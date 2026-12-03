@@ -40,12 +40,16 @@
   display: flex;
   grid-area: auto;
   grid-column: 1;
-  grid-row: 1 / span 2;
+  grid-row: 1;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
   gap: 2px;
   translate: none;
+}
+
+.result-entry-panel .match-open-row:has(> .match-details) > .match-result-meta:not(#_):not(#_):not(#_) {
+  grid-row: 1 / span 2;
 }
 
 .result-entry-panel .match-open-row > .match-result-team-a:not(#_):not(#_):not(#_) { grid-area: auto; grid-column: 2; grid-row: 1; }
@@ -284,9 +288,13 @@
   }
 
   .result-entry-panel .match-open-row > .match-result-meta:not(#_):not(#_):not(#_) {
+    align-self: center;
+    font-size: 12px;
+  }
+
+  .result-entry-panel .match-open-row:has(> .match-details) > .match-result-meta:not(#_):not(#_):not(#_) {
     align-self: start;
     padding-top: 6px;
-    font-size: 12px;
   }
 
   .match-expand:not(#_):not(#_):not(#_) {
