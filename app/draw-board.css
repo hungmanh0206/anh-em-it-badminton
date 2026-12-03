@@ -58,8 +58,8 @@
   align-content: center;
   gap: calc(var(--block-gap) + 6px);
   min-width: 0;
-  /* The same room above the pointer's tip as below the button, a card gap more than the sides. */
-  padding: calc(var(--block-inset) + var(--card-gap)) var(--block-inset);
+  /* The system's block inset all round: above the pointer's tip as below the button and at the sides. */
+  padding: var(--block-inset);
   border-radius: 22px;
   /* Gold light behind the wheel wherever the layout puts it (--draw-light-at), warm light in the far corner. */
   --draw-light-at: 50% 36%;
