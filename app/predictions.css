@@ -153,8 +153,11 @@
     grid-row: 1 / span 2;
   }
 
+  /* A short bar centred under the score, not the row's whole width. */
   .result-entry-panel .match-open-row .match-odds:not(#_):not(#_) {
     grid-column: 2 / -1;
+    justify-self: center;
+    width: min(100%, 340px);
   }
 }
 
