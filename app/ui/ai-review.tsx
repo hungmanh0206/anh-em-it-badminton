@@ -44,7 +44,7 @@ export function AiReview({ text, endpoint, payload, labels, onChange, className 
   const writing = busy === "write" || pending;
   return <section className={`ai-review${writing ? " is-busy" : ""}${className ? ` ${className}` : ""}`} aria-live="polite">
     <div className="ai-review-head">
-      <p className="eyebrow"><span className="app-icon app-icon-ai" aria-hidden="true" />{labels.title}</p>
+      <h3 className="ai-review-title"><span className="app-icon app-icon-ai" aria-hidden="true" />{labels.title}</h3>
       <div className="ai-review-actions">
         {text && <button type="button" className={confirmRemove ? "is-danger" : ""} onClick={() => (confirmRemove ? void call("DELETE") : setConfirmRemove(true))} disabled={Boolean(busy)}>{busy === "remove" ? "Đang xoá..." : confirmRemove ? "Chắc chắn xoá?" : labels.remove}</button>}
         <button type="button" onClick={() => void call("POST")} disabled={Boolean(busy) || pending}>{writing ? labels.writing : text ? labels.rewrite : labels.write}</button>
@@ -56,7 +56,7 @@ export function AiReview({ text, endpoint, payload, labels, onChange, className 
 }
 
 export const SESSION_REVIEW_LABELS: AiReviewLabels = {
-  title: "ĐÁNH GIÁ BUỔI ĐẤU",
+  title: "Đánh giá buổi đấu",
   write: "Đánh giá",
   rewrite: "Đánh giá lại",
   writing: "Đang đánh giá...",
@@ -67,7 +67,7 @@ export const SESSION_REVIEW_LABELS: AiReviewLabels = {
 };
 
 export const MONTH_SUMMARY_LABELS: AiReviewLabels = {
-  title: "TỔNG KẾT THÁNG",
+  title: "Tổng kết tháng",
   write: "Tổng kết",
   rewrite: "Tổng kết lại",
   writing: "Đang tổng kết...",
@@ -78,7 +78,7 @@ export const MONTH_SUMMARY_LABELS: AiReviewLabels = {
 };
 
 export const MEMBER_FORM_LABELS: AiReviewLabels = {
-  title: "NHẬN XÉT PHONG ĐỘ",
+  title: "Nhận xét phong độ",
   write: "Nhận xét",
   rewrite: "Nhận xét lại",
   writing: "Đang nhận xét...",

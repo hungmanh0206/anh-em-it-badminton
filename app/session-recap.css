@@ -5,7 +5,6 @@
   --recap-lift: 0 1px 2px rgba(62, 47, 18, 0.06), 0 6px 16px rgba(166, 108, 0, 0.1);
   --recap-ink: #2a2214;
   --recap-muted: #776d5c;
-  --recap-accent: #a16600;
   --recap-btn: rgba(255, 255, 255, 0.85);
   --recap-btn-hover: #fff;
   --recap-btn-ink: #6b4500;
@@ -18,7 +17,6 @@
   --recap-lift: 0 2px 4px rgba(0, 0, 0, 0.25), 0 8px 18px rgba(0, 0, 0, 0.3);
   --recap-ink: #fffaf0;
   --recap-muted: #cfc6b4;
-  --recap-accent: #ffd36b;
   --recap-btn: rgba(255, 255, 255, 0.1);
   --recap-btn-hover: rgba(255, 255, 255, 0.16);
   --recap-btn-ink: #ffd36b;
@@ -42,23 +40,51 @@
   flex-wrap: wrap;
   justify-content: space-between;
   /* On a phone the buttons move under the title rather than squeezing it. */
-  gap: 8px var(--card-gap);
-  min-height: 30px;
+  gap: 10px var(--card-gap);
+  min-height: 32px;
 }
 
-.ai-review-head .eyebrow:not(#_) {
-  display: inline-flex;
+/* The title reads like every other card title: sentence case in the main text colour, the AI sparkle in front.
+   Inside a modal or a Hall of Fame card it is a card's sub-title (the size of the Thể lệ sub-titles); on a member's
+   page it is a block of its own, so it takes the block title size (.panel-head h2). */
+.ai-review-title:not(#_):not(#_):not(#_) {
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  min-width: 0;
   margin: 0;
-  color: var(--recap-accent);
-  white-space: nowrap;
+  color: var(--recap-ink);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
-.ai-review-head .eyebrow .app-icon-ai {
-  width: 22px;
-  height: 22px;
+.ai-review-title .app-icon-ai {
+  width: 26px;
+  height: 26px;
   vertical-align: middle;
+}
+
+.st-member-review .ai-review-title:not(#_):not(#_):not(#_) {
+  font-size: 20px;
+}
+
+.st-member-review .ai-review-title .app-icon-ai {
+  width: 30px;
+  height: 30px;
+}
+
+@media (max-width: 700px) {
+  .st-member-review .ai-review-title:not(#_):not(#_):not(#_) {
+    font-size: 18px;
+  }
+
+  .st-member-review .ai-review-title .app-icon-ai {
+    width: 28px;
+    height: 28px;
+  }
 }
 
 .ai-review-actions {
