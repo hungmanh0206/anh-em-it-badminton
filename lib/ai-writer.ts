@@ -1,3 +1,5 @@
+import { CLUB_VOICE } from "@/lib/ai-voice";
+
 // Writes a short Vietnamese text with an AI model, trying one model after another until one answers. Used by the
 // session review (lib/session-recap.ts) and the month summary (lib/month-recap.ts). Server only.
 //
@@ -59,7 +61,8 @@ async function askModel({ baseUrl, apiKey, reasoningEffort, model }: Provider, s
     body: JSON.stringify({
       model,
       messages: [
-        { role: "system", content: system },
+        // The club's voice first, then the feature's own instructions.
+        { role: "system", content: `${CLUB_VOICE}\n\n${system}` },
         ...turns,
       ],
       // A short write-up from given facts needs little reasoning.

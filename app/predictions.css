@@ -5,6 +5,9 @@
   --odds-fill: linear-gradient(90deg, #ffcf4d, #f5a800);
   --odds-ink: #776d5c;
   --odds-fav: #8a5a00;
+  --odds-chip: rgba(60, 48, 28, 0.06);
+  --odds-chip-hover: rgba(255, 200, 61, 0.24);
+  --odds-panel: rgba(60, 48, 28, 0.045);
   --race-track: rgba(60, 48, 28, 0.08);
   --race-fill: linear-gradient(90deg, #ffd66b, #f5a800);
   --race-ink: #1f1a10;
@@ -16,24 +19,120 @@
   --odds-fill: linear-gradient(90deg, #ffd36b, #e09a00);
   --odds-ink: #a99f8c;
   --odds-fav: #ffd36b;
+  --odds-chip: rgba(255, 255, 255, 0.07);
+  --odds-chip-hover: rgba(255, 200, 61, 0.16);
+  --odds-panel: rgba(0, 0, 0, 0.16);
   --race-track: rgba(255, 255, 255, 0.08);
   --race-fill: linear-gradient(90deg, #ffd36b, #e09a00);
   --race-ink: #fffaf0;
   --race-muted: #cfc6b4;
 }
 
-/* ---------- Win chances under an unplayed match ---------- */
-/* A row of its own under the match: left team's chance, the bar (gold = left team), right team's chance. */
-.result-entry-panel .match-result-row .match-odds:not(#_):not(#_) {
+/* ---------- A match row's details (MatchDetails in app/page.tsx), behind the "Chi tiết" toggle ---------- */
+.result-entry-panel .match-open-row .match-expand:not(#_):not(#_) {
+  display: inline-flex;
+  grid-column: 1 / -1;
+  justify-self: center;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  margin: 2px 0 0;
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--odds-chip);
+  box-shadow: none;
+  color: var(--odds-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.result-entry-panel .match-open-row .match-expand:not(#_):not(#_):hover,
+.result-entry-panel .match-open-row .match-expand.is-open:not(#_):not(#_) {
+  background: var(--odds-chip-hover);
+  color: var(--odds-fav);
+}
+
+.match-expand svg {
+  width: 14px;
+  height: 14px;
+  transition: rotate 200ms ease;
+}
+
+.match-expand.is-open svg {
+  rotate: 180deg;
+}
+
+.result-entry-panel .match-open-row .match-details:not(#_):not(#_) {
   display: grid;
   grid-column: 1 / -1;
+  justify-self: center;
+  gap: 10px;
+  width: min(100%, 560px);
+  margin: 4px 0 2px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--odds-panel);
+  cursor: default;
+  text-align: left;
+}
+
+.match-details .match-odds {
+  display: grid;
   grid-template-columns: 40px minmax(0, 1fr) 40px;
   align-items: center;
   gap: 10px;
-  margin-top: 2px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+}
+
+.match-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.match-facts > div {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.match-facts dt {
+  color: var(--odds-ink);
+  font-weight: 700;
+}
+
+.match-facts dd {
+  margin: 0;
+  color: var(--race-ink);
+}
+
+.match-guess:not(#_):not(#_) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--race-ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.match-guess .app-icon-ai {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.match-guess.is-busy span:last-child {
+  color: var(--odds-ink);
+  animation: ai-review-pulse 1.4s ease-in-out infinite;
 }
 
 .match-odds b {
@@ -146,30 +245,54 @@
   }
 }
 
-/* With the chances row, the match number keeps its place: on wide screens its strip runs down both rows and the bar
-   starts after it; on phones it stays pinned to the top of the first row, above the score. */
+/* With the toggle (and the details) below, the match number keeps its place: on wide screens its strip runs down the
+   whole row and the extra rows sit right of it; on phones it stays pinned to the top of the first row. */
 @media (min-width: 561px) {
-  .result-entry-panel .match-open-row:has(.match-odds) .match-result-meta:not(#_):not(#_):not(#_) {
-    grid-row: 1 / span 2;
+  .result-entry-panel .match-open-row:has(.match-expand) .match-result-meta:not(#_):not(#_):not(#_) {
+    grid-row: 1 / span 3;
   }
 
-  /* A short bar centred under the score, not the row's whole width. */
-  .result-entry-panel .match-open-row .match-odds:not(#_):not(#_) {
+  .result-entry-panel .match-open-row .match-expand:not(#_):not(#_),
+  .result-entry-panel .match-open-row .match-details:not(#_):not(#_) {
     grid-column: 2 / -1;
-    justify-self: center;
-    width: min(100%, 340px);
   }
 }
 
 @media (max-width: 560px) {
-  .result-entry-panel .match-open-row:has(.match-odds) .match-result-meta:not(#_):not(#_):not(#_) {
+  .result-entry-panel .match-open-row:has(.match-expand) .match-result-meta:not(#_):not(#_):not(#_) {
     grid-row: 1;
     grid-column: 1 / -1;
   }
 
-  .result-entry-panel .match-open-row .match-odds:not(#_):not(#_) {
-    grid-template-columns: 36px minmax(0, 1fr) 36px;
-    gap: 8px;
-    padding: 0 4px;
+  .result-entry-panel .match-open-row .match-details:not(#_):not(#_) {
+    padding: 10px 12px;
   }
+
+  .match-facts > div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+/* The same details inside the score window (MatchModal), between the board and the buttons. */
+.match-modal .match-details:not(#_):not(#_) {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--odds-panel);
+  text-align: left;
+}
+
+@media (max-width: 560px) {
+  .match-modal .match-details:not(#_):not(#_) {
+    padding: 10px 12px;
+  }
+}
+
+/* A wide window keeps the bar short and centred, as on the rows. */
+.match-modal .match-details .match-odds {
+  justify-self: center;
+  width: min(100%, 420px);
 }
