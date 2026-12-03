@@ -58,6 +58,7 @@ import "./dark-theme.css";
 import "./button-states.css";
 import "./stats.css";
 import "./draw-board.css";
+import "./session-calendar.css";
 
 // Lets the fixed bars reach the screen edges; they pad themselves for the notch and home indicator.
 export const viewport: Viewport = { viewportFit: "cover" };
