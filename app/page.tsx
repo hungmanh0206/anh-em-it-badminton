@@ -2173,22 +2173,24 @@ function MatchModal({ index, match, namesBySlot, people, saved, confirmed, canMa
   };
   return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={`Trận ${index + 1}`} {...backdropDismissProps(onClose)}>
     <section className="match-modal">
-      <button type="button" className="modal-close" onClick={onClose} aria-label="Đóng">×</button>
-      <div className="mm-head"><p className="eyebrow">TRẬN {String(index + 1).padStart(2, "0")}</p><h2>{confirmed ? "Kết quả trận đấu" : canManage ? "Nhập tỉ số" : "Chưa có kết quả"}</h2></div>
-      <div className="mm-board">
-        {team("a")}
-        <div className="mm-mid">
-          <b className="mm-vs" aria-hidden="true">VS</b>
-          <div className="mm-score">
-            {canManage
-              ? <><input inputMode="numeric" autoComplete="off" placeholder="–" aria-label={`Điểm đội A trận ${index + 1}`} className={red.a ? "score-invalid" : undefined} aria-invalid={red.a} value={shown[0]} onChange={(event) => change(0, event.target.value)} /><em>:</em><input inputMode="numeric" autoComplete="off" placeholder="–" aria-label={`Điểm đội B trận ${index + 1}`} className={red.b ? "score-invalid" : undefined} aria-invalid={red.b} value={shown[1]} onChange={(event) => change(1, event.target.value)} /></>
-              : <><b>{shown[0] || "–"}</b><em>:</em><b>{shown[1] || "–"}</b></>}
+      <div className="mm-content">
+        <button type="button" className="modal-close" onClick={onClose} aria-label="Đóng">×</button>
+        <div className="mm-head"><p className="eyebrow">TRẬN {String(index + 1).padStart(2, "0")}</p><h2>{confirmed ? "Kết quả trận đấu" : canManage ? "Nhập tỉ số" : "Chưa có kết quả"}</h2></div>
+        <div className="mm-board">
+          {team("a")}
+          <div className="mm-mid">
+            <b className="mm-vs" aria-hidden="true">VS</b>
+            <div className="mm-score">
+              {canManage
+                ? <><input inputMode="numeric" autoComplete="off" placeholder="–" aria-label={`Điểm đội A trận ${index + 1}`} className={red.a ? "score-invalid" : undefined} aria-invalid={red.a} value={shown[0]} onChange={(event) => change(0, event.target.value)} /><em>:</em><input inputMode="numeric" autoComplete="off" placeholder="–" aria-label={`Điểm đội B trận ${index + 1}`} className={red.b ? "score-invalid" : undefined} aria-invalid={red.b} value={shown[1]} onChange={(event) => change(1, event.target.value)} /></>
+                : <><b>{shown[0] || "–"}</b><em>:</em><b>{shown[1] || "–"}</b></>}
+            </div>
           </div>
+          {team("b")}
         </div>
-        {team("b")}
+        {/* The same details as the row's "Chi tiết": chances, pair records, meetings and the AI's guess. */}
+        <MatchDetails sessionId={sessionId} matchNo={index + 1} score={confirmed ? saved.join("-") : ""} played={confirmed} teamA={match.teamA} teamB={match.teamB} namesBySlot={namesBySlot} people={people} eloByName={eloByName} />
       </div>
-      {/* The same details as the row's "Chi tiết": chances, pair records, meetings and the AI's guess. */}
-      <MatchDetails sessionId={sessionId} matchNo={index + 1} score={confirmed ? saved.join("-") : ""} played={confirmed} teamA={match.teamA} teamB={match.teamB} namesBySlot={namesBySlot} people={people} eloByName={eloByName} />
       {canManage && <div className="editor-actions mm-actions">
         {confirmed ? <button type="button" className="soft-btn member-avatar-remove" disabled={saving} onClick={onClear}>Xóa điểm</button> : <button type="button" className="soft-btn" disabled={saving} onClick={onClose}>Hủy</button>}
         <button type="button" className="primary" disabled={saving} onClick={save}>{saving ? "Đang lưu…" : "Lưu"}</button>
