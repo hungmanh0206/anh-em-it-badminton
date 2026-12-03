@@ -10,8 +10,9 @@ import { ChampionCelebration } from "@/app/ui/champion-celebration";
 import { useCollapsingTopbar } from "@/app/ui/use-collapsing-topbar";
 import { useModalScrollLock } from "@/app/ui/use-modal-scroll-lock";
 import { SessionCalendar } from "@/app/ui/session-calendar";
-import { AiReview, MONTH_SUMMARY_LABELS, SESSION_REVIEW_LABELS } from "@/app/ui/ai-review";
+import { AiReview, MONTH_SUMMARY_LABELS, SESSION_REVIEW_LABELS, SessionPreviewCard } from "@/app/ui/ai-review";
 import { AskClub } from "@/app/ui/ask-club";
+import { MonthRace } from "@/app/ui/forecast";
 import { useSlidingIndicator } from "@/app/ui/use-sliding-indicator";
 import { unlockFireworkSound } from "@/app/ui/firework-sound";
 import { DRAW_SPIN_MS, DrawWheel } from "@/app/ui/draw-wheel";
@@ -23,7 +24,7 @@ import { supabase } from "@/lib/supabase";
 import { homeSessionDateKey, isCheckinWindowOpenForDate, scoreGraceSessionDateKey, sessionDatesOfMonth, sessionStateForDate, sessionWeekdayLabel, sessionWeekInMonth } from "@/lib/session-dates";
 import { reorderMatchesForRest } from "@/lib/schedule-reorder";
 import { drawSlotsForLevel, isDrawSlotValid, LEVEL_RULES_FROM, LEVEL_TWO_FIRST_SLOT, levelTwoFirstSlotFor } from "@/lib/draw-reassign";
-import { ELO_LEVEL_ONE_SIZE } from "@/lib/elo/constants";
+import { ELO_LEVEL_ONE_SIZE, ELO_SCALE } from "@/lib/elo/constants";
 import { MEMBER_PASSWORD_MIN, usernameFromName } from "@/lib/member-username";
 import { isScoreText, mergeSavedScores, SCORE_FORMAT_ERROR, scoreEntryError } from "@/lib/score-input";
 
@@ -1476,6 +1477,8 @@ export default function Home() {
   const profileAchievement = profileRank > 0 ? profileRows[profileRank - 1] : null;
   const profileHasRankingData = Boolean(profileAchievement && !profileAchievement.placeholder && profileAchievement.matches > 0);
   const profileRankClass = profileHasRankingData && profileRank > 0 && profileRank <= 3 ? `rank-${profileRank}` : "rank-none";
+  // Each member's ELO now, by name (the schedule knows players by name), for the win chances in Lịch thi đấu.
+  const eloByName = Object.fromEntries(members.flatMap((member) => { const row = eloRows.find((item) => item.username === member.username); return row ? [[member.name, row.eloRating]] : []; }));
   const profileElo = eloRows.find((row) => row.username === currentUser.username || row.name === currentUser.name) ?? null;
   const champion = championRankingRows[0];
   const activeGroup = navGroups.find((group) => group.screens.some((item) => item.screen === screen)) ?? (screen === "member" ? navGroups.find((group) => group.key === "members") : undefined);
@@ -1524,7 +1527,7 @@ export default function Home() {
     <section className="content">
       <header><div className="title-group"><div><h1>{screen === "members" && !isAdmin ? "Thành viên" : screenTitles[screen]}</h1></div>{screen === "home" && <button type="button" className="title-date" onClick={() => setCalendarOpen(true)} aria-haspopup="dialog" aria-label={`${currentDateLabel}, mở lịch CLB`}><AppIcon name="schedule" />{currentDateLabel}</button>}</div></header>
       {activeGroup && activeGroup.screens.length > 1 && <div ref={tabsRef} key={activeGroup.key} className="page-tabs" aria-label={activeGroup.label}>{activeGroup.screens.map((item) => <button key={item.screen} className={screen === item.screen ? "active" : ""} aria-current={screen === item.screen ? "page" : undefined} onClick={() => openScreen(item.screen)}>{item.label}</button>)}<i className="slide-indicator" aria-hidden="true" /></div>}
-      <div className="screen-view" key={screen}>{screen === "members" ? <Members canManage={isAdmin} members={members} onOpenMember={openMemberStats} onAvatarUpdated={(username, avatarUrl) => { if (avatarUrl) memberAvatars.set(username, avatarUrl); else memberAvatars.delete(username); removeBrowserCache(memberAvatarsCacheKey); setAvatarRevision((revision) => revision + 1); }} onCardArtUpdated={(username, cardUrl) => { memberCardArt.set(username, cardUrl); setAvatarRevision((revision) => revision + 1); }} onRoleUpdated={(username, role) => setMembers((previous) => previous.map((member) => member.username === username ? { ...member, role } : member))} /> : screen === "rules" ? <Rules members={members} /> : screen === "hall" ? <HallOfFame entries={hallOfFame} onOpenMonth={openRankingMonth} /> : screen === "schedules" ? <ScheduleLibrary scenarios={scheduleScenarios} members={members} /> : screen === "ranking" ? <Ranking month={rankingMonth} rows={rankingRows} form={rankingFormByUsername} elo={Object.fromEntries(eloRows.map((row) => [row.username, row.eloRating]))} onMonthChange={(month) => { setMonthCloseNotice(""); setRankingMonth(month); }} monthOptions={rankingMonthOptions} isAdmin={isAdmin} closeStatus={monthCloseStatus} closeNotice={monthCloseNotice} closingMonth={closingMonth} onCloseMonth={closeRankingMonth} /> : screen === "stats" ? <StatsScreen data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "member" ? <MemberStatsPage key={statsMember ?? ""} data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} memberId={statsMemberId} backLabel={memberBack === "stats" ? "Thống kê" : "Thành viên"} onBack={() => { const target = memberBack === "member" ? "members" : memberBack; if ((window.history.state as { from?: string } | null)?.from === target) window.history.back(); else openScreen(target); }} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "elo" ? <EloRanking rows={eloRows} status={eloStatus} /> : screen === "history" ? <History sessions={historySessions} currentMonth={currentMonthLabel} /> : screen === "photos" ? <PhotoGallery /> : <>
+      <div className="screen-view" key={screen}>{screen === "members" ? <Members canManage={isAdmin} members={members} onOpenMember={openMemberStats} onAvatarUpdated={(username, avatarUrl) => { if (avatarUrl) memberAvatars.set(username, avatarUrl); else memberAvatars.delete(username); removeBrowserCache(memberAvatarsCacheKey); setAvatarRevision((revision) => revision + 1); }} onCardArtUpdated={(username, cardUrl) => { memberCardArt.set(username, cardUrl); setAvatarRevision((revision) => revision + 1); }} onRoleUpdated={(username, role) => setMembers((previous) => previous.map((member) => member.username === username ? { ...member, role } : member))} /> : screen === "rules" ? <Rules members={members} /> : screen === "hall" ? <HallOfFame entries={hallOfFame} onOpenMonth={openRankingMonth} /> : screen === "schedules" ? <ScheduleLibrary scenarios={scheduleScenarios} members={members} /> : screen === "ranking" ? <Ranking isCurrentMonth={rankingMonth === currentMonthLabel} month={rankingMonth} rows={rankingRows} form={rankingFormByUsername} elo={Object.fromEntries(eloRows.map((row) => [row.username, row.eloRating]))} onMonthChange={(month) => { setMonthCloseNotice(""); setRankingMonth(month); }} monthOptions={rankingMonthOptions} isAdmin={isAdmin} closeStatus={monthCloseStatus} closeNotice={monthCloseNotice} closingMonth={closingMonth} onCloseMonth={closeRankingMonth} /> : screen === "stats" ? <StatsScreen data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "member" ? <MemberStatsPage key={statsMember ?? ""} data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} memberId={statsMemberId} backLabel={memberBack === "stats" ? "Thống kê" : "Thành viên"} onBack={() => { const target = memberBack === "member" ? "members" : memberBack; if ((window.history.state as { from?: string } | null)?.from === target) window.history.back(); else openScreen(target); }} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "elo" ? <EloRanking rows={eloRows} status={eloStatus} /> : screen === "history" ? <History sessions={historySessions} currentMonth={currentMonthLabel} /> : screen === "photos" ? <PhotoGallery /> : <>
         <div className="home-top">
         <div className="next-session">
         <section className="hero">
@@ -1548,7 +1551,7 @@ export default function Home() {
         <SessionRulesContext.Provider value={sessionDateKey}>
         {step === 0 && <CheckIn header={stepper} drawOpen={drawOpen} members={members} setMembers={setMembers} onContinue={() => setConfirmation({ title: "Xác nhận điểm danh", message: "Mở chọn số sau khi xác nhận toàn bộ thành viên đã phản hồi?", action: confirmAttendanceAndOpenDraw })} canSchedule={canSchedule} canManageSession={canManageSession} currentUser={currentUser} isCheckinWindowOpen={isCheckinWindowOpen} isCheckinTestMode={isCheckinTestMode} attendanceLocked={attendanceLocked} openSelfCheckin={() => { if (attendanceLocked) return; setCheckinPopupMode("manual"); setShowCheckin(true); }} />}
         {step === 1 && <Draw header={stepper} scenario={currentScheduleScenario} scheduleOpen={scheduleOpen} members={present} drawn={validDrawn} allDrawn={allDrawn} drawSelf={drawSelf} spinning={spinning} spinTarget={spinTarget} currentUser={currentUser} canManageSession={canManageSession} onContinue={() => setConfirmation({ title: "Xác nhận tạo lịch", message: "Tạo lịch thi đấu từ kết quả chọn số hiện tại?", action: confirmScheduleFromDraw })} />}
-        {step === 2 && <Schedule header={stepper} monthClosed={canManageSession && sessionMonthClosed ? sessionMonthLabel : null} members={members} onEditingChange={(rows) => { editingScoreRows.current = new Set(rows); }} scenario={currentScheduleScenario} drawn={validDrawn} scores={scores} setScores={setScores} confirmedMatches={confirmedMatches} setConfirmedMatches={setConfirmedMatches} sessionId={sessionId} canManageScores={canManageScores} rankingRows={liveRankingRows} rankingMonth={sessionMonthLabel} onSaved={(completed) => { setSessionStatus(completed ? "completed" : "scheduled"); if (completed) setHistoryRefreshTick((tick) => tick + 1); setRankingMonth(ENABLE_TEST_FLOW ? sessionMonthLabel : currentMonthLabel); setRankingRefreshTick((tick) => tick + 1); }} />}
+        {step === 2 && <Schedule eloByName={eloByName} header={stepper} monthClosed={canManageSession && sessionMonthClosed ? sessionMonthLabel : null} members={members} onEditingChange={(rows) => { editingScoreRows.current = new Set(rows); }} scenario={currentScheduleScenario} drawn={validDrawn} scores={scores} setScores={setScores} confirmedMatches={confirmedMatches} setConfirmedMatches={setConfirmedMatches} sessionId={sessionId} canManageScores={canManageScores} rankingRows={liveRankingRows} rankingMonth={sessionMonthLabel} onSaved={(completed) => { setSessionStatus(completed ? "completed" : "scheduled"); if (completed) setHistoryRefreshTick((tick) => tick + 1); setRankingMonth(ENABLE_TEST_FLOW ? sessionMonthLabel : currentMonthLabel); setRankingRefreshTick((tick) => tick + 1); }} />}
         </SessionRulesContext.Provider>
       </>}</div>
     </section>
@@ -1721,7 +1724,7 @@ function Draw({ header, scenario, scheduleOpen, members, drawn, allDrawn, drawSe
     {canManageSession && <div className="panel-foot draw-actions-foot"><button className="primary" disabled={scheduleOpen || !allDrawn} title={scheduleOpen ? "Đã tạo lịch thi đấu" : undefined} onClick={onContinue}>Tạo lịch thi đấu</button></div>}
   </section>;
 }
-function Schedule({ header, monthClosed, members, onEditingChange, scenario, drawn, scores, setScores, confirmedMatches, setConfirmedMatches, sessionId, canManageScores, rankingRows, rankingMonth, onSaved }: { header?: ReactNode; monthClosed?: string | null; members: Member[]; onEditingChange: (rows: number[]) => void; scenario: ScheduleScenario | null; drawn: Record<string, number>; scores: Record<number, [string, string]>; setScores: Dispatch<SetStateAction<Record<number, [string, string]>>>; confirmedMatches: Record<number, boolean>; setConfirmedMatches: Dispatch<SetStateAction<Record<number, boolean>>>; sessionId: string | null; canManageScores: boolean; rankingRows: RankingRow[]; rankingMonth: string; onSaved: (completed: boolean) => void }) {
+function Schedule({ eloByName, header, monthClosed, members, onEditingChange, scenario, drawn, scores, setScores, confirmedMatches, setConfirmedMatches, sessionId, canManageScores, rankingRows, rankingMonth, onSaved }: { eloByName: Record<string, number>; header?: ReactNode; monthClosed?: string | null; members: Member[]; onEditingChange: (rows: number[]) => void; scenario: ScheduleScenario | null; drawn: Record<string, number>; scores: Record<number, [string, string]>; setScores: Dispatch<SetStateAction<Record<number, [string, string]>>>; confirmedMatches: Record<number, boolean>; setConfirmedMatches: Dispatch<SetStateAction<Record<number, boolean>>>; sessionId: string | null; canManageScores: boolean; rankingRows: RankingRow[]; rankingMonth: string; onSaved: (completed: boolean) => void }) {
   const people = new Map(members.map((member) => [member.name, member] as const));
   const [focusSlot, setFocusSlot] = useState<number | null>(null);
   // Touch screens: a tap anywhere else clears the highlight.
@@ -1734,7 +1737,7 @@ function Schedule({ header, monthClosed, members, onEditingChange, scenario, dra
   if (!scenario) return <section className="panel">{header}<div className="panel-head"><div><h2>Lịch thi đấu tự động</h2><p>Lịch chỉ được tạo khi có tối thiểu 5 thành viên và đúng tổ hợp trong thư viện lịch.</p></div></div><div className="empty-ranking">Chưa có lịch phù hợp cho danh sách điểm danh hiện tại.</div></section>;
   return <>
     <SlotFocusContext.Provider value={{ slot: focusSlot, setSlot: setFocusSlot }}>
-      <Results header={header} monthClosed={monthClosed} scenario={scenario} key={`${sessionId ?? "local"}-${scenario.id}`} onEditingChange={onEditingChange} matches={scenario.matches} drawn={drawn} people={people} scores={scores} setScores={setScores} confirmedMatches={confirmedMatches} setConfirmedMatches={setConfirmedMatches} sessionId={sessionId} canManageScores={canManageScores} onSaved={onSaved} />
+      <Results eloByName={eloByName} header={header} monthClosed={monthClosed} scenario={scenario} key={`${sessionId ?? "local"}-${scenario.id}`} onEditingChange={onEditingChange} matches={scenario.matches} drawn={drawn} people={people} scores={scores} setScores={setScores} confirmedMatches={confirmedMatches} setConfirmedMatches={setConfirmedMatches} sessionId={sessionId} canManageScores={canManageScores} onSaved={onSaved} />
     </SlotFocusContext.Provider>
     <LiveRankingSnapshot rows={rankingRows} month={rankingMonth} />
   </>;
@@ -1909,6 +1912,20 @@ function SlotToken({ no, name, open, person }: { no: number; name?: string; open
   return <span className={`slot-token ${open ? "level-open" : `level-${slotLevel(no, levelTwoFirstSlot)}`}${focusClass}${person ? " has-avatar" : ""}`} {...focusEvents}>{person ? <span className="slot-chip"><span className={avatarClassName("avatar slot-avatar", person)} style={avatarStyle(person)} aria-hidden="true">{person.initials}</span><span className="slot-label"><b>{no}</b>{name && <small>- {name}</small>}</span></span> : <><b>{no}</b>{name && <small>{name}</small>}</>}</span>;
 }
 function TeamPair({ team, namesBySlot, open, people }: { team: readonly [number, number]; namesBySlot?: Record<number, string>; open?: boolean; people?: Map<string, MatchPerson> }) { const person = (slot: number) => { const name = namesBySlot?.[slot]; return name ? people?.get(name) : undefined; }; return <span className="team-pair"><SlotToken no={team[0]} name={namesBySlot?.[team[0]]} open={open} person={person(team[0])} /><i>+</i><SlotToken no={team[1]} name={namesBySlot?.[team[1]]} open={open} person={person(team[1])} /></span>; }
+// A match not played yet: each team's chance to win from the players' ELO now, with the app's own formula (team rating =
+// the pair's average, scale ELO_SCALE). Shown once all four players are known.
+function MatchOdds({ teamA, teamB, namesBySlot, eloByName }: { teamA: readonly [number, number]; teamB: readonly [number, number]; namesBySlot: Record<number, string>; eloByName: Record<string, number> }) {
+  const team = (slots: readonly [number, number]) => slots.map((slot) => eloByName[namesBySlot[slot] ?? ""]);
+  const a = team(teamA), b = team(teamB);
+  if (![...a, ...b].every((rating) => typeof rating === "number" && Number.isFinite(rating))) return null;
+  const chanceA = 1 / (1 + 10 ** (((b[0] + b[1]) / 2 - (a[0] + a[1]) / 2) / ELO_SCALE));
+  const pctA = Math.round(chanceA * 100), pctB = 100 - pctA;
+  const favourite = pctA === pctB ? "" : pctA > pctB ? " favours-a" : " favours-b";
+  return <div className={`match-odds${favourite}`} style={{ "--odds-a": `${pctA}%` } as CSSProperties} aria-label={`Khả năng thắng theo ELO: đội trái ${pctA}%, đội phải ${pctB}%`}>
+    <b>{pctA}%</b><span className="match-odds-track" aria-hidden="true"><i /></span><b>{pctB}%</b>
+  </div>;
+}
+
 // Which schedule from the library this session uses, under the heading of steps 2 and 3.
 function SchedulePick({ scenario }: { scenario?: ScheduleScenario | null }) {
   if (!scenario) return null;
@@ -1917,7 +1934,7 @@ function SchedulePick({ scenario }: { scenario?: ScheduleScenario | null }) {
 function Match({ match, i, namesBySlot }: { match: ScheduleMatch; i: number; namesBySlot?: Record<number, string> }) { const open = match.type === "MỞ"; return <article className="match schedule-match-card"><div className="match-top"><b><small>TRẬN </small>{String(i + 1).padStart(2, "0")}</b></div><div className="teams"><TeamPair team={match.teamA} namesBySlot={namesBySlot} open={open} /><strong>VS</strong><TeamPair team={match.teamB} namesBySlot={namesBySlot} open={open} /></div></article>; }
 // Lịch thi đấu: every match in one list, each row showing both teams and the saved score (green for the winners, red
 // for the losers). A row opens the match: admins enter, change or clear the score there; everyone else sees it.
-function Results({ header, monthClosed, scenario, onEditingChange, matches, drawn, people, scores, setScores, confirmedMatches, setConfirmedMatches, sessionId, canManageScores, onSaved }: { header?: ReactNode; monthClosed?: string | null; scenario: ScheduleScenario; onEditingChange: (rows: number[]) => void; matches: ScheduleMatch[]; drawn: Record<string, number>; people: Map<string, MatchPerson>; scores: Record<number, [string, string]>; setScores: Dispatch<SetStateAction<Record<number, [string, string]>>>; confirmedMatches: Record<number, boolean>; setConfirmedMatches: Dispatch<SetStateAction<Record<number, boolean>>>; sessionId: string | null; canManageScores: boolean; onSaved: (completed: boolean) => void }) {
+function Results({ eloByName, header, monthClosed, scenario, onEditingChange, matches, drawn, people, scores, setScores, confirmedMatches, setConfirmedMatches, sessionId, canManageScores, onSaved }: { eloByName: Record<string, number>; header?: ReactNode; monthClosed?: string | null; scenario: ScheduleScenario; onEditingChange: (rows: number[]) => void; matches: ScheduleMatch[]; drawn: Record<string, number>; people: Map<string, MatchPerson>; scores: Record<number, [string, string]>; setScores: Dispatch<SetStateAction<Record<number, [string, string]>>>; confirmedMatches: Record<number, boolean>; setConfirmedMatches: Dispatch<SetStateAction<Record<number, boolean>>>; sessionId: string | null; canManageScores: boolean; onSaved: (completed: boolean) => void }) {
   const [openMatch, setOpenMatch] = useState<number | null>(null);
   const [saving, setSaving] = useState<number | null>(null);
   const { toast, showToast, dismissToast } = useToast();
@@ -1928,6 +1945,10 @@ function Results({ header, monthClosed, scenario, onEditingChange, matches, draw
   }, [openMatch, canManageScores, onEditingChange]);
   const namesBySlot = Object.fromEntries(Object.entries(drawn).map(([name, no]) => [no, name])) as Record<number, string>;
   const confirmedCount = Object.values(confirmedMatches).filter(Boolean).length;
+  // The line-up by username, for the AI preview; only once every player of every match is known.
+  const usernameOf = (slot: number) => people.get(namesBySlot[slot] ?? "")?.username;
+  const lineup = matches.map((match) => ({ a: [usernameOf(match.teamA[0]), usernameOf(match.teamA[1])], b: [usernameOf(match.teamB[0]), usernameOf(match.teamB[1])] }));
+  const lineupReady = Boolean(sessionId) && lineup.length > 0 && lineup.every((match) => [...match.a, ...match.b].every(Boolean));
   // Saves the score typed in the match window; true once it is stored.
   const saveMatch = async (match: ScheduleMatch, index: number, scoreAText: string, scoreBText: string) => {
     // Serialize score writes so monthly totals cannot lose updates.
@@ -1992,6 +2013,7 @@ function Results({ header, monthClosed, scenario, onEditingChange, matches, draw
   const savedScore = (index: number): [string, string] => (confirmedMatches[index] ? scores[index] ?? ["", ""] : ["", ""]);
   return <section className="panel result-entry-panel combined-match-panel">{header}
     <div className="panel-head"><div><h2>Lịch thi đấu</h2><SchedulePick scenario={scenario} />{monthClosed && <p className="match-closed-line" role="status"><span className="ranking-closed-note" title="Tháng đã chốt BXH nên không thể nhập, sửa hay xóa tỉ số.">Đã chốt BXH {monthClosed.replace(/^Tháng (\d+), \d+$/, "tháng $1")} · chỉ xem tỉ số</span></p>}</div><span className="count-pill match-count-pill"><b>{confirmedCount}</b><small>/{matches.length} trận</small></span></div>
+    {lineupReady && sessionId && <SessionPreviewCard key={`${sessionId}-${JSON.stringify(lineup)}`} sessionId={sessionId} lineup={lineup as { a: [string, string]; b: [string, string] }[]} />}
     <div className="result-list">{matches.map((match, i) => {
       const confirmed = Boolean(confirmedMatches[i]);
       const [scoreAText, scoreBText] = savedScore(i);
@@ -2003,6 +2025,7 @@ function Results({ header, monthClosed, scenario, onEditingChange, matches, draw
         <div className="match-result-team match-result-team-a"><TeamPair team={match.teamA} namesBySlot={namesBySlot} open={open} people={people} /></div>
         <div className="match-score-controls" aria-hidden="true"><input readOnly disabled tabIndex={-1} value={scoreAText} /><em>:</em><input readOnly disabled tabIndex={-1} value={scoreBText} /></div>
         <div className="match-result-team match-result-team-b"><TeamPair team={match.teamB} namesBySlot={namesBySlot} open={open} people={people} /></div>
+        {!confirmed && <MatchOdds teamA={match.teamA} teamB={match.teamB} namesBySlot={namesBySlot} eloByName={eloByName} />}
       </div>;
     })}</div><Toast toast={toast} onClose={dismissToast} />
     <Presence show={openMatch !== null}>{openMatch !== null && matches[openMatch] && <MatchModal key={openMatch} index={openMatch} match={matches[openMatch]} namesBySlot={namesBySlot} people={people} saved={savedScore(openMatch)} confirmed={Boolean(confirmedMatches[openMatch])} canManage={canManageScores} saving={saving === openMatch} showToast={showToast} onClose={() => setOpenMatch(null)} onSave={async (a, b) => { if (await saveMatch(matches[openMatch], openMatch, a, b)) setOpenMatch(null); }} onClear={() => setClearing(openMatch)} />}</Presence>
@@ -2667,7 +2690,7 @@ function MobileRankTable({ rows, form, elo, hasRankingData }: { rows: RankingRow
   </div>;
 }
 
-function Ranking({ month, rows, form, elo, onMonthChange, monthOptions, isAdmin, closeStatus, closeNotice, closingMonth, onCloseMonth }: { month: string; rows: RankingRow[]; form: FormByUsername; elo: Record<string, number>; onMonthChange: (month: string) => void; monthOptions: string[]; isAdmin: boolean; closeStatus: MonthCloseStatus | null; closeNotice: string; closingMonth: boolean; onCloseMonth: () => void }) {
+function Ranking({ isCurrentMonth, month, rows, form, elo, onMonthChange, monthOptions, isAdmin, closeStatus, closeNotice, closingMonth, onCloseMonth }: { isCurrentMonth: boolean; month: string; rows: RankingRow[]; form: FormByUsername; elo: Record<string, number>; onMonthChange: (month: string) => void; monthOptions: string[]; isAdmin: boolean; closeStatus: MonthCloseStatus | null; closeNotice: string; closingMonth: boolean; onCloseMonth: () => void }) {
   const hasRankingData = rows.some((row) => !row.placeholder && row.matches > 0);
   return <section className="ranking">
     <PageHero
@@ -2686,6 +2709,8 @@ function Ranking({ month, rows, form, elo, onMonthChange, monthOptions, isAdmin,
     }) : <div className="empty-ranking">Chưa có thành viên hoạt động để hiển thị BXH {month}.</div>}</div>
       {rows.length > 0 && <MobileRankTable rows={rows} form={form} elo={elo} hasRankingData={hasRankingData} />}
     </section>
+    {/* The month in progress: who is likely to finish first. Follows every saved score (the rows change). */}
+    {isCurrentMonth && !closeStatus?.closed && <MonthRace refreshKey={rows.map((row) => `${row.username ?? row.name}:${row.points}:${row.matches}`).join("|")} />}
   </section>;
 }
 function EloGuideModal({ onClose }: { onClose: () => void }) {

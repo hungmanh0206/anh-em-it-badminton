@@ -61,6 +61,7 @@ import "./draw-board.css";
 import "./session-calendar.css";
 import "./session-recap.css";
 import "./ask-club.css";
+import "./predictions.css";
 
 // Lets the fixed bars reach the screen edges; they pad themselves for the notch and home indicator.
 export const viewport: Viewport = { viewportFit: "cover" };

@@ -1,0 +1,172 @@
+/* Predictions: each unplayed match's win chances in Lịch thi đấu (MatchOdds in app/page.tsx), the AI preview of a
+   session and the month's title race (app/ui/forecast.tsx). Fills and shadows only, never outlines. */
+:root {
+  --odds-track: rgba(60, 48, 28, 0.1);
+  --odds-fill: linear-gradient(90deg, #ffcf4d, #f5a800);
+  --odds-ink: #776d5c;
+  --odds-fav: #8a5a00;
+  --race-track: rgba(60, 48, 28, 0.08);
+  --race-fill: linear-gradient(90deg, #ffd66b, #f5a800);
+  --race-ink: #1f1a10;
+  --race-muted: #776d5c;
+}
+
+:root[data-theme="dark"] {
+  --odds-track: rgba(255, 255, 255, 0.1);
+  --odds-fill: linear-gradient(90deg, #ffd36b, #e09a00);
+  --odds-ink: #a99f8c;
+  --odds-fav: #ffd36b;
+  --race-track: rgba(255, 255, 255, 0.08);
+  --race-fill: linear-gradient(90deg, #ffd36b, #e09a00);
+  --race-ink: #fffaf0;
+  --race-muted: #cfc6b4;
+}
+
+/* ---------- Win chances under an unplayed match ---------- */
+/* A row of its own under the match: left team's chance, the bar (gold = left team), right team's chance. */
+.result-entry-panel .match-result-row .match-odds:not(#_):not(#_) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.match-odds b {
+  color: var(--odds-ink);
+  font-weight: 700;
+}
+
+.match-odds b:first-child {
+  text-align: right;
+}
+
+.match-odds.favours-a b:first-child,
+.match-odds.favours-b b:last-child {
+  color: var(--odds-fav);
+  font-weight: 800;
+}
+
+.match-odds-track {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--odds-track);
+}
+
+.match-odds-track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--odds-a);
+  border-radius: inherit;
+  background: var(--odds-fill);
+}
+
+/* ---------- The month's title race ---------- */
+.race-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.race-row {
+  display: grid;
+  grid-template-columns: minmax(84px, 140px) minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 12px;
+  color: var(--race-ink);
+  font-size: 14px;
+}
+
+.race-row b {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.race-row em {
+  color: var(--race-ink);
+  font-style: normal;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.race-track {
+  position: relative;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--race-track);
+}
+
+.race-track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--race-pct);
+  min-width: 2px;
+  border-radius: inherit;
+  background: var(--race-fill);
+}
+
+.race-note:not(#_):not(#_) {
+  margin: 0;
+  color: var(--race-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.race-body {
+  display: grid;
+  gap: var(--block-gap);
+  padding: 0 var(--block-inset) var(--block-inset);
+}
+
+.race-more:not(#_):not(#_) {
+  justify-self: center;
+}
+
+.race-panel .ai-review.race-note:not(#_) {
+  margin: 0;
+}
+
+@media (max-width: 560px) {
+  .race-row {
+    grid-template-columns: minmax(72px, 96px) minmax(0, 1fr) 44px;
+    gap: 10px;
+    font-size: 13.5px;
+  }
+}
+
+/* With the chances row, the match number keeps its place: on wide screens its strip runs down both rows and the bar
+   starts after it; on phones it stays pinned to the top of the first row, above the score. */
+@media (min-width: 561px) {
+  .result-entry-panel .match-open-row:has(.match-odds) .match-result-meta:not(#_):not(#_):not(#_) {
+    grid-row: 1 / span 2;
+  }
+
+  .result-entry-panel .match-open-row .match-odds:not(#_):not(#_) {
+    grid-column: 2 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .result-entry-panel .match-open-row:has(.match-odds) .match-result-meta:not(#_):not(#_):not(#_) {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+
+  .result-entry-panel .match-open-row .match-odds:not(#_):not(#_) {
+    grid-template-columns: 36px minmax(0, 1fr) 36px;
+    gap: 8px;
+    padding: 0 4px;
+  }
+}

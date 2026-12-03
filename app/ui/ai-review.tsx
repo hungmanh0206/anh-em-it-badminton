@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase";
 // AI-written text (a session's review, a month's summary). Every signed-in member can write, rewrite or remove it
 // (removed stays removed until someone asks again); the parent keeps `text` live, so everyone sees each change.
 export type AiReviewLabels = { title: string; write: string; rewrite: string; writing: string; writingText: string; empty: string; remove: string; failed: string };
-export function AiReview({ text, endpoint, payload, labels, onChange, className = "", forcePayload = false, pending = false }: { forcePayload?: boolean; pending?: boolean; text: string; endpoint: string; payload: Record<string, string>; labels: AiReviewLabels; onChange: (text: string) => void; className?: string }) {
+export function AiReview({ text, endpoint, payload, labels, onChange, className = "", forcePayload = false, pending = false }: { forcePayload?: boolean; pending?: boolean; text: string; endpoint: string; payload: Record<string, unknown>; labels: AiReviewLabels; onChange: (text: string) => void; className?: string }) {
   const [busy, setBusy] = useState<"" | "write" | "remove">("");
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [notice, setNotice] = useState("");
@@ -130,4 +130,60 @@ export function MemberFormReview({ memberId }: { memberId: string }) {
     return () => { cancelled = true; void client.removeChannel(channel); };
   }, [memberId]);
   return <AiReview className="st-member-review" text={text} endpoint="/api/member-recap" payload={{ memberId }} forcePayload labels={MEMBER_FORM_LABELS} onChange={setText} pending={auto && !text} />;
+}
+
+export const SESSION_PREVIEW_LABELS: AiReviewLabels = {
+  title: "Nhận định trước trận",
+  write: "Nhận định",
+  rewrite: "Nhận định lại",
+  writing: "Đang nhận định...",
+  writingText: "AI đang xem lịch và ELO để nhận định buổi đấu...",
+  empty: "Chưa có nhận định. Bấm Nhận định để AI xem lịch và đoán trận nào đáng xem nhất.",
+  remove: "Xoá nhận định",
+  failed: "Chưa nhận định được, thử lại sau nhé.",
+};
+
+let previewChannelSeq = 0;
+
+// The preview above a session's schedule (mounted with key={sessionId + line-up}): read from ai_notes, kept live, and
+// written on its own once the line-up is complete — the server only calls the AI when there is none for this line-up.
+export function SessionPreviewCard({ sessionId, lineup }: { sessionId: string; lineup: { a: [string, string]; b: [string, string] }[] }) {
+  const [text, setText] = useState("");
+  const [auto, setAuto] = useState(false);
+  const key = `preview:${sessionId}`;
+  const lineupJson = JSON.stringify(lineup);
+  useEffect(() => {
+    if (!supabase) return;
+    const client = supabase;
+    let cancelled = false;
+    void client.from("ai_notes").select("content").eq("key", key).maybeSingle().then(({ data }) => {
+      if (!cancelled && data) setText((data as { content: string }).content);
+    });
+    void (async () => {
+      const { data: { session } } = await client.auth.getSession();
+      if (cancelled || !session?.access_token) return;
+      setAuto(true);
+      try {
+        const response = await fetch("/api/session-preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+          body: JSON.stringify({ sessionId, lineup: JSON.parse(lineupJson) }),
+        });
+        const result = await response.json().catch(() => ({})) as { content?: string };
+        if (!cancelled && response.ok && typeof result.content === "string") setText(result.content);
+      } catch {
+        // Quietly keep what is there; the button is still available.
+      } finally {
+        if (!cancelled) setAuto(false);
+      }
+    })();
+    const channel = client
+      .channel(`session-preview-live-${sessionId}-${++previewChannelSeq}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "ai_notes", filter: `key=eq.${key}` }, (change) => {
+        setText(change.eventType === "DELETE" ? "" : String((change.new as { content?: string }).content ?? ""));
+      })
+      .subscribe();
+    return () => { cancelled = true; void client.removeChannel(channel); };
+  }, [key, sessionId, lineupJson]);
+  return <AiReview className="match-preview" text={text} endpoint="/api/session-preview" payload={{ sessionId, lineup }} forcePayload labels={SESSION_PREVIEW_LABELS} onChange={setText} pending={auto && !text} />;
 }

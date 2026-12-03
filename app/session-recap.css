@@ -178,3 +178,8 @@
   padding: var(--block-inset);
   border-radius: 22px;
 }
+
+/* Above a session's schedule (step 3): lined up with the match list, the block's own inset at the sides. */
+.result-entry-panel > .ai-review.match-preview:not(#_):not(#_) {
+  margin: 0 var(--block-inset) var(--card-gap);
+}
