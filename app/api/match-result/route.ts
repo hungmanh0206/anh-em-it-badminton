@@ -1,7 +1,9 @@
 import { recalculateEloIfAvailable } from "@/lib/elo/server";
 import { CLOSED_MONTH_ERROR, deleteMatchResult, isMonthClosed, monthStart, NOT_OPEN_ERROR, syncMonthlyResults, syncSessionStatus } from "@/lib/match-result";
 import { isValidScore } from "@/lib/score-input";
+import { clearSessionRecap, ensureSessionRecap } from "@/lib/session-recap";
 import { jsonError, requireScoreManager } from "@/lib/supabase-admin";
+import { after } from "next/server";
 
 type Body = {
   sessionId?: string;
@@ -66,6 +68,9 @@ export async function POST(request: Request) {
     // ELO replays from the matches table, which is already written, so it can run alongside the status update.
     const [completed, eloUpdated] = await Promise.all([syncSessionStatus(admin, body.sessionId, body.totalMatches), recalculateEloIfAvailable(admin)]);
 
+    // Once every match has a score, the AI recap is written (or rewritten, if a score changed) after the reply.
+    if (completed) after(() => ensureSessionRecap(admin, body.sessionId!).catch((error) => console.error("session recap failed", error)));
+
     return Response.json({ ok: true, completed, eloUpdated });
   } catch (error) {
     return jsonError(error);
@@ -81,6 +86,7 @@ export async function DELETE(request: Request) {
 
     const result = await deleteMatchResult(admin, { sessionId: body.sessionId, matchNo: body.matchNo, totalMatches: body.totalMatches }, { recalculateElo: () => recalculateEloIfAvailable(admin) });
     if (result.error) return Response.json({ error: result.error }, { status: result.status });
+    after(() => clearSessionRecap(admin, body.sessionId!).catch((error) => console.error("session recap clear failed", error)));
     return Response.json({ ok: true, completed: false, eloUpdated: result.eloUpdated !== false });
   } catch (error) {
     return jsonError(error);

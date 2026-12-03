@@ -1,0 +1,122 @@
+/* AI recap card at the top of a session's match list (History > Xem chi tiết). Highlights are fills and shadows,
+   never outlines, like the rest of the app; its gap to the list is the system card gap. */
+:root {
+  --recap-bg: linear-gradient(135deg, rgba(255, 214, 102, 0.3), rgba(255, 244, 214, 0.55) 55%, rgba(255, 255, 255, 0.9));
+  --recap-lift: 0 1px 2px rgba(62, 47, 18, 0.06), 0 6px 16px rgba(166, 108, 0, 0.1);
+  --recap-ink: #2a2214;
+  --recap-muted: #776d5c;
+  --recap-accent: #a16600;
+  --recap-btn: rgba(255, 255, 255, 0.85);
+  --recap-btn-hover: #fff;
+  --recap-btn-ink: #6b4500;
+}
+
+:root[data-theme="dark"] {
+  --recap-bg: linear-gradient(135deg, rgba(255, 190, 40, 0.2), rgba(255, 200, 61, 0.08) 55%, rgba(255, 255, 255, 0.05));
+  --recap-lift: 0 2px 4px rgba(0, 0, 0, 0.25), 0 8px 18px rgba(0, 0, 0, 0.3);
+  --recap-ink: #fffaf0;
+  --recap-muted: #cfc6b4;
+  --recap-accent: #ffd36b;
+  --recap-btn: rgba(255, 255, 255, 0.1);
+  --recap-btn-hover: rgba(255, 255, 255, 0.16);
+  --recap-btn-ink: #ffd36b;
+}
+
+.session-recap {
+  display: grid;
+  gap: 8px;
+  margin-bottom: var(--card-gap);
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--recap-bg);
+  box-shadow: var(--recap-lift);
+}
+
+.session-recap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--card-gap);
+  min-height: 30px;
+}
+
+.session-recap-head .eyebrow:not(#_) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--recap-accent);
+}
+
+.session-recap-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.session-recap-actions button:not(#_) {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--recap-btn);
+  box-shadow: 0 1px 2px rgba(62, 47, 18, 0.08);
+  color: var(--recap-btn-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+
+.session-recap-actions button:not(#_):hover:not(:disabled) {
+  background: var(--recap-btn-hover);
+}
+
+.session-recap-actions button:not(#_):disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.session-recap-text:not(#_),
+.session-recap-empty:not(#_) {
+  margin: 0;
+  color: var(--recap-ink);
+  font-size: 14.5px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.session-recap-empty:not(#_) {
+  color: var(--recap-muted);
+  font-size: 13.5px;
+}
+
+.session-recap.is-busy .session-recap-empty {
+  animation: session-recap-pulse 1.4s ease-in-out infinite;
+}
+
+.session-recap-notice:not(#_) {
+  margin: 0;
+  color: var(--recap-muted);
+  font-size: 12.5px;
+}
+
+@keyframes session-recap-pulse {
+  50% { opacity: 0.55; }
+}
+
+@media (max-width: 560px) {
+  .session-recap {
+    padding: 12px 14px;
+  }
+
+  .session-recap-text:not(#_) {
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-recap.is-busy .session-recap-empty {
+    animation: none;
+  }
+}

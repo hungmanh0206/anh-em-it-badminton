@@ -1,0 +1,100 @@
+// AI recap of a played session: a few lines of Vietnamese commentary written by Claude from facts the code works out
+// (lib/session-recap-facts.js). Stored in public.session_recaps (migration 017), rewritten only when the results change.
+// Server only: the API key never reaches the browser.
+import Anthropic from "@anthropic-ai/sdk";
+import { createHash } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { buildSessionRecapFacts, sessionRecapSource } from "@/lib/session-recap-facts";
+
+export const RECAP_MODEL = "claude-opus-5-5";
+
+type StoredMatch = { id: string; match_no: number; team_a: string[]; team_b: string[]; score_a: number | null; score_b: number | null };
+
+const SYSTEM_PROMPT = `Bạn là bình luận viên vui tính của CLB cầu lông "Anh Em IT", một nhóm anh em dân IT chơi đánh đôi mỗi thứ Bảy.
+Bạn viết đoạn tóm tắt ngắn cho một buổi thi đấu, để cả CLB đọc trong app và gửi vào nhóm chat.
+
+Cách viết:
+- Tiếng Việt tự nhiên, giọng thân mật kiểu anh em, hài hước nhẹ nhàng; trêu vui được nhưng không chê bai hay làm ai mất mặt.
+- 4 đến 6 câu, khoảng 80–130 chữ, một đoạn văn liền. Không tiêu đề, không gạch đầu dòng, không markdown; tối đa 2 emoji.
+- Nhắc đến: người hoặc cặp nổi bật nhất, trận sát nút nhất hoặc thắng đậm nhất, ai lên hoặc xuống ELO nhiều nhất nếu có, và một câu kết hẹn buổi sau.
+- Chỉ dùng tên, tỉ số và con số có trong dữ liệu. Không bịa thêm tình tiết (cú đánh, chấn thương, cảm xúc) không có trong dữ liệu.
+- Gọi người chơi bằng tên như trong dữ liệu. Tỉ số viết dạng 21-19.
+
+Chỉ trả về đoạn tóm tắt, không thêm lời dẫn.`;
+
+/** True when this deployment can write recaps (the key is set in the server environment). */
+export const recapEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY);
+
+/** Missing table (migration 017 not run yet): recaps quietly switch off instead of failing score saves. */
+export const isMissingRecapTable = (error: { code?: string; message?: string } | null) =>
+  Boolean(error) && (["42P01", "PGRST205"].includes(String(error?.code)) || String(error?.message || "").includes("session_recaps"));
+
+async function loadSession(admin: SupabaseClient, sessionId: string) {
+  const [{ data: session, error: sessionError }, { data: matches, error: matchError }, { data: profiles, error: profileError }] = await Promise.all([
+    admin.from("play_sessions").select("id, session_date, status").eq("id", sessionId).single(),
+    admin.from("matches").select("id, match_no, team_a, team_b, score_a, score_b").eq("session_id", sessionId).order("match_no"),
+    admin.from("profiles").select("id, full_name"),
+  ]);
+  if (sessionError) throw sessionError;
+  if (matchError) throw matchError;
+  if (profileError) throw profileError;
+  const matchRows = (matches || []) as StoredMatch[];
+  const { data: eloChanges, error: eloError } = matchRows.length
+    ? await admin.from("elo_history").select("member_id, match_id, elo_change, elo_after").in("match_id", matchRows.map((match) => match.id))
+    : { data: [], error: null };
+  // ELO is a bonus for the recap: without its tables the recap is written from the scores alone.
+  if (eloError) console.error("session recap: ELO history unavailable", eloError);
+  const names = Object.fromEntries(((profiles || []) as { id: string; full_name: string }[]).map((profile) => [profile.id, profile.full_name]));
+  return { session: session as { id: string; session_date: string; status: string }, matches: matchRows, names, eloChanges: eloError ? [] : eloChanges || [] };
+}
+
+async function writeRecap(facts: ReturnType<typeof buildSessionRecapFacts>) {
+  const client = new Anthropic();
+  const response = await client.beta.messages.create({
+    model: RECAP_MODEL,
+    max_tokens: 4000,
+    // A short write-up from given facts: low effort is plenty.
+    output_config: { effort: "low" },
+    // If the model declines, the API retries on a fallback model in the same call.
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system: SYSTEM_PROMPT,
+    messages: [{ role: "user", content: `Dữ liệu buổi thi đấu (JSON):\n${JSON.stringify(facts)}\n\nViết đoạn tóm tắt buổi này.` }],
+  });
+  if (response.stop_reason === "refusal") throw new Error("Recap request was declined.");
+  const text = response.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("").trim();
+  if (!text) throw new Error("Recap came back empty.");
+  return { text, model: response.model };
+}
+
+/**
+ * Makes sure a completed session has an up-to-date recap. Returns the stored recap, or null when there is none to
+ * write (session not completed, no API key, migration not run). `force` rewrites it even if the results are unchanged.
+ */
+export async function ensureSessionRecap(admin: SupabaseClient, sessionId: string, { force = false } = {}) {
+  if (!recapEnabled()) return null;
+  const { session, matches, names, eloChanges } = await loadSession(admin, sessionId);
+  if (session.status !== "completed") return null;
+
+  const sourceHash = createHash("sha256").update(sessionRecapSource(matches)).digest("hex");
+  const { data: existing, error: readError } = await admin.from("session_recaps").select("content, source_hash, generated_at").eq("session_id", sessionId).maybeSingle();
+  if (readError) {
+    if (isMissingRecapTable(readError)) return null;
+    throw readError;
+  }
+  if (existing && existing.source_hash === sourceHash && !force) return existing;
+
+  const facts = buildSessionRecapFacts({ sessionDate: session.session_date, matches, names, eloChanges });
+  if (!facts.matchCount) return null;
+  const { text, model } = await writeRecap(facts);
+  const row = { session_id: sessionId, content: text, source_hash: sourceHash, model, generated_at: new Date().toISOString() };
+  const { error: writeError } = await admin.from("session_recaps").upsert(row, { onConflict: "session_id" });
+  if (writeError) throw writeError;
+  return row;
+}
+
+/** A session that is no longer complete (a result taken back out) loses its recap until it is complete again. */
+export async function clearSessionRecap(admin: SupabaseClient, sessionId: string) {
+  const { error } = await admin.from("session_recaps").delete().eq("session_id", sessionId);
+  if (error && !isMissingRecapTable(error)) throw error;
+}
