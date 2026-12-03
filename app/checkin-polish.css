@@ -161,6 +161,8 @@
 .schedule-pick b {
   color: var(--bar-accent);
   font-weight: 850;
+  /* "8 người · 5 Level 1 + 3 Level 2" wraps as a whole, never in the middle. */
+  white-space: nowrap;
 }
 
 /* Under "Điểm danh thành viên" while the check-in is open: why a schedule can't be made yet (styled with every other

@@ -785,8 +785,14 @@ export default function Home() {
     } else {
       const saved = localStorage.getItem("aemit-attendance");
       if (saved) window.queueMicrotask(() => setMembers(JSON.parse(saved) as Member[]));
+      // Local mode keeps the drawn numbers next to the attendance, so a reload or another tab shows them too.
+      const savedDrawn = localStorage.getItem("aemit-drawn-slots");
+      if (savedDrawn) window.queueMicrotask(() => setDrawn(JSON.parse(savedDrawn) as Record<string, number>));
     }
-    const syncAttendance = (event: StorageEvent) => { if (event.key === "aemit-attendance" && event.newValue) setMembers(JSON.parse(event.newValue)); };
+    const syncAttendance = (event: StorageEvent) => {
+      if (event.key === "aemit-attendance" && event.newValue) setMembers(JSON.parse(event.newValue));
+      if (event.key === "aemit-drawn-slots" && event.newValue) setDrawn(JSON.parse(event.newValue));
+    };
     window.addEventListener("storage", syncAttendance);
     return () => window.removeEventListener("storage", syncAttendance);
   }, []);
@@ -1633,13 +1639,64 @@ function Draw({ header, scenario, scheduleOpen, members, drawn, allDrawn, drawSe
   const entries = members.map((member) => ({ member, no: spinning && member.name === currentUser.name ? undefined : drawn[member.name] }));
   const hubValue = isWheelSpinning || isHoldingSlot ? undefined : mine ?? autoLastSlot ?? undefined;
   const hubLabel = isWheelSpinning ? "Đang quay" : isHoldingSlot ? "Đang giữ số" : mine ? "Số của bạn" : autoLastSlot ? "Số cuối" : undefined;
+  // Bảng số: every number of the session by Level, with who holds it; the members still to draw below.
+  const slotGroups = isOpenFive
+    ? [{ key: "open", level: null, slots: [1, 2, 3, 4, 5] }]
+    : ([1, 2] as const)
+      .map((level) => ({ key: `level-${level}`, level, slots: drawSlotsForLevel(level, level1Count, level2Count, participantCount, sessionDate) }))
+      .filter((group) => group.slots.length > 0);
+  const holderBySlot = new Map(entries.flatMap(({ member, no }) => (typeof no === "number" ? [[no, member] as const] : [])));
+  const waiting = entries.filter(({ no }) => typeof no !== "number").map(({ member }) => member);
+  const drawnCount = participantCount - waiting.length;
+  const boardColumns = Math.max(1, ...slotGroups.map((group) => group.slots.length));
+  const rangeText = (slots: number[]) => (slots.length === 1 ? `số ${slots[0]}` : `số ${slots[0]}–${slots[slots.length - 1]}`);
+  // A number that has just been taken plays its arrival once; numbers already taken when the step opens do not.
+  const takenKey = [...holderBySlot.keys()].sort((a, b) => a - b).join(",");
+  const seenSlots = useRef<Set<number> | null>(null);
+  const [landingSlots, setLandingSlots] = useState<Set<number>>(() => new Set());
+  useEffect(() => {
+    const taken = new Set(takenKey ? takenKey.split(",").map(Number) : []);
+    const previous = seenSlots.current;
+    seenSlots.current = taken;
+    if (!previous) return;
+    const arrived = [...taken].filter((slot) => !previous.has(slot));
+    if (!arrived.length) return;
+    setLandingSlots((current) => new Set([...current, ...arrived]));
+    const timer = window.setTimeout(() => setLandingSlots((current) => new Set([...current].filter((slot) => !arrived.includes(slot)))), 1400);
+    return () => window.clearTimeout(timer);
+  }, [takenKey]);
   return <section className="panel draw-panel">{header}
     <div className="panel-head draw-panel-head"><div><h2>Chọn số ngẫu nhiên</h2><SchedulePick scenario={scenario} /></div><span className="mode draw-mode-pill">{modeLabel}</span></div>
-    <div className="draw-body">
+    <div className="draw-layout">
+     <div className="draw-stage">
       <DrawWheel slots={wheelSlots} slotClass={(slot) => drawNumberClass(slot, participantCount, levelTwoFirstSlot)} spinTarget={spinTarget} holding={isHoldingSlot} value={hubValue} label={hubLabel} />
-      <div className="draw-copy"><span className="tag draw-range-tag">Chọn số · {rangeLabel}</span><h2>{isWheelSpinning ? "Vòng quay đang chọn số…" : isHoldingSlot ? "Đang giữ số hợp lệ…" : mine ? "Bạn đã chọn xong" : currentUser.present ? (autoLastSlot ? "Bạn là người cuối trong dải số này" : "Đến lượt bạn chọn số") : "Bạn chưa điểm danh tham gia"}</h2><button className="primary" disabled={spinning || !currentUser.present || Boolean(mine)} onClick={drawSelf}>{spinning ? "Đang xử lý…" : mine ? "Đã có số" : autoLastSlot ? "Nhận số cuối cùng" : "Chọn số của tôi"}</button></div>
+      <div className="draw-copy"><span className="tag draw-range-tag">Chọn số · {rangeLabel}</span><h2>{isWheelSpinning ? "Vòng quay đang chọn số…" : isHoldingSlot ? "Đang giữ số hợp lệ…" : mine ? "Bạn đã chọn xong" : currentUser.present ? (autoLastSlot ? "Bạn là người cuối trong dải số này" : "Đến lượt bạn chọn số") : "Bạn chưa điểm danh tham gia"}</h2><button className="primary" disabled={spinning || !currentUser.present || Boolean(mine)} onClick={drawSelf}>{spinning ? "Đang xử lý…" : mine ? `Đã có số ${mine}` : autoLastSlot ? "Nhận số cuối cùng" : "Chọn số của tôi"}</button></div>
+     </div>
+     <div className="draw-board" style={{ "--draw-cols": boardColumns } as CSSProperties}>
+      <div className="draw-board-top">
+        <div className="draw-board-head"><h3>Bảng số</h3><span><b>{drawnCount}</b> / {participantCount} đã chọn</span></div>
+        <div className="draw-board-bar" role="progressbar" aria-label="Số người đã chọn số" aria-valuemin={0} aria-valuemax={participantCount} aria-valuenow={drawnCount}><i style={{ width: `${participantCount ? (drawnCount / participantCount) * 100 : 0}%` }} /></div>
+      </div>
+      {slotGroups.map((group) => <section className="draw-board-group" key={group.key} aria-label={group.level ? `Level ${group.level}` : "Số 1–5"}>
+        <h4>{group.level ? `Level ${group.level}` : "Không phân Level"}<em className={`draw-level-chip draw-level-${group.level ?? "open"}`}>{rangeText(group.slots)}</em></h4>
+        <div className="draw-board-slots">{group.slots.map((slot) => {
+          const holder = holderBySlot.get(slot);
+          const isMine = Boolean(holder && holder.name === currentUser.name);
+          const tileClass = `draw-tile draw-tile-${group.level ?? "open"}${holder ? " is-taken" : ""}${isMine ? " is-mine" : ""}${holder && landingSlots.has(slot) ? " is-landing" : ""}`;
+          return <div className={tileClass} key={slot} title={holder ? `Số ${slot}: ${holder.name}` : `Số ${slot} còn trống`}>
+            <b>{slot}</b>
+            {holder ? <span className={avatarClassName("avatar draw-tile-avatar", holder)} style={avatarStyle(holder)}>{holder.initials}</span> : <span className="draw-tile-dot" aria-hidden="true" />}
+            <small>{isMine ? "Bạn" : holder ? holder.name : "Còn trống"}</small>
+            {isMine && holder && landingSlots.has(slot) && <span className="draw-tile-sparks" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>}
+          </div>;
+        })}</div>
+      </section>)}
+      {waiting.length > 0 && <section className="draw-board-waiting" aria-label="Chưa chọn số">
+        <h4>Chưa chọn · {waiting.length}</h4>
+        <div>{waiting.map((member) => <span className="draw-wait-chip" key={member.username}><span className={avatarClassName("avatar draw-wait-avatar", member)} style={avatarStyle(member)}>{member.initials}</span><span className="draw-wait-name">{member.name}</span>{!isOpenFive && <em className={`draw-level-chip draw-level-${member.level}`}>L{member.level}</em>}</span>)}</div>
+      </section>}
+     </div>
     </div>
-    <div className="draw-list draw-roster">{entries.map(({ member, no }) => <div className={no ? "drawn" : "pending"} key={member.username}><span>{member.name}</span><b>{no ?? "—"}</b><small>Level {member.level}</small></div>)}</div>
     {canManageSession && <div className="panel-foot draw-actions-foot"><button className="primary" disabled={scheduleOpen || !allDrawn} title={scheduleOpen ? "Đã tạo lịch thi đấu" : undefined} onClick={onContinue}>Tạo lịch thi đấu</button></div>}
   </section>;
 }

@@ -1,0 +1,502 @@
+/* Step 2 (Chọn số): the wheel's stage beside the "Bảng số" (every number of the session by Level, who holds it,
+   who is still to draw). Spacing uses the app's tokens (--block-inset, --block-gap, --card-gap); highlights are
+   fills and shadows, never outlines. Loaded last, so it overrides the older draw-body / draw-roster styles. */
+
+:root {
+  --draw-l1: #2563eb;
+  --draw-l2: #16a34a;
+  --draw-open: #a16600;
+  --draw-ink: #1f1a10;
+  --draw-muted: #776d5c;
+  --draw-faint: #9a907e;
+  --draw-tile: rgba(60, 48, 28, 0.055);
+  --draw-tile-taken: rgba(255, 255, 255, 0.92);
+  --draw-tile-lift: 0 1px 2px rgba(62, 47, 18, 0.06), 0 6px 14px rgba(62, 47, 18, 0.08);
+  --draw-tile-mine: linear-gradient(180deg, rgba(255, 190, 40, 0.46), rgba(255, 190, 40, 0.2));
+  --draw-tile-mine-lift: 0 2px 4px rgba(166, 108, 0, 0.14), 0 10px 22px rgba(230, 163, 0, 0.22);
+  --draw-mine-ink: #8a5a00;
+  --draw-dot: rgba(60, 48, 28, 0.1);
+  --draw-track: rgba(60, 48, 28, 0.1);
+  --draw-chip: rgba(60, 48, 28, 0.06);
+  --draw-flash: rgba(255, 190, 40, 0.5);
+  --draw-stage-light: rgba(255, 200, 61, 0.42);
+  --draw-stage-warm: rgba(255, 150, 90, 0.2);
+}
+
+:root[data-theme="dark"] {
+  --draw-l1: #93c5fd;
+  --draw-l2: #6ee7a7;
+  --draw-open: #ffd36b;
+  --draw-ink: #fffaf0;
+  --draw-muted: #cfc6b4;
+  --draw-faint: #8f8676;
+  --draw-tile: rgba(255, 255, 255, 0.045);
+  --draw-tile-taken: rgba(255, 255, 255, 0.1);
+  --draw-tile-lift: 0 2px 4px rgba(0, 0, 0, 0.25), 0 8px 18px rgba(0, 0, 0, 0.3);
+  --draw-tile-mine: linear-gradient(180deg, rgba(255, 200, 61, 0.36), rgba(255, 200, 61, 0.15));
+  --draw-tile-mine-lift: 0 2px 4px rgba(0, 0, 0, 0.3), 0 10px 22px rgba(0, 0, 0, 0.35);
+  --draw-mine-ink: #ffd36b;
+  --draw-dot: rgba(255, 255, 255, 0.07);
+  --draw-track: rgba(255, 255, 255, 0.08);
+  --draw-chip: rgba(255, 255, 255, 0.07);
+  --draw-flash: rgba(255, 200, 61, 0.42);
+  --draw-stage-light: rgba(255, 183, 0, 0.26);
+  --draw-stage-warm: rgba(226, 88, 44, 0.2);
+}
+
+/* ---------- Layout ---------- */
+.draw-panel .draw-layout:not(#_):not(#_) {
+  display: grid;
+  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+  gap: var(--card-gap);
+  margin: 0 var(--block-inset) var(--block-inset);
+}
+
+.draw-panel .draw-stage:not(#_):not(#_) {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: calc(var(--block-gap) + 6px);
+  min-width: 0;
+  padding: var(--block-inset);
+  border-radius: 22px;
+  /* Gold light behind the wheel wherever the layout puts it (--draw-light-at), warm light in the far corner. */
+  --draw-light-at: 50% 36%;
+  background:
+    radial-gradient(circle at var(--draw-light-at), var(--draw-stage-light), transparent 58%),
+    radial-gradient(circle at 96% 0%, var(--draw-stage-warm), transparent 50%),
+    var(--glass-card);
+  box-shadow: var(--glass-lift-card);
+  text-align: center;
+}
+
+.draw-panel .draw-stage .prize-wheel:not(#_):not(#_) {
+  --wheel-size: 280px;
+}
+
+.draw-panel .draw-stage .draw-copy:not(#_):not(#_) {
+  display: grid;
+  justify-items: center;
+  gap: var(--card-gap);
+  max-width: none !important;
+  text-align: center;
+}
+
+.draw-panel .draw-stage .draw-copy h2:not(#_):not(#_) {
+  font-size: 25px;
+  line-height: 1.25;
+}
+
+/* ---------- Bảng số ---------- */
+.draw-board {
+  display: grid;
+  align-content: start;
+  gap: var(--block-gap);
+  min-width: 0;
+  padding: var(--block-inset);
+  border-radius: 22px;
+  background: var(--glass-card);
+  box-shadow: var(--glass-lift-card);
+  container-type: inline-size;
+}
+
+.draw-board-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--card-gap);
+}
+
+/* One style for the board's three headings (the app's own h3 rules would otherwise win for "Bảng số"). */
+.draw-board :is(.draw-board-head h3, .draw-board-group h4, .draw-board-waiting h4):not(#_):not(#_):not(#_) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 !important;
+  color: var(--draw-muted) !important;
+  font-size: 12.5px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.12em !important;
+  line-height: 1 !important;
+  text-transform: uppercase !important;
+}
+
+.draw-board-head > span {
+  color: var(--draw-muted);
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.draw-board-head > span b {
+  color: var(--bar-accent);
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.draw-board-bar {
+  height: 8px;
+  margin-top: var(--card-gap);
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--draw-track);
+}
+
+.draw-board-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #ffd36b, #e6a300);
+  transition: width 700ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.draw-board-group,
+.draw-board-waiting {
+  display: grid;
+  gap: var(--card-gap);
+}
+
+.draw-board .draw-level-chip:not(#_):not(#_) {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: none;
+}
+
+.draw-board .draw-level-1:not(#_):not(#_) { background: var(--tile-1); color: var(--draw-l1); }
+.draw-board .draw-level-2:not(#_):not(#_) { background: var(--tile-2); color: var(--draw-l2); }
+.draw-board .draw-level-open:not(#_):not(#_) { background: var(--tile-open); color: var(--draw-open); }
+
+/* As many columns as the larger Level has numbers, so both rows line up and the first one is full. */
+.draw-board-slots {
+  display: grid;
+  grid-template-columns: repeat(var(--draw-cols, 5), minmax(0, 1fr));
+  gap: var(--card-gap);
+}
+
+/* Every tile has the same three rows (number, avatar or dot, label), so the numbers line up across a row. */
+.draw-tile {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto auto;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-width: 0;
+  height: 116px;
+  border-radius: 18px;
+  background: var(--draw-tile);
+  isolation: isolate;
+  transition: background-color 360ms ease, box-shadow 360ms ease;
+}
+
+.draw-tile > b {
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.draw-tile-1 > b { color: var(--draw-l1); }
+.draw-tile-2 > b { color: var(--draw-l2); }
+.draw-tile-open > b { color: var(--draw-open); }
+
+.draw-tile-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--draw-dot);
+}
+
+.draw-board .draw-tile-avatar:not(#_):not(#_):not(#_) {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  font-size: 12px !important;
+}
+
+/* The name stays on one line inside the tile; a longer one ends in "…" (the tile's title has it in full). */
+.draw-tile > small {
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  color: var(--draw-faint);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.draw-tile.is-taken {
+  background: var(--draw-tile-taken);
+  box-shadow: var(--draw-tile-lift);
+}
+
+.draw-tile.is-taken > small {
+  color: var(--draw-ink);
+  font-weight: 800;
+}
+
+.draw-tile.is-mine {
+  background: var(--draw-tile-mine);
+  box-shadow: var(--draw-tile-mine-lift);
+}
+
+.draw-tile.is-mine > small {
+  color: var(--draw-mine-ink);
+  font-weight: 900;
+}
+
+/* Narrow board (beside the wheel on iPad Pro, phones): smaller tiles; empty ones keep the dot without a label. */
+@container (max-width: 560px) {
+  .draw-tile {
+    height: 84px;
+    gap: 6px;
+    border-radius: 14px;
+  }
+
+  .draw-tile > b {
+    font-size: 24px;
+  }
+
+  .draw-tile-dot,
+  .draw-board .draw-tile-avatar:not(#_):not(#_):not(#_) {
+    width: 24px !important;
+    height: 24px !important;
+    min-width: 24px !important;
+    font-size: 10px !important;
+  }
+
+  .draw-tile > small {
+    max-width: calc(100% - 8px);
+    font-size: 10.5px;
+  }
+
+  .draw-tile:not(.is-taken) > small {
+    visibility: hidden;
+  }
+}
+
+/* Members still to draw */
+.draw-board-waiting > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--card-gap);
+}
+
+.draw-board .draw-wait-chip:not(#_):not(#_) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px 0 5px;
+  border-radius: 999px;
+  background: var(--draw-chip);
+  color: var(--draw-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.draw-board .draw-wait-avatar:not(#_):not(#_):not(#_) {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  font-size: 11px !important;
+}
+
+.draw-board .draw-wait-chip .draw-level-chip:not(#_):not(#_) {
+  padding: 3px 6px;
+  border-radius: 6px;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- A number is taken: the arrival ---------- */
+/* A gold light spreads from the tile's centre and fades, the number bounces, the avatar pops in, the name rises. */
+.draw-tile.is-landing::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(circle at 50% 45%, var(--draw-flash), transparent 70%);
+  animation: draw-tile-flash 1100ms ease-out both;
+}
+
+.draw-tile.is-landing > b {
+  animation: draw-tile-number 620ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.draw-tile.is-landing .draw-tile-avatar {
+  animation: draw-tile-avatar 640ms cubic-bezier(0.25, 1.8, 0.45, 1) 80ms both;
+}
+
+.draw-tile.is-landing > small {
+  animation: draw-tile-name 420ms ease-out 220ms both;
+}
+
+/* Your own number: a soft gold halo swells round the tile and a few sparks fly off it. */
+.draw-tile.is-mine.is-landing {
+  animation: draw-tile-glow 1200ms ease-out both;
+}
+
+.draw-tile-sparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.draw-tile-sparks i {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: #ffd36b;
+  box-shadow: 0 0 8px rgba(255, 200, 61, 0.9);
+  opacity: 0;
+  animation: draw-tile-spark 900ms cubic-bezier(0.2, 0.8, 0.3, 1) 120ms both;
+}
+
+.draw-tile-sparks i:nth-child(1) { --spark: translate(-46px, -40px); }
+.draw-tile-sparks i:nth-child(2) { --spark: translate(46px, -40px); }
+.draw-tile-sparks i:nth-child(3) { --spark: translate(-54px, 6px); }
+.draw-tile-sparks i:nth-child(4) { --spark: translate(54px, 6px); }
+.draw-tile-sparks i:nth-child(5) { --spark: translate(-30px, 46px); }
+.draw-tile-sparks i:nth-child(6) { --spark: translate(30px, 46px); }
+
+@keyframes draw-tile-flash {
+  0% { opacity: 0; transform: scale(0.4); }
+  25% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.15); }
+}
+
+@keyframes draw-tile-number {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@keyframes draw-tile-avatar {
+  0% { opacity: 0; transform: scale(0.2); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes draw-tile-name {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* A soft, blurred halo that swells and fades (no hard edge, so it never reads as an outline). */
+@keyframes draw-tile-glow {
+  0% { box-shadow: var(--draw-tile-mine-lift), 0 0 0 0 rgba(255, 200, 61, 0); }
+  30% { box-shadow: var(--draw-tile-mine-lift), 0 0 34px 6px rgba(255, 200, 61, 0.55); }
+  100% { box-shadow: var(--draw-tile-mine-lift), 0 0 48px 10px rgba(255, 200, 61, 0); }
+}
+
+@keyframes draw-tile-spark {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: var(--spark) scale(1); }
+}
+
+/* ---------- iPad Air / mini: the stage is one centred row (wheel | copy), the board takes the full width below ---------- */
+@media (max-width: 900px) {
+  .draw-panel .draw-layout:not(#_):not(#_) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .draw-panel .draw-stage:not(#_):not(#_) {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+    column-gap: 44px;
+    text-align: left;
+    --draw-light-at: 36% 50%;
+  }
+
+  .draw-panel .draw-stage .draw-copy:not(#_):not(#_) {
+    justify-items: start;
+    text-align: left;
+  }
+
+  .draw-panel .draw-stage .prize-wheel:not(#_):not(#_) {
+    --wheel-size: 240px;
+  }
+}
+
+/* ---------- Phones: everything stacks ---------- */
+@media (max-width: 560px) {
+  .draw-panel .draw-stage:not(#_):not(#_) {
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 20px;
+    text-align: center;
+    --draw-light-at: 50% 32%;
+  }
+
+  .draw-panel .draw-stage .draw-copy:not(#_):not(#_) {
+    justify-items: center;
+    text-align: center;
+  }
+
+  .draw-panel .draw-stage .draw-copy h2:not(#_):not(#_) {
+    font-size: 21px;
+  }
+
+  .draw-panel .draw-stage .prize-wheel:not(#_):not(#_) {
+    --wheel-size: 220px;
+  }
+
+  .draw-board {
+    border-radius: 20px;
+  }
+
+  .draw-board .draw-wait-chip:not(#_):not(#_) {
+    height: 34px;
+    font-size: 13px;
+  }
+}
+
+/* Phones on their side: the stage and the board side by side, the wheel small enough to fit the height. */
+@media (max-height: 480px) and (max-width: 950px) {
+  .draw-panel .draw-layout:not(#_):not(#_) {
+    grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1fr);
+  }
+
+  .draw-panel .draw-stage:not(#_):not(#_) {
+    grid-template-columns: minmax(0, 1fr);
+    text-align: center;
+  }
+
+  .draw-panel .draw-stage .draw-copy:not(#_):not(#_) {
+    justify-items: center;
+    text-align: center;
+  }
+
+  .draw-panel .draw-stage .prize-wheel:not(#_):not(#_) {
+    --wheel-size: 170px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draw-tile,
+  .draw-board-bar i {
+    transition: none;
+  }
+
+  .draw-tile.is-landing,
+  .draw-tile.is-landing::after,
+  .draw-tile.is-landing > *,
+  .draw-tile.is-landing .draw-tile-avatar,
+  .draw-tile-sparks i {
+    animation: none !important;
+  }
+
+  .draw-tile-sparks {
+    display: none;
+  }
+}
