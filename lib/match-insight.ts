@@ -6,7 +6,7 @@ import { ensureNote, isMissingNotesTable } from "@/lib/ai-notes";
 import { ELO_SCALE } from "@/lib/elo/constants";
 import { loadStatsPayload } from "@/lib/stats-server";
 
-type StatMatch = { date: string; no: number; a: string[]; b: string[]; sa: number; sb: number };
+type StatMatch = { date: string; no: number; a: string[]; b: string[]; sa: number; sb: number; expA: number | null };
 
 const SYSTEM_PROMPT = `Bạn là bình luận viên vui tính của CLB cầu lông "Anh Em IT" (đánh đôi mỗi thứ Bảy).
 Bạn viết 1–2 câu dự đoán ngắn cho MỘT trận sắp đấu, dựa trên dữ liệu: khả năng thắng theo ELO, thành tích khi đánh chung của từng cặp, các lần hai cặp gặp nhau, phong độ 5 trận gần nhất (T thắng, B thua).
@@ -18,13 +18,29 @@ Cách viết:
 
 Chỉ trả về câu dự đoán.`;
 
+const RESULT_PROMPT = `Bạn là bình luận viên vui tính của CLB cầu lông "Anh Em IT" (đánh đôi mỗi thứ Bảy).
+Một trận VỪA KẾT THÚC. Bạn viết 1–2 câu sau trận: chúc mừng đội thắng và động viên đội thua, dựa trên dữ liệu: tỉ số, khả năng thắng theo ELO TRƯỚC trận (thắng đúng kèo hay ngược kèo), thành tích khi đánh chung.
+
+Cách viết:
+- Tiếng Việt theo giọng văn của CLB ở trên: chúc mừng tưng bừng, động viên đội thua thật lòng (trêu nhẹ được, không chê bai). Không markdown, không gạch đầu dòng; tối đa 1 emoji. Dưới 50 chữ.
+- Nhắc tỉ số. Nếu đội thắng có khả năng thắng dưới 50% trước trận thì khen pha ngược kèo; trận cách nhau 2 điểm hoặc vào deuce thì khen trận căng.
+- Chỉ dùng tên và con số có trong dữ liệu.
+
+Chỉ trả về câu bình luận sau trận.`;
+
 const sameTeam = (team: string[], ids: string[]) => team.length === 2 && ids.every((id) => team.includes(id));
 
-export type InsightRequest = { sessionId: string; a: [string, string]; b: [string, string] };
+export type InsightRequest = { sessionId: string; a: [string, string]; b: [string, string]; matchNo?: number };
 
 /** The match's facts; null when a player is not a club member. */
-async function insightFacts(admin: SupabaseClient, { a, b }: InsightRequest) {
-  const data = await loadStatsPayload(admin);
+async function insightFacts(admin: SupabaseClient, { sessionId, a, b, matchNo }: InsightRequest) {
+  const [data, session] = await Promise.all([
+    loadStatsPayload(admin),
+    admin.from("play_sessions").select("session_date").eq("id", sessionId).maybeSingle().then(({ data: row, error }) => {
+      if (error) throw error;
+      return row as { session_date: string } | null;
+    }),
+  ]);
   const byUsername = new Map(data.members.map((member) => [member.username, member]));
   if ([...a, ...b].some((username) => !byUsername.has(username))) return null;
   const idsA = a.map((u) => byUsername.get(u)!.id), idsB = b.map((u) => byUsername.get(u)!.id);
@@ -49,7 +65,18 @@ async function insightFacts(admin: SupabaseClient, { a, b }: InsightRequest) {
   const form = (id: string) => matches.filter((m) => m.a.includes(id) || m.b.includes(id)).slice(-5)
     .map((m) => ((m.a.includes(id) ? m.sa > m.sb : m.sb > m.sa) ? "T" : "B")).join("");
   const name = (u: string) => byUsername.get(u)!.name;
+  // The match itself once its score is saved (the same four players, this session, this match number), from team A's
+  // side, with the chance ELO gave team A before it.
+  const played = session && matchNo ? matches.find((m) => m.date === session.session_date && m.no === matchNo
+    && ((sameTeam(m.a, idsA) && sameTeam(m.b, idsB)) || (sameTeam(m.a, idsB) && sameTeam(m.b, idsA)))) : undefined;
+  const result = played ? (() => {
+    const aIsA = sameTeam(played.a, idsA);
+    const scoreA = aIsA ? played.sa : played.sb, scoreB = aIsA ? played.sb : played.sa;
+    const before = typeof played.expA === "number" ? (aIsA ? played.expA : 1 - played.expA) : null;
+    return { scoreA, scoreB, aWon: scoreA > scoreB, chanceABefore: before === null ? null : Math.round(before * 100) };
+  })() : null;
   return {
+    result,
     teamA: { names: a.map(name), elo: Math.round(eloA), chance: Math.round(chanceA * 100), together: pairRecord(idsA), form: idsA.map(form) },
     teamB: { names: b.map(name), elo: Math.round(eloB), chance: 100 - Math.round(chanceA * 100), together: pairRecord(idsB), form: idsB.map(form) },
     meetings,
@@ -57,26 +84,38 @@ async function insightFacts(admin: SupabaseClient, { a, b }: InsightRequest) {
 }
 
 const noteKey = ({ sessionId, a, b }: InsightRequest) => `match:${sessionId}:${a.join("+")}|${b.join("+")}`;
+const resultKey = ({ sessionId, a, b }: InsightRequest) => `result:${sessionId}:${a.join("+")}|${b.join("+")}`;
+
+async function storedNote(admin: SupabaseClient, key: string) {
+  const { data, error } = await admin.from("ai_notes").select("content").eq("key", key).maybeSingle();
+  if (error && !isMissingNotesTable(error)) throw error;
+  return (data as { content: string } | null)?.content || null;
+}
 
 /**
- * The expanded row's facts and the stored prediction. With `predict` (a match not played yet) the prediction is written
- * when there is none; otherwise only a stored one is returned.
+ * The expanded row's facts, the prediction written before the match and, once its score is saved, the AI's words after
+ * it. `mode` "predict" writes the prediction when there is none (a match still to play); "result" writes the after-match
+ * words (rewritten when the score changes); otherwise only stored texts are returned.
  */
-export async function matchInsight(admin: SupabaseClient, request: InsightRequest, { predict = false } = {}) {
+export async function matchInsight(admin: SupabaseClient, request: InsightRequest, { mode = "none" }: { mode?: "none" | "predict" | "result" } = {}) {
   const facts = await insightFacts(admin, request);
   if (!facts) return null;
-  const key = noteKey(request);
-  let prediction: string | null = null;
-  if (predict) {
-    const note = await ensureNote(admin, key, JSON.stringify([request.a, request.b]), {
+  let prediction = await storedNote(admin, noteKey(request));
+  let afterMatch = facts.result ? await storedNote(admin, resultKey(request)) : null;
+  const factsJson = JSON.stringify(facts);
+  if (mode === "predict" && !facts.result && !prediction) {
+    const note = await ensureNote(admin, noteKey(request), JSON.stringify([request.a, request.b]), {
       system: SYSTEM_PROMPT,
-      user: `Dữ liệu trận (JSON; chance là % khả năng thắng theo ELO; together là số trận và số thắng khi đánh chung; meetings là các lần hai cặp gặp nhau, aWon là đội A thắng):\n${JSON.stringify(facts)}\n\nViết câu dự đoán cho trận này.`,
+      user: `Dữ liệu trận (JSON; chance là % khả năng thắng theo ELO; together là số trận và số thắng khi đánh chung; meetings là các lần hai cặp gặp nhau, aWon là đội A thắng):\n${factsJson}\n\nViết câu dự đoán cho trận này.`,
     });
-    prediction = note?.content ?? null;
-  } else {
-    const { data, error } = await admin.from("ai_notes").select("content").eq("key", key).maybeSingle();
-    if (error && !isMissingNotesTable(error)) throw error;
-    prediction = (data as { content: string } | null)?.content ?? null;
+    prediction = note?.content || null;
   }
-  return { ...facts, prediction };
+  if (mode === "result" && facts.result) {
+    const note = await ensureNote(admin, resultKey(request), JSON.stringify([request.a, request.b, facts.result.scoreA, facts.result.scoreB]), {
+      system: RESULT_PROMPT,
+      user: `Dữ liệu trận vừa xong (JSON; result.scoreA/scoreB là tỉ số của đội A/đội B, result.aWon là đội A thắng, result.chanceABefore là % khả năng thắng của đội A theo ELO trước trận; together là thành tích khi đánh chung, đã gồm trận này):\n${factsJson}\n\nViết câu bình luận sau trận.`,
+    });
+    afterMatch = note?.content || null;
+  }
+  return { ...facts, prediction, afterMatch };
 }

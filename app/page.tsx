@@ -1927,6 +1927,8 @@ function MatchOdds({ teamA, teamB, namesBySlot, eloByName }: { teamA: readonly [
 }
 
 type MatchInsight = {
+  result: { scoreA: number; scoreB: number; aWon: boolean; chanceABefore: number | null } | null;
+  afterMatch: string | null;
   teamA: { names: string[]; elo: number; chance: number; together: { matches: number; wins: number } };
   teamB: { names: string[]; elo: number; chance: number; together: { matches: number; wins: number } };
   meetings: { date: string; scoreA: number; scoreB: number; aWon: boolean }[];
@@ -1935,7 +1937,7 @@ type MatchInsight = {
 
 // A match row opened up: the win chances (not played yet), how each pair has done together, every earlier meeting of
 // these two pairs, and the AI's one-line guess (not played yet; written once per match, /api/match-insight).
-function MatchDetails({ sessionId, played, teamA, teamB, namesBySlot, people, eloByName }: { sessionId: string | null; played: boolean; teamA: readonly [number, number]; teamB: readonly [number, number]; namesBySlot: Record<number, string>; people: Map<string, MatchPerson>; eloByName: Record<string, number> }) {
+function MatchDetails({ sessionId, matchNo, score, played, teamA, teamB, namesBySlot, people, eloByName }: { sessionId: string | null; matchNo: number; score: string; played: boolean; teamA: readonly [number, number]; teamB: readonly [number, number]; namesBySlot: Record<number, string>; people: Map<string, MatchPerson>; eloByName: Record<string, number> }) {
   const [insight, setInsight] = useState<MatchInsight | null>(null);
   const [predicting, setPredicting] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -1949,38 +1951,50 @@ function MatchDetails({ sessionId, played, teamA, teamB, namesBySlot, people, el
     void (async () => {
       const { data: { session } } = await client.auth.getSession();
       if (!session?.access_token) return;
-      const ask = async (predict: boolean) => {
-        const response = await fetch("/api/match-insight", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ sessionId, a: usernames.slice(0, 2), b: usernames.slice(2), predict }) }).catch(() => null);
+      const ask = async (mode: "none" | "predict" | "result") => {
+        const response = await fetch("/api/match-insight", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ sessionId, matchNo, a: usernames.slice(0, 2), b: usernames.slice(2), mode }) }).catch(() => null);
         const result = await response?.json().catch(() => null) as { insight?: MatchInsight } | null;
         return response?.ok ? result?.insight ?? null : null;
       };
-      // The facts first, so they show at once; then the AI's guess for a match still to play.
-      const facts = await ask(false);
+      // The facts first, so they show at once; then the AI: a guess before the match, congratulations once it is played.
+      const facts = await ask("none");
       if (cancelled) return;
       if (facts) setInsight(facts);
-      if (played || facts?.prediction) return;
+      setFailed(false);
+      const mode = facts?.result ? (facts.afterMatch ? null : "result") : played || facts?.prediction ? null : "predict";
+      if (!mode) return;
       setPredicting(true);
-      const withGuess = await ask(true);
+      const withAi = await ask(mode);
       if (cancelled) return;
       setPredicting(false);
-      if (withGuess) setInsight(withGuess); else setFailed(true);
+      if (withAi) setInsight(withAi); else setFailed(true);
     })();
     return () => { cancelled = true; };
-    // key stands for the four usernames.
+    // key stands for the four usernames; a saved (or changed) score reloads everything.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, sessionId, key, played]);
+  }, [ready, sessionId, key, played, score]);
 
   const record = (team: { names: string[]; together: { matches: number; wins: number } }) => `${team.names.join(" + ")}: ${team.together.matches ? `${team.together.wins}/${team.together.matches} thắng` : "chưa đánh chung"}`;
   const meetings = insight?.meetings ?? [];
   const winsA = meetings.filter((m) => m.aWon).length;
   const last = meetings[0];
+  const result = played ? insight?.result ?? null : null;
+  const winners = result ? (result.aWon ? insight!.teamA : insight!.teamB).names.join(" + ") : "";
+  const winnerChance = result && result.chanceABefore !== null ? (result.aWon ? result.chanceABefore : 100 - result.chanceABefore) : null;
   return <div className="match-details" onClick={(event) => event.stopPropagation()}>
     {!played && <MatchOdds teamA={teamA} teamB={teamB} namesBySlot={namesBySlot} eloByName={eloByName} />}
     {insight && <dl className="match-facts">
+      {result && <div><dt>Kết quả</dt><dd><b>{result.scoreA}-{result.scoreB}</b> · {winners} thắng{winnerChance !== null && winnerChance < 50 ? ` · ngược kèo (trước trận chỉ ${winnerChance}%)` : ""}</dd></div>}
       {!played && <div><dt>ELO đội</dt><dd>{insight.teamA.elo} – {insight.teamB.elo}</dd></div>}
       <div><dt>Khi đánh chung</dt><dd>{record(insight.teamA)} · {record(insight.teamB)}</dd></div>
       <div><dt>Đối đầu</dt><dd>{meetings.length ? `${meetings.length} lần gặp · ${winsA}–${meetings.length - winsA}${last ? ` · gần nhất ${last.scoreA}-${last.scoreB} (${last.date.slice(8, 10)}/${last.date.slice(5, 7)})` : ""}` : "Hai cặp chưa gặp nhau lần nào"}</dd></div>
     </dl>}
+    {/* After the match: the AI's congratulations and comfort, with its guess from before kept below for comparison. */}
+    {played && ready && (insight?.afterMatch || predicting || failed) && <p className={`match-guess${predicting && !insight?.afterMatch ? " is-busy" : ""}`}>
+      <span className="app-icon app-icon-ai" aria-hidden="true" />
+      <span>{insight?.afterMatch || (predicting ? "AI đang xem kết quả trận này…" : "Chưa có lời bình sau trận, mở lại sau ít phút nhé.")}</span>
+    </p>}
+    {played && insight?.prediction && <p className="match-guess is-before"><span className="match-guess-label">Trước trận</span><span>{insight.prediction}</span></p>}
     {!played && ready && (insight?.prediction || predicting || failed) && <p className={`match-guess${predicting && !insight?.prediction ? " is-busy" : ""}`}>
       <span className="app-icon app-icon-ai" aria-hidden="true" />
       <span>{insight?.prediction || (predicting ? "AI đang dự đoán trận này…" : "Chưa dự đoán được, mở lại sau ít phút nhé.")}</span>
@@ -2095,7 +2109,7 @@ function Results({ eloByName, header, monthClosed, scenario, onEditingChange, ma
         <div className="match-result-team match-result-team-a"><TeamPair team={match.teamA} namesBySlot={namesBySlot} open={open} people={people} /></div>
         <div className="match-score-controls" aria-hidden="true"><input readOnly disabled tabIndex={-1} value={scoreAText} /><em>:</em><input readOnly disabled tabIndex={-1} value={scoreBText} /></div>
         <div className="match-result-team match-result-team-b"><TeamPair team={match.teamB} namesBySlot={namesBySlot} open={open} people={people} /></div>
-        {expanded.has(i) && <MatchDetails sessionId={sessionId} played={confirmed} teamA={match.teamA} teamB={match.teamB} namesBySlot={namesBySlot} people={people} eloByName={eloByName} />}
+        {expanded.has(i) && <MatchDetails sessionId={sessionId} matchNo={i + 1} score={confirmed ? `${scoreAText}-${scoreBText}` : ""} played={confirmed} teamA={match.teamA} teamB={match.teamB} namesBySlot={namesBySlot} people={people} eloByName={eloByName} />}
       </div>;
     })}</div><Toast toast={toast} onClose={dismissToast} />
     <Presence show={openMatch !== null}>{openMatch !== null && matches[openMatch] && <MatchModal key={openMatch} sessionId={sessionId} eloByName={eloByName} index={openMatch} match={matches[openMatch]} namesBySlot={namesBySlot} people={people} saved={savedScore(openMatch)} confirmed={Boolean(confirmedMatches[openMatch])} canManage={canManageScores} saving={saving === openMatch} showToast={showToast} onClose={() => setOpenMatch(null)} onSave={async (a, b) => { if (await saveMatch(matches[openMatch], openMatch, a, b)) setOpenMatch(null); }} onClear={() => setClearing(openMatch)} />}</Presence>
@@ -2158,7 +2172,7 @@ function MatchModal({ index, match, namesBySlot, people, saved, confirmed, canMa
         {team("b")}
       </div>
       {/* The same details as the row's "Chi tiết": chances, pair records, meetings and the AI's guess. */}
-      <MatchDetails sessionId={sessionId} played={confirmed} teamA={match.teamA} teamB={match.teamB} namesBySlot={namesBySlot} people={people} eloByName={eloByName} />
+      <MatchDetails sessionId={sessionId} matchNo={index + 1} score={confirmed ? saved.join("-") : ""} played={confirmed} teamA={match.teamA} teamB={match.teamB} namesBySlot={namesBySlot} people={people} eloByName={eloByName} />
       {canManage && <div className="editor-actions mm-actions">
         {confirmed ? <button type="button" className="soft-btn member-avatar-remove" disabled={saving} onClick={onClear}>Xóa điểm</button> : <button type="button" className="soft-btn" disabled={saving} onClick={onClose}>Hủy</button>}
         <button type="button" className="primary" disabled={saving} onClick={save}>{saving ? "Đang lưu…" : "Lưu"}</button>

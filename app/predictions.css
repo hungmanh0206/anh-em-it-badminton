@@ -315,3 +315,19 @@
   justify-self: center;
   width: min(100%, 420px);
 }
+
+/* After the match, the guess from before stays, quieter, for comparison. */
+.match-guess.is-before:not(#_):not(#_) {
+  color: var(--odds-ink);
+  font-size: 12.5px;
+}
+
+.match-guess-label {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--odds-chip);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.6;
+}
