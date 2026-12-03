@@ -31,16 +31,25 @@ export async function badgeBoard(admin: SupabaseClient, { withNotes = false } = 
   ]);
   const members = data.members.filter((m) => m.active);
   const names = Object.fromEntries(members.map((m) => [m.id, m.name]));
-  // A month closed with "Level 1 next month" puts the member in Level 1 in the month after it.
+  // A closed month's "level next month" is the member's Level in the month after it; the month still open (no rows
+  // for the month after it yet) carries the Level of that month itself, set when the month before it was closed.
+  const monthsWithRows = new Set(levels.map((row) => row.month));
   const levelOneMonths: Record<string, string[]> = {};
-  levels.filter((row) => String(row.level_next_month) === "1").forEach((row) => { (levelOneMonths[row.member_id] ??= []).push(nextMonth(row.month)); });
+  levels.filter((row) => String(row.level_next_month) === "1").forEach((row) => {
+    const inMonth = monthsWithRows.has(nextMonth(row.month)) ? nextMonth(row.month) : row.month;
+    (levelOneMonths[row.member_id] ??= []).push(inMonth);
+  });
   const levelOneNow = [...members].sort((x, y) => y.elo - x.elo).slice(0, ELO_LEVEL_ONE_SIZE).map((m) => m.id);
   const byMember = computeBadges(data, { names, levelOneMonths, levelOneNow });
 
   const badges = await Promise.all(BADGES.map(async (badge) => {
     const rows = members.map((m) => ({ name: m.name, username: m.username, ...byMember[m.id].find((b) => b.id === badge.id)! }));
-    const holders = rows.filter((row) => row.earned).map(({ name, username, detail, since }) => ({ name, username, detail, since: since ?? null }));
-    const others = rows.filter((row) => !row.earned).map(({ name, username, detail }) => ({ name, username, detail }));
+    // Only the best of those who qualify (everyone tied for best); the rest show under "Tiến độ".
+    const qualified = rows.filter((row) => row.earned);
+    const best = Math.max(-Infinity, ...qualified.map((row) => row.score));
+    const holders = qualified.filter((row) => row.score === best).map(({ name, username, detail }) => ({ name, username, detail, since: null }));
+    const held = new Set(holders.map((holder) => holder.username));
+    const others = rows.filter((row) => !held.has(row.username)).sort((x, y) => y.score - x.score).map(({ name, username, detail }) => ({ name, username, detail }));
     let note: string | null = null;
     const key = `badges:${badge.id}`;
     if (withNotes && holders.length) {

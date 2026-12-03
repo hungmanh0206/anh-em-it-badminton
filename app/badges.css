@@ -1,11 +1,11 @@
 /* Bảng vàng › Danh hiệu cá nhân (app/ui/badges.tsx): one card per badge. Fills and shadows only; system spacing.
    Each badge has its own 3D icon (public/app-icons/badge-*.png). */
 :root {
-  --badge-streak5: url("/app-icons/star.png?v=badge-placeholder");
-  --badge-upsetKing: url("/app-icons/crown.png?v=badge-placeholder");
-  --badge-dedicated: url("/app-icons/history.png?v=badge-placeholder");
-  --badge-perfectPair: url("/app-icons/members.png?v=badge-placeholder");
-  --badge-level1: url("/app-icons/ranking.png?v=badge-placeholder");
+  --badge-streak5: url("/app-icons/badge-streak5.png?v=badges-20261203");
+  --badge-upsetKing: url("/app-icons/badge-upset-king.png?v=badges-20261203");
+  --badge-dedicated: url("/app-icons/badge-dedicated.png?v=badges-20261203");
+  --badge-perfectPair: url("/app-icons/badge-perfect-pair.png?v=badges-20261203");
+  --badge-level1: url("/app-icons/badge-level1.png?v=badges-20261203");
   --badge-ink: #1f1a10;
   --badge-muted: #776d5c;
   --badge-count: rgba(255, 200, 61, 0.3);
