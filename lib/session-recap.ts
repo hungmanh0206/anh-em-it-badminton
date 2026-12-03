@@ -1,12 +1,27 @@
-// AI recap of a played session: a few lines of Vietnamese commentary written by Claude from facts the code works out
-// (lib/session-recap-facts.js). Stored in public.session_recaps (migration 017), rewritten only when the results change.
+// AI recap of a played session: a few lines of Vietnamese commentary written by an AI model from facts the code works
+// out (lib/session-recap-facts.js). Stored in public.session_recaps (migration 017), rewritten only when the results change.
 // Server only: the API key never reaches the browser.
-import Anthropic from "@anthropic-ai/sdk";
+//
+// Any OpenAI-compatible chat completions API works; set on the server (Vercel env):
+//   AI_API_KEY         the key (required; GEMINI_API_KEY is accepted too)
+//   AI_BASE_URL        default Google Gemini: https://generativelanguage.googleapis.com/v1beta/openai
+//                      (LM Studio: http://<host>:1234/v1, OpenRouter: https://openrouter.ai/api/v1, ...)
+//   AI_MODEL           default gemini-3.8-flash
+//   AI_REASONING_EFFORT  default "low" on Gemini, not sent elsewhere unless set
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildSessionRecapFacts, sessionRecapSource } from "@/lib/session-recap-facts";
 
-export const RECAP_MODEL = "claude-opus-5-5";
+const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+const aiConfig = () => {
+  const baseUrl = (process.env.AI_BASE_URL || GEMINI_BASE_URL).replace(/\/+$/, "");
+  return {
+    apiKey: process.env.AI_API_KEY || process.env.GEMINI_API_KEY || "",
+    baseUrl,
+    model: process.env.AI_MODEL || "gemini-3.8-flash",
+    reasoningEffort: process.env.AI_REASONING_EFFORT || (baseUrl === GEMINI_BASE_URL ? "low" : ""),
+  };
+};
 
 type StoredMatch = { id: string; match_no: number; team_a: string[]; team_b: string[]; score_a: number | null; score_b: number | null };
 
@@ -23,7 +38,7 @@ Cách viết:
 Chỉ trả về đoạn tóm tắt, không thêm lời dẫn.`;
 
 /** True when this deployment can write recaps (the key is set in the server environment). */
-export const recapEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY);
+export const recapEnabled = () => Boolean(aiConfig().apiKey);
 
 /** Missing table (migration 017 not run yet): recaps quietly switch off instead of failing score saves. */
 export const isMissingRecapTable = (error: { code?: string; message?: string } | null) =>
@@ -49,22 +64,27 @@ async function loadSession(admin: SupabaseClient, sessionId: string) {
 }
 
 async function writeRecap(facts: ReturnType<typeof buildSessionRecapFacts>) {
-  const client = new Anthropic();
-  const response = await client.beta.messages.create({
-    model: RECAP_MODEL,
-    max_tokens: 4000,
-    // A short write-up from given facts: low effort is plenty.
-    output_config: { effort: "low" },
-    // If the model declines, the API retries on a fallback model in the same call.
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    system: SYSTEM_PROMPT,
-    messages: [{ role: "user", content: `Dữ liệu buổi thi đấu (JSON):\n${JSON.stringify(facts)}\n\nViết đoạn tóm tắt buổi này.` }],
+  const { apiKey, baseUrl, model, reasoningEffort } = aiConfig();
+  const response = await fetch(`${baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: `Dữ liệu buổi thi đấu (JSON):\n${JSON.stringify(facts)}\n\nViết đoạn tóm tắt buổi này.` },
+      ],
+      // A short write-up from given facts needs little reasoning.
+      ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
+    }),
+    signal: AbortSignal.timeout(50_000),
   });
-  if (response.stop_reason === "refusal") throw new Error("Recap request was declined.");
-  const text = response.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("").trim();
+  if (!response.ok) throw new Error(`Recap request failed: ${response.status} ${(await response.text()).slice(0, 300)}`);
+  const payload = await response.json() as { model?: string; choices?: { message?: { content?: string | null } }[] };
+  // Local reasoning models (Qwen3 in LM Studio, ...) can put their reasoning in <think> tags inside the reply.
+  const text = String(payload.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
   if (!text) throw new Error("Recap came back empty.");
-  return { text, model: response.model };
+  return { text, model: payload.model || model };
 }
 
 /**

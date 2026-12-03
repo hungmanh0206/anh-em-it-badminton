@@ -10,7 +10,7 @@ export const maxDuration = 60;
 export async function POST(request: Request) {
   try {
     const { admin } = await requireScoreManager(request);
-    if (!recapEnabled()) return Response.json({ error: "Tóm tắt AI chưa được bật (thiếu ANTHROPIC_API_KEY trên server)." }, { status: 503 });
+    if (!recapEnabled()) return Response.json({ error: "Tóm tắt AI chưa được bật (thiếu AI_API_KEY trên server)." }, { status: 503 });
     const body = await request.json().catch(() => ({})) as { sessionId?: string; force?: boolean };
     if (!body.sessionId) return Response.json({ error: "Thiếu buổi chơi." }, { status: 400 });
     const recap = await ensureSessionRecap(admin, body.sessionId, { force: Boolean(body.force) });
