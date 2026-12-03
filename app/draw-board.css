@@ -58,7 +58,8 @@
   align-content: center;
   gap: calc(var(--block-gap) + 6px);
   min-width: 0;
-  padding: var(--block-inset);
+  /* The same room above the pointer's tip as below the button, a card gap more than the sides. */
+  padding: calc(var(--block-inset) + var(--card-gap)) var(--block-inset);
   border-radius: 22px;
   /* Gold light behind the wheel wherever the layout puts it (--draw-light-at), warm light in the far corner. */
   --draw-light-at: 50% 36%;
@@ -72,6 +73,8 @@
 
 .draw-panel .draw-stage .prize-wheel:not(#_):not(#_) {
   --wheel-size: 280px;
+  /* The pointer stands out above the rim; this room puts its tip, not the rim, at the stage's top padding. */
+  margin-top: calc(var(--wheel-size) * 0.045);
 }
 
 .draw-panel .draw-stage .draw-copy:not(#_):not(#_) {
