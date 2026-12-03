@@ -2,6 +2,7 @@
 
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { analyze, attendance, bestPartners, eloChange, eloSeries, highlights, inRange, MIN_MATCHES, CLOSE_MARGIN, monthsWithMatches, pairKey, pointDiff, rivals, winRate } from "@/lib/stats";
+import { MemberFormReview } from "./ai-review";
 import { GlassSelect } from "./glass-select";
 import { PageHero } from "./page-hero";
 import { useSlidingIndicator } from "./use-sliding-indicator";
@@ -455,6 +456,7 @@ export function MemberStatsPage({ data, error, meId, avatar, onOpenMember, membe
         <div><span>4 tuần qua</span><b className={delta >= 0 ? "st-pos" : "st-neg"}>{signed(delta)}</b></div>
       </div>
     </section>
+    <MemberFormReview key={memberId} memberId={memberId} />
     <Personal st={st} data={data} id={memberId} compact rangeLabel={rangeLabel} model={model} avatarOf={avatarOf} sessions={sessions} meId={meId} onOpenMember={onOpenMember} />
     {p && <>
       <div className="st-cols even">

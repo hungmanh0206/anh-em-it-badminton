@@ -10,6 +10,7 @@ import { ChampionCelebration } from "@/app/ui/champion-celebration";
 import { useCollapsingTopbar } from "@/app/ui/use-collapsing-topbar";
 import { useModalScrollLock } from "@/app/ui/use-modal-scroll-lock";
 import { SessionCalendar } from "@/app/ui/session-calendar";
+import { AiReview, MONTH_SUMMARY_LABELS, SESSION_REVIEW_LABELS } from "@/app/ui/ai-review";
 import { useSlidingIndicator } from "@/app/ui/use-sliding-indicator";
 import { unlockFireworkSound } from "@/app/ui/firework-sound";
 import { DRAW_SPIN_MS, DrawWheel } from "@/app/ui/draw-wheel";
@@ -2882,76 +2883,6 @@ function History({ sessions, currentMonth }: { sessions: HistorySession[]; curre
     <Presence show={Boolean(detail)}>{detail && <div className="modal-backdrop" role="dialog" aria-modal="true"><section className="history-detail"><header className="history-detail-header"><p className="eyebrow">KẾT QUẢ THI ĐẤU</p><h2>{detail.title}</h2><button className="modal-close" onClick={() => setDetail(null)} aria-label="Đóng">×</button></header><div className="history-detail-body"><AiReview key={detail.id} text={detail.recap} endpoint="/api/session-recap" payload={{ sessionId: detail.id }} labels={SESSION_REVIEW_LABELS} onChange={(recap) => setDetail((current) => current && current.id === detail.id ? { ...current, recap } : current)} /><div className="history-match-list">{detail.rows.map((match) => <article className="history-match-row" key={match.no}><span className="history-match-index">Trận {match.no}</span><span className="history-team history-team-a">{match.a}</span><strong className="history-score"><span>{match.sa}</span><i>:</i><span>{match.sb}</span></strong><span className="history-team history-team-b">{match.b}</span></article>)}</div></div></section></div>}</Presence>
   </>;
 }
-// AI-written text (a session's review, a month's summary). Every signed-in member can write, rewrite or remove it
-// (removed stays removed until someone asks again); the parent keeps `text` live, so everyone sees each change.
-type AiReviewLabels = { title: string; write: string; rewrite: string; writing: string; writingText: string; empty: string; remove: string; failed: string };
-function AiReview({ text, endpoint, payload, labels, onChange, className = "" }: { text: string; endpoint: string; payload: Record<string, string>; labels: AiReviewLabels; onChange: (text: string) => void; className?: string }) {
-  const [busy, setBusy] = useState<"" | "write" | "remove">("");
-  const [confirmRemove, setConfirmRemove] = useState(false);
-  const [notice, setNotice] = useState("");
-  useEffect(() => {
-    if (!confirmRemove) return;
-    const timer = window.setTimeout(() => setConfirmRemove(false), 4000);
-    return () => window.clearTimeout(timer);
-  }, [confirmRemove]);
-  const call = async (method: "POST" | "DELETE") => {
-    if (!supabase || busy) return;
-    setBusy(method === "POST" ? "write" : "remove");
-    setNotice("");
-    try {
-      const { data: { session: authSession } } = await supabase.auth.getSession();
-      const response = await fetch(endpoint, {
-        method,
-        headers: { "Content-Type": "application/json", ...(authSession?.access_token ? { Authorization: `Bearer ${authSession.access_token}` } : {}) },
-        body: JSON.stringify(payload),
-      });
-      const result = await response.json().catch(() => ({})) as { content?: string; error?: string };
-      if (!response.ok) setNotice(result.error || labels.failed);
-      else if (method === "DELETE") onChange("");
-      else if (result.content) onChange(result.content);
-      else setNotice(labels.failed);
-    } catch {
-      setNotice(labels.failed);
-    } finally {
-      setBusy("");
-      setConfirmRemove(false);
-    }
-  };
-  return <section className={`ai-review${busy === "write" ? " is-busy" : ""}${className ? ` ${className}` : ""}`} aria-live="polite">
-    <div className="ai-review-head">
-      <p className="eyebrow"><AppIcon name="ai" />{labels.title}</p>
-      <div className="ai-review-actions">
-        {text && <button type="button" className={confirmRemove ? "is-danger" : ""} onClick={() => (confirmRemove ? void call("DELETE") : setConfirmRemove(true))} disabled={Boolean(busy)}>{busy === "remove" ? "Đang xoá..." : confirmRemove ? "Chắc chắn xoá?" : labels.remove}</button>}
-        <button type="button" onClick={() => void call("POST")} disabled={Boolean(busy)}>{busy === "write" ? labels.writing : text ? labels.rewrite : labels.write}</button>
-      </div>
-    </div>
-    {text ? <p className="ai-review-text">{text}</p> : <p className="ai-review-empty">{busy === "write" ? labels.writingText : labels.empty}</p>}
-    {notice && <p className="ai-review-notice">{notice}</p>}
-  </section>;
-}
-
-const SESSION_REVIEW_LABELS: AiReviewLabels = {
-  title: "ĐÁNH GIÁ BUỔI ĐẤU",
-  write: "Đánh giá",
-  rewrite: "Đánh giá lại",
-  writing: "Đang đánh giá...",
-  writingText: "AI đang xem kết quả và viết đánh giá...",
-  empty: "Buổi này chưa có đánh giá. Bấm Đánh giá để AI nhận xét từ kết quả các trận.",
-  remove: "Xoá đánh giá",
-  failed: "Chưa đánh giá được, thử lại sau nhé.",
-};
-
-const MONTH_SUMMARY_LABELS: AiReviewLabels = {
-  title: "TỔNG KẾT THÁNG",
-  write: "Tổng kết",
-  rewrite: "Tổng kết lại",
-  writing: "Đang tổng kết...",
-  writingText: "AI đang xem BXH và viết tổng kết tháng...",
-  empty: "Tháng này chưa có tổng kết. Bấm Tổng kết để AI viết từ BXH và các trận trong tháng.",
-  remove: "Xoá tổng kết",
-  failed: "Chưa tổng kết được, thử lại sau nhé.",
-};
-
 // Password input with a show / hide toggle.
 function PasswordField({ value, onChange, placeholder, autoFocus }: { value: string; onChange: (value: string) => void; placeholder?: string; autoFocus?: boolean }) {
   const [visible, setVisible] = useState(false);

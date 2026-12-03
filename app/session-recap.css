@@ -145,3 +145,10 @@
 .hall-month .ai-review.hall-month-summary {
   margin-bottom: 0;
 }
+
+/* On a member's page it is a block of its own between the page's panels: their inset and corners. */
+.ai-review.st-member-review:not(#_) {
+  gap: 10px;
+  padding: var(--block-inset);
+  border-radius: 22px;
+}
