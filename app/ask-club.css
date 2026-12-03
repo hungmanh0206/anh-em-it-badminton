@@ -15,6 +15,14 @@
   --ask-conv-active: rgba(255, 255, 255, 0.92);
   --ask-conv-hover: rgba(255, 255, 255, 0.6);
   --ask-danger: #fbe3df;
+  /* Round header buttons, the same as the popup's close button (modal-close.css). */
+  --ask-round: #f4efe4;
+  --ask-round-ink: #1a1408;
+  --ask-round-shadow: 0 2px 6px rgba(30, 25, 18, 0.08);
+  --ask-round-hover: #ffe7a3;
+  --ask-send: rgba(255, 200, 61, 0.42);
+  --ask-send-hover: rgba(255, 200, 61, 0.6);
+  --ask-send-ink: #2a1d00;
   /* The round glass behind the AI sparkle (floating button, send button): warm white glass on light. It stands out
      by light, not by an outline: a deeper drop shadow and a soft gold glow around it. */
   --ask-orb: radial-gradient(circle at 50% 28%, #fff 0%, #fff7e2 55%, #ffe7ad 100%);
@@ -37,6 +45,13 @@
   --ask-conv-active: rgba(255, 255, 255, 0.12);
   --ask-conv-hover: rgba(255, 255, 255, 0.07);
   --ask-danger: rgba(248, 113, 113, 0.2);
+  --ask-round: rgb(62, 50, 25);
+  --ask-round-ink: rgb(221, 196, 146);
+  --ask-round-shadow: 0 2px 6px rgba(0, 0, 0, 0.19);
+  --ask-round-hover: rgb(84, 66, 30);
+  --ask-send: rgba(255, 200, 61, 0.2);
+  --ask-send-hover: rgba(255, 200, 61, 0.3);
+  --ask-send-ink: #ffd36b;
   /* Dark glass lit from above, with a gold glow around it on dark. */
   --ask-orb: radial-gradient(circle at 50% 28%, rgba(255, 226, 150, 0.32), rgba(255, 190, 60, 0.12) 60%, rgba(40, 30, 16, 0.9) 100%), rgba(28, 22, 14, 0.85);
   --ask-orb-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), 0 0 26px 3px rgba(255, 186, 50, 0.38), inset 0 1px 0 rgba(255, 240, 200, 0.22);
@@ -316,10 +331,32 @@
   min-width: 0;
 }
 
-/* The list has its own column on wide screens; the toggle is for phones. */
-.ask-list-toggle:not(#_):not(#_) {
+/* The list has its own column on wide screens; the toggle is for phones. It matches the close button opposite:
+   a 36px round button, the same fill, shadow and ink, three even 2px lines. */
+.ask-list-toggle:not(#_):not(#_):not(#_) {
   display: none;
   flex: none;
+  place-items: center;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--ask-round);
+  box-shadow: var(--ask-round-shadow);
+  color: var(--ask-round-ink);
+}
+
+.ask-list-toggle:not(#_):not(#_):not(#_):hover,
+.ask-modal.is-view-list .ask-list-toggle:not(#_):not(#_):not(#_) {
+  background: var(--ask-round-hover);
+  color: var(--ask-round-ink);
+}
+
+.ask-list-toggle svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.2;
 }
 
 .ask-header h2:not(#_):not(#_) {
@@ -488,7 +525,7 @@
   color: var(--ask-muted);
 }
 
-/* Send: the same glass circle with the AI sparkle. */
+/* Send / Stop: built like the text field beside it (same corners, same soft inset), only in gold — no glow. */
 .ask-send:not(#_):not(#_) {
   display: grid;
   flex: none;
@@ -498,32 +535,33 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: var(--ask-orb);
-  box-shadow: var(--ask-orb-shadow);
+  border-radius: 14px;
+  background: var(--ask-send);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
   cursor: pointer;
-  transition: box-shadow 160ms ease, opacity 160ms ease;
+  transition: background 160ms ease, opacity 160ms ease;
 }
 
 .ask-send:not(#_):not(#_):hover:not(:disabled) {
-  box-shadow: var(--ask-orb-hover);
-}
-
-.ask-send svg {
-  width: 20px;
-  height: 20px;
-  color: var(--ask-ink);
-}
-
-/* While the AI is thinking the button stops it: a filled square. */
-.ask-send.is-stop svg {
-  width: 16px;
-  height: 16px;
+  background: var(--ask-send-hover);
 }
 
 .ask-send:not(#_):not(#_):disabled {
   cursor: default;
   opacity: 0.45;
+}
+
+/* A bold Enter arrow; while the AI is thinking, a solid Stop square. */
+.ask-send svg {
+  width: 22px;
+  height: 22px;
+  color: var(--ask-send-ink);
+  stroke-width: 3;
+}
+
+.ask-send.is-stop svg {
+  width: 20px;
+  height: 20px;
 }
 
 /* ---------- Narrow popups: the list is a view of its own, opened with the ☰ button ---------- */
@@ -551,14 +589,8 @@
     display: none;
   }
 
-  .ask-list-toggle:not(#_):not(#_) {
+  .ask-list-toggle:not(#_):not(#_):not(#_) {
     display: grid;
-    margin-left: -6px;
-  }
-
-  .ask-modal.is-view-list .ask-list-toggle:not(#_):not(#_) {
-    background: var(--ask-chip);
-    color: var(--ask-ink);
   }
 }
 

@@ -23,7 +23,7 @@ const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stro
 const PLUS = "M12 5v14M5 12h14";
 const PENCIL = "M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4";
 const TRASH = "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3";
-const LIST = "M4 6h16M4 12h16M4 18h10";
+const LIST = "M5 7h14M5 12h14M5 17h14";
 const CHECK = "M5 12.5l4.5 4.5L19 7";
 const CLOSE = "M6 6l12 12M18 6L6 18";
 const ENTER = "M20 5v6a4 4 0 0 1-4 4H5M9 10l-5 5 5 5";
@@ -225,7 +225,7 @@ function AskPanel({ state, setState, onClose }: { state: ChatState; setState: (u
         <form className="ask-form" onSubmit={(event) => { event.preventDefault(); void ask(draft); }}>
           <textarea ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} placeholder="Nhập câu hỏi…" rows={1} maxLength={1000} aria-label="Câu hỏi" autoFocus />
           {busy
-            ? <button type="button" className="ask-send is-stop" onClick={stop} aria-label="Dừng trả lời"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" /></svg></button>
+            ? <button type="button" className="ask-send is-stop" onClick={stop} aria-label="Dừng trả lời"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="3.5" fill="currentColor" /></svg></button>
             : <button type="submit" className="ask-send" disabled={!draft.trim()} aria-label="Gửi (Enter)"><Icon d={ENTER} /></button>}
         </form>
       </div>
