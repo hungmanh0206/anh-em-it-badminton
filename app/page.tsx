@@ -10,7 +10,7 @@ import { ChampionCelebration } from "@/app/ui/champion-celebration";
 import { useCollapsingTopbar } from "@/app/ui/use-collapsing-topbar";
 import { useModalScrollLock } from "@/app/ui/use-modal-scroll-lock";
 import { SessionCalendar } from "@/app/ui/session-calendar";
-import { AiReview, MONTH_SUMMARY_LABELS, SESSION_REVIEW_LABELS, SessionPreviewCard } from "@/app/ui/ai-review";
+import { AiReview, MonthSummaryCard, SESSION_REVIEW_LABELS, SessionPreviewCard } from "@/app/ui/ai-review";
 import { AskClub } from "@/app/ui/ask-club";
 import { MonthRace } from "@/app/ui/forecast";
 import { WeekCard } from "@/app/ui/week-card";
@@ -1540,7 +1540,7 @@ export default function Home() {
         </div>
         {homeTab === "news" ? <>
           {/* The latest played session at a glance, and who is likely to be champion this month. */}
-          <WeekCard refreshKey={historySessions.map((item) => `${item.id}:${item.matches}`).join("|")} />
+          <WeekCard refreshKey={historySessions.map((item) => `${item.id}:${item.matches}`).join("|")} avatarOf={(username) => { const person = members.find((member) => member.username === username); return person ? <span className={avatarClassName("avatar small", person)} style={avatarStyle(person)}>{person.initials}</span> : null; }} />
           <MonthRace refreshKey={liveRankingRows.map((row) => `${row.username ?? row.name}:${row.points}:${row.matches}`).join("|")} />
         </> : <>
         <div className="home-top">
@@ -2234,25 +2234,6 @@ function HallOfFame({ entries, onOpenMonth, members }: { entries: HallOfFameEntr
   // Two tabs: the monthly champions, and the personal badges (app/ui/badges.tsx).
   const [hallTab, setHallTab] = useState<"champions" | "badges">("champions");
   const hallTabsRef = useSlidingIndicator<HTMLDivElement>(hallTab);
-  // Each month's AI summary, keyed by month ("2026-11-01"). Missing until migration 018 is run: the cards then have none.
-  const [summaries, setSummaries] = useState<Record<string, string>>({});
-  useEffect(() => {
-    if (!supabase) return;
-    let cancelled = false;
-    const client = supabase;
-    void client.from("month_recaps").select("month, content").then(({ data }) => {
-      if (!cancelled && data) setSummaries(Object.fromEntries((data as { month: string; content: string }[]).map((row) => [row.month, row.content])));
-    });
-    // Live: a summary written or removed by anyone shows up here at once.
-    const channel = client
-      .channel(liveChannelName("month-recaps-live"))
-      .on("postgres_changes", { event: "*", schema: "public", table: "month_recaps" }, (change) => {
-        const row = (change.eventType === "DELETE" ? change.old : change.new) as { month?: string; content?: string };
-        if (row.month) setSummaries((current) => ({ ...current, [row.month!]: change.eventType === "DELETE" ? "" : row.content ?? "" }));
-      })
-      .subscribe();
-    return () => { cancelled = true; void client.removeChannel(channel); };
-  }, []);
   const titles = new Map<string, number>();
   // Which title this is for the champion, counted from the oldest month up.
   const titleNumber = new Map<string, number>();
@@ -2307,7 +2288,6 @@ function HallOfFame({ entries, onOpenMonth, members }: { entries: HallOfFameEntr
               <span className="hall-runner-score">{row.points} điểm · {diff(row.pointDiff)}</span>
             </div>)}
           </div>
-          <AiReview className="hall-month-summary" text={summaries[entry.month] ?? ""} endpoint="/api/month-recap" payload={{ month: entry.month }} labels={MONTH_SUMMARY_LABELS} onChange={(text) => setSummaries((current) => ({ ...current, [entry.month]: text }))} />
         </article>;
       })}
     </div>}
@@ -2953,7 +2933,6 @@ function EloRanking({ rows, status }: { rows: EloRankingRow[]; status: EloStatus
 function History({ sessions, currentMonth }: { sessions: HistorySession[]; currentMonth: string }) {
   // Until a month is picked, the latest month that has results (sessions load after the page opens).
   const [month, setMonth] = useState<string | null>(null);
-  const [week, setWeek] = useState("Tất cả các tuần");
   const [detail, setDetail] = useState<{ id: string; title: string; recap: string; rows: { no: number; a: string; b: string; sa: number; sb: number }[] } | null>(null);
   const monthOptions = [...new Set([currentMonth, ...sessions.map((session) => monthLabel(new Date(`${session.date}T00:00:00`)))])];
   const latestDate = sessions.reduce<string | null>((latest, session) => (!latest || session.date > latest ? session.date : latest), null);
@@ -2970,7 +2949,9 @@ function History({ sessions, currentMonth }: { sessions: HistorySession[]; curre
         detail: `${session.matches} trận · ${session.attendees} tham gia`,
       };
     });
-  const visible = week === "Tất cả các tuần" ? entries : entries.filter((session) => session.week === week);
+  // The selected month as "YYYY-MM-01", for its summary ("Tháng 11, 2026" → "2026-11-01").
+  const monthMatch = /(\d{1,2}),\s*(\d{4})/.exec(selectedMonth);
+  const selectedMonthKey = monthMatch ? `${monthMatch[2]}-${monthMatch[1].padStart(2, "0")}-01` : null;
   // Live: while a session's detail is open, a review written or removed by anyone shows up at once.
   const detailId = detail?.id;
   useEffect(() => {
@@ -3011,10 +2992,11 @@ function History({ sessions, currentMonth }: { sessions: HistorySession[]; curre
     <section className="panel history-panel">
       <div className="panel-head"><div><h2>Lịch sử thi đấu</h2><p>Kết quả các buổi chơi đã qua của CLB.</p></div></div>
       <div className="history-filters">
-        <label>Tháng<GlassSelect value={selectedMonth} options={monthOptions} onChange={(next) => { setMonth(next); setWeek("Tất cả các tuần"); }} ariaLabel="Tháng" /></label>
-        <label>Tuần<GlassSelect value={week} options={["Tất cả các tuần", ...entries.map((session) => session.week)]} onChange={setWeek} ariaLabel="Tuần" /></label>
+        <label>Tháng<GlassSelect value={selectedMonth} options={monthOptions} onChange={setMonth} ariaLabel="Tháng" /></label>
       </div>
-      <div className="history-list">{visible.length ? visible.map((session) => <article key={session.id}><div><span>{session.week}</span><h3>{session.title}</h3><p>{session.detail}</p></div><button className="soft-btn history-detail-btn" onClick={() => void showDetail(session)}>Xem chi tiết</button></article>) : <div className="empty-ranking">Chưa có dữ liệu cho bộ lọc này.</div>}</div>
+      {/* The month's AI summary, its own for every month (a running one while the month is in progress). */}
+      {selectedMonthKey && entries.length > 0 && <MonthSummaryCard key={selectedMonthKey} month={selectedMonthKey} />}
+      <div className="history-list">{entries.length ? entries.map((session) => <article key={session.id}><div><span>{session.week}</span><h3>{session.title}</h3><p>{session.detail}</p></div><button className="soft-btn history-detail-btn" onClick={() => void showDetail(session)}>Xem chi tiết</button></article>) : <div className="empty-ranking">Chưa có dữ liệu cho bộ lọc này.</div>}</div>
     </section>
     <Presence show={Boolean(detail)}>{detail && <div className="modal-backdrop" role="dialog" aria-modal="true"><section className="history-detail"><header className="history-detail-header"><p className="eyebrow">KẾT QUẢ THI ĐẤU</p><h2>{detail.title}</h2><button className="modal-close" onClick={() => setDetail(null)} aria-label="Đóng">×</button></header><div className="history-detail-body"><AiReview key={detail.id} text={detail.recap} endpoint="/api/session-recap" payload={{ sessionId: detail.id }} labels={SESSION_REVIEW_LABELS} onChange={(recap) => setDetail((current) => current && current.id === detail.id ? { ...current, recap } : current)} /><div className="history-match-list">{detail.rows.map((match) => <article className="history-match-row" key={match.no}><span className="history-match-index">Trận {match.no}</span><span className="history-team history-team-a">{match.a}</span><strong className="history-score"><span>{match.sa}</span><i>:</i><span>{match.sb}</span></strong><span className="history-team history-team-b">{match.b}</span></article>)}</div></div></section></div>}</Presence>
   </>;

@@ -16,7 +16,7 @@ const TIME_BUDGET_MS = 220_000;
 
 // GET /api/session-recap/cron — Vercel Cron, once a day at about 03:00 VN (vercel.json), with
 // `Authorization: Bearer <CRON_SECRET>`. After a session's results are in, it brings every AI text up to date:
-//   1. session reviews (missing, or scores changed)      2. closed months' summaries
+//   1. session reviews (missing, or scores changed)      2. month summaries (this month's running one, closed ones)
 //   3. each member's form comment (their results moved)    4. the badge lines (holders changed)
 //   5. the title race comment (the race moved)
 // Each step only calls the AI when its source changed; texts someone removed on purpose stay removed.
@@ -57,7 +57,9 @@ export async function GET(request: Request) {
 
   // 2. Closed months' summaries.
   try {
-    for (const month of await recentClosedMonths(admin)) {
+    // The month in progress too: its running summary follows the week's results.
+    const currentMonth = `${new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 7)}-01`;
+    for (const month of [...new Set([currentMonth, ...(await recentClosedMonths(admin))])]) {
       if (outOfTime()) return Response.json({ ok: true, written: done, failed, stopped: "time" });
       if (wrote(await ensureMonthRecap(admin, month))) done.push(`month ${month}`);
     }

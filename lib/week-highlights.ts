@@ -13,11 +13,13 @@ export async function weekHighlights(admin: SupabaseClient) {
   const matches = (data.matches as StatMatch[]).filter((m) => m.date === last.date).sort((x, y) => x.no - y.no);
   if (!matches.length) return null;
   const name = (id: string) => data.members.find((m) => m.id === id)?.name ?? "?";
+  // The people a tile is about, for their avatars and names.
+  const people = (ids: string[]) => ids.map((id) => ({ username: data.members.find((m) => m.id === id)?.username ?? id, name: name(id) }));
   const team = (ids: string[]) => ids.map(name).join(" + ");
   const view = (m: StatMatch) => {
     const aWon = m.sa > m.sb;
     const winnerChance = typeof m.expA === "number" ? Math.round((aWon ? m.expA : 1 - m.expA) * 100) : null;
-    return { no: m.no, winners: team(aWon ? m.a : m.b), losers: team(aWon ? m.b : m.a), score: `${Math.max(m.sa, m.sb)}-${Math.min(m.sa, m.sb)}`, margin: Math.abs(m.sa - m.sb), deuce: Math.max(m.sa, m.sb) > 21, winnerChance };
+    return { no: m.no, people: people(aWon ? m.a : m.b), winners: team(aWon ? m.a : m.b), losers: team(aWon ? m.b : m.a), score: `${Math.max(m.sa, m.sb)}-${Math.min(m.sa, m.sb)}`, margin: Math.abs(m.sa - m.sb), deuce: Math.max(m.sa, m.sb) > 21, winnerChance };
   };
   const views = matches.map(view);
 
@@ -29,7 +31,7 @@ export async function weekHighlights(admin: SupabaseClient) {
   const wins = new Map<string, number>();
   matches.forEach((m) => (m.sa > m.sb ? m.a : m.b).forEach((id) => wins.set(id, (wins.get(id) ?? 0) + 1)));
   const best = Math.max(0, ...wins.values());
-  const topWinners = best ? [...wins.entries()].filter(([, n]) => n === best).map(([id]) => name(id)) : [];
+  const topWinners = best ? [...wins.entries()].filter(([, n]) => n === best).map(([id]) => id) : [];
   // The biggest ELO rise over the session: the rating after it against the one after the session before.
   const elo = data.eloBySession as { date: string; r: Record<string, number> }[];
   const after = elo.find((e) => e.date === last.date)?.r ?? {};
@@ -46,8 +48,8 @@ export async function weekHighlights(admin: SupabaseClient) {
     playerCount: last.present.length,
     upset,
     thriller,
-    topWinners: topWinners.length ? { names: topWinners, wins: best, of: 4 } : null,
-    riser: riser && riser.delta > 0 ? { name: name(riser.id), delta: Math.round(riser.delta) } : null,
+    topWinners: topWinners.length ? { people: people(topWinners), wins: best, of: 4 } : null,
+    riser: riser && riser.delta > 0 ? { people: people([riser.id]), delta: Math.round(riser.delta) } : null,
     review: (review as { content: string } | null)?.content ?? "",
   };
 }

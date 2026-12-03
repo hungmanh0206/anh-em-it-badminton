@@ -183,3 +183,8 @@
 .result-entry-panel > .ai-review.match-preview:not(#_):not(#_) {
   margin: 0 var(--block-inset) var(--card-gap);
 }
+
+/* History: the selected month's summary, between the month picker and the sessions, on the block's inset. */
+.history-panel > .ai-review.history-month-summary:not(#_):not(#_) {
+  margin: 0 var(--block-inset) var(--block-gap);
+}

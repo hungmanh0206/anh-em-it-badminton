@@ -1,25 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { AiReview, SESSION_REVIEW_LABELS } from "./ai-review";
 
 // "Tuần này" on Home: the latest played session at a glance (the upset, the thriller, the most wins, the biggest ELO
-// rise) and its AI review. /api/week-highlights. Styles: app/week-card.css (classes start "week-").
+// rise, each with its people's avatars and names) and its AI review. /api/week-highlights. Styles: app/week-card.css (classes start "week-").
 
-type Highlight = { no: number; winners: string; losers: string; score: string; margin: number; deuce: boolean; winnerChance: number | null };
+type Person = { username: string; name: string };
+type Highlight = { no: number; people: Person[]; winners: string; losers: string; score: string; margin: number; deuce: boolean; winnerChance: number | null };
 type Week = {
   sessionId: string | null; date: string; matchCount: number; playerCount: number;
   upset: Highlight | null; thriller: Highlight | null;
-  topWinners: { names: string[]; wins: number; of: number } | null;
-  riser: { name: string; delta: number } | null;
+  topWinners: { people: Person[]; wins: number; of: number } | null;
+  riser: { people: Person[]; delta: number } | null;
   review: string;
 };
 
 const dayLabel = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
 
 /** `refreshKey` changes when the session's results do, so the card follows a newly finished session. */
-export function WeekCard({ refreshKey }: { refreshKey: string }) {
+export function WeekCard({ refreshKey, avatarOf }: { refreshKey: string; avatarOf: (username: string) => ReactNode }) {
   const [week, setWeek] = useState<Week | null>(null);
   const [review, setReview] = useState("");
   useEffect(() => {
@@ -39,12 +40,13 @@ export function WeekCard({ refreshKey }: { refreshKey: string }) {
   }, [refreshKey]);
 
   if (!week) return null;
+  // Each tile names its people (avatar and name) and says why in a line under them.
   const tiles = [
-    week.upset && { icon: "star", label: "Ngược kèo nhất", value: week.upset.winners, note: `Trận ${week.upset.no} · ${week.upset.score} · trước trận chỉ ${week.upset.winnerChance}%` },
-    week.thriller && { icon: "target", label: "Trận nghẹt thở nhất", value: `${week.thriller.winners} thắng ${week.thriller.score}`, note: `Trận ${week.thriller.no} · trước ${week.thriller.losers}${week.thriller.deuce ? " · vào deuce" : ""}` },
-    week.topWinners && { icon: "trophy", label: "Thắng nhiều nhất", value: week.topWinners.names.join(", "), note: `${week.topWinners.wins}/${week.topWinners.of} trận thắng` },
-    week.riser && { icon: "ranking", label: "Lên ELO mạnh nhất", value: week.riser.name, note: `+${week.riser.delta} ELO sau buổi này` },
-  ].filter(Boolean) as { icon: string; label: string; value: string; note: string }[];
+    week.upset && { label: "Ngược kèo nhất", people: week.upset.people, note: `Trận ${week.upset.no} · thắng ${week.upset.score} · trước trận chỉ ${week.upset.winnerChance}%` },
+    week.thriller && { label: "Trận nghẹt thở nhất", people: week.thriller.people, note: `Trận ${week.thriller.no} · thắng ${week.thriller.score} trước ${week.thriller.losers}${week.thriller.deuce ? " · vào deuce" : ""}` },
+    week.topWinners && { label: "Thắng nhiều nhất", people: week.topWinners.people, note: `${week.topWinners.wins}/${week.topWinners.of} trận thắng` },
+    week.riser && { label: "Lên ELO mạnh nhất", people: week.riser.people, note: `+${week.riser.delta} ELO sau buổi này` },
+  ].filter(Boolean) as { label: string; people: Person[]; note: string }[];
 
   return <section className="panel week-panel">
     <div className="panel-head"><div>
@@ -53,9 +55,8 @@ export function WeekCard({ refreshKey }: { refreshKey: string }) {
     </div></div>
     <div className="week-body">
       {tiles.length > 0 && <div className="week-tiles">{tiles.map((tile) => <article key={tile.label} className="week-tile">
-        <span className={`app-icon app-icon-${tile.icon} week-tile-icon`} aria-hidden="true" />
         <small>{tile.label}</small>
-        <b>{tile.value}</b>
+        <ul className="week-people">{tile.people.map((person) => <li key={person.username}>{avatarOf(person.username)}<b>{person.name}</b></li>)}</ul>
         <em>{tile.note}</em>
       </article>)}</div>}
       {week.sessionId && <AiReview className="week-review" text={review} endpoint="/api/session-recap" payload={{ sessionId: week.sessionId }} labels={SESSION_REVIEW_LABELS} onChange={setReview} />}

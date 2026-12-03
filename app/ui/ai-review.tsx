@@ -187,3 +187,42 @@ export function SessionPreviewCard({ sessionId, lineup }: { sessionId: string; l
   }, [key, sessionId, lineupJson]);
   return <AiReview className="match-preview" text={text} endpoint="/api/session-preview" payload={{ sessionId, lineup }} forcePayload labels={SESSION_PREVIEW_LABELS} onChange={setText} pending={auto && !text} />;
 }
+
+let monthChannelSeq = 0;
+
+// The month's summary at the top of History (mounted with key={month}): read from month_recaps, kept live, and written
+// on its own when there is none yet or the month's results changed (a running summary while the month is in progress).
+export function MonthSummaryCard({ month }: { month: string }) {
+  const [text, setText] = useState("");
+  const [auto, setAuto] = useState(false);
+  useEffect(() => {
+    if (!supabase) return;
+    const client = supabase;
+    let cancelled = false;
+    void client.from("month_recaps").select("content").eq("month", month).maybeSingle().then(({ data }) => {
+      if (!cancelled && data) setText((data as { content: string }).content);
+    });
+    void (async () => {
+      const { data: { session } } = await client.auth.getSession();
+      if (cancelled || !session?.access_token) return;
+      setAuto(true);
+      try {
+        const response = await fetch("/api/month-recap", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ month }) });
+        const result = await response.json().catch(() => ({})) as { content?: string };
+        if (!cancelled && response.ok && typeof result.content === "string") setText(result.content);
+      } catch {
+        // Quietly keep what is there; the button is still available.
+      } finally {
+        if (!cancelled) setAuto(false);
+      }
+    })();
+    const channel = client
+      .channel(`month-summary-live-${month}-${++monthChannelSeq}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "month_recaps", filter: `month=eq.${month}` }, (change) => {
+        setText(change.eventType === "DELETE" ? "" : String((change.new as { content?: string }).content ?? ""));
+      })
+      .subscribe();
+    return () => { cancelled = true; void client.removeChannel(channel); };
+  }, [month]);
+  return <AiReview className="history-month-summary" text={text} endpoint="/api/month-recap" payload={{ month }} forcePayload labels={MONTH_SUMMARY_LABELS} onChange={setText} pending={auto && !text} />;
+}

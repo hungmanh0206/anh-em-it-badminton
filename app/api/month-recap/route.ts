@@ -8,15 +8,17 @@ export const maxDuration = 60;
 
 const isMonthKey = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-01$/.test(value);
 
-// POST /api/month-recap { month } — any signed-in member: write (or rewrite) the AI summary of a closed month now.
+// POST /api/month-recap { month, force? } — any signed-in member. Without `force` (the History screen opening a month) it
+// writes the summary only when there is none yet or the month's results changed; with `force` (the button) it rewrites.
 export async function POST(request: Request) {
   try {
     const { admin } = await requireUser(request);
     if (!aiEnabled()) return Response.json({ error: "Tổng kết tháng chưa được bật (thiếu AI key trên server)." }, { status: 503 });
-    const body = await request.json().catch(() => ({})) as { month?: string };
+    const body = await request.json().catch(() => ({})) as { month?: string; force?: boolean };
     if (!isMonthKey(body.month)) return Response.json({ error: "Tháng không hợp lệ." }, { status: 400 });
-    const recap = await ensureMonthRecap(admin, body.month, { force: true });
-    if (!recap?.content) return Response.json({ error: "Tháng này chưa chốt BXH, hoặc bảng tổng kết chưa được tạo (migration 018)." }, { status: 400 });
+    const recap = await ensureMonthRecap(admin, body.month, { force: body.force === true });
+    if (!recap) return Response.json({ error: "Tháng này chưa có trận nào, hoặc bảng tổng kết chưa được tạo (migration 018)." }, { status: 400 });
+    if (body.force === true && !recap.content) return Response.json({ error: "Chưa tổng kết được, thử lại sau nhé." }, { status: 500 });
     return Response.json({ ok: true, content: recap.content, generatedAt: recap.generated_at });
   } catch (error) {
     if (error instanceof AiBusyError) return Response.json({ error: "AI đang quá tải. Đêm nay hệ thống sẽ tự tổng kết lại, hoặc bạn thử lại sau ít phút nhé." }, { status: 503 });

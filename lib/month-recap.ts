@@ -1,6 +1,6 @@
-// AI summary of a closed month: a short Vietnamese write-up of the month (champion, podium, ELO moves, best pair, level
+// AI summary of a month: a short Vietnamese write-up of the month (champion, podium, ELO moves, best pair, level
 // changes) from facts the code works out (lib/month-recap-facts.js). Stored in public.month_recaps (migration 018),
-// written when the month is closed and rewritten only when its results change. Server only.
+// updated as results come in and when the month closes. Server only.
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { aiEnabled, writeWithAI } from "@/lib/ai-writer";
@@ -10,13 +10,14 @@ type ResultRow = { member_id: string; rank: number; total_points: number; point_
 type StoredMatch = { id: string; session_id: string; match_no: number; team_a: string[]; team_b: string[]; score_a: number | null; score_b: number | null };
 
 const SYSTEM_PROMPT = `Bạn là bình luận viên vui tính của CLB cầu lông "Anh Em IT", một nhóm anh em dân IT chơi đánh đôi mỗi thứ Bảy.
-Bạn viết đoạn tổng kết một tháng thi đấu vừa khép lại, để cả CLB đọc trong app và gửi vào nhóm chat.
+Bạn viết đoạn tổng kết một tháng thi đấu, để cả CLB đọc trong app và gửi vào nhóm chat.
 
 Cách viết:
 - Tiếng Việt tự nhiên, theo giọng văn của CLB ở trên.
 - 5 đến 7 câu, khoảng 110–170 chữ, một đoạn văn liền. Không tiêu đề, không gạch đầu dòng, không markdown; tối đa 2 emoji.
-- Mở đầu bằng nhà vô địch (điểm, hiệu số hoặc tỉ lệ thắng), rồi hai người về nhì và ba.
-- Nhắc thêm vài điểm nổi bật có trong dữ liệu: ai lên ELO nhiều nhất, cặp đôi ăn ý nhất, người chăm chỉ nhất, trận thắng đậm nhất, ai lên hoặc xuống Level; kết bằng một câu hẹn tháng sau.
+- Tháng đã chốt (closed = true): mở đầu bằng nhà vô địch (điểm, hiệu số hoặc tỉ lệ thắng), rồi hai người về nhì và ba.
+- Tháng đang diễn ra (closed = false): đây là tạm tổng kết đến hiện tại, chưa có nhà vô địch chính thức; nói ai đang dẫn đầu, ai bám đuổi, và nhắc còn các buổi phía trước. Không nói về lên/xuống Level.
+- Nhắc thêm vài điểm nổi bật có trong dữ liệu: ai lên ELO nhiều nhất, cặp đôi ăn ý nhất, người chăm chỉ nhất, trận thắng đậm nhất, ai lên hoặc xuống Level; kết bằng một câu hẹn buổi tiếp theo nếu tháng đang diễn ra, hoặc hẹn tháng sau nếu tháng đã chốt.
 - Chỉ dùng tên, tỉ số và con số có trong dữ liệu. Không bịa thêm tình tiết không có trong dữ liệu. Mục nào là null hoặc rỗng thì bỏ qua.
 - Gọi người chơi bằng tên như trong dữ liệu. Tỉ số viết dạng 21-19.
 
@@ -64,16 +65,21 @@ async function loadMonth(admin: SupabaseClient, month: string) {
   };
 }
 
+function monthSourceHash(data: Awaited<ReturnType<typeof loadMonth>>) {
+  const source = monthRecapSource(data);
+  return createHash("sha256").update(data.closed ? source : `${source}|open`).digest("hex");
+}
+
 /**
- * Makes sure a closed month has an up-to-date summary. Returns the stored one, or null when there is none to write
- * (month not closed, no matches, no AI key, migration not run). `force` rewrites it even if the results are unchanged.
+ * Makes sure a month has an up-to-date summary: the final one once it is closed, a running one while it is in progress
+ * (rewritten as results come in). Returns the stored one, or null when there is none to write (no matches, no AI key,
+ * migration not run). `force` rewrites it even if the results are unchanged.
  */
 export async function ensureMonthRecap(admin: SupabaseClient, month: string, { force = false } = {}) {
   if (!aiEnabled() || !isMonthKey(month)) return null;
   const data = await loadMonth(admin, month);
-  if (!data.closed) return null;
 
-  const sourceHash = createHash("sha256").update(monthRecapSource(data)).digest("hex");
+  const sourceHash = monthSourceHash(data);
   const { data: existing, error: readError } = await admin.from("month_recaps").select("content, source_hash, generated_at").eq("month", month).maybeSingle();
   if (readError) {
     if (isMissingMonthRecapTable(readError)) return null;
@@ -81,7 +87,7 @@ export async function ensureMonthRecap(admin: SupabaseClient, month: string, { f
   }
   if (existing && existing.source_hash === sourceHash && !force) return existing;
 
-  const facts = buildMonthRecapFacts({ month, ...data });
+  const facts = { ...buildMonthRecapFacts({ month, ...data }), closed: data.closed, ...(data.closed ? {} : { levelChanges: [] }) };
   if (!facts.matchCount || !facts.champion) return null;
   const { text, model } = await writeWithAI(SYSTEM_PROMPT, `Dữ liệu tháng thi đấu (JSON):\n${JSON.stringify(facts)}\n\nViết đoạn tổng kết tháng này.`);
   const row = { month, content: text, source_hash: sourceHash, model, generated_at: new Date().toISOString() };
@@ -93,7 +99,7 @@ export async function ensureMonthRecap(admin: SupabaseClient, month: string, { f
 /** An Admin removed the summary; an empty row keeps it removed until the month's results change or someone asks again. */
 export async function dismissMonthRecap(admin: SupabaseClient, month: string) {
   const data = await loadMonth(admin, month);
-  const sourceHash = createHash("sha256").update(monthRecapSource(data)).digest("hex");
+  const sourceHash = monthSourceHash(data);
   const { error } = await admin.from("month_recaps").upsert({ month, content: "", source_hash: sourceHash, model: null, generated_at: new Date().toISOString() }, { onConflict: "month" });
   if (error) throw error;
 }
