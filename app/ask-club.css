@@ -1,0 +1,339 @@
+/* "Hỏi AI" (app/ui/ask-club.tsx): the floating button and the chat popup. Glass like the app's other popups;
+   highlights are fills and shadows, never outlines; spacing uses the system tokens. */
+:root {
+  --ask-ink: #1f1a10;
+  --ask-muted: #776d5c;
+  --ask-bubble: rgba(255, 255, 255, 0.82);
+  --ask-bubble-lift: 0 1px 2px rgba(62, 47, 18, 0.06), 0 6px 14px rgba(62, 47, 18, 0.08);
+  --ask-mine: linear-gradient(180deg, rgba(255, 205, 80, 0.62), rgba(255, 190, 40, 0.42));
+  --ask-mine-ink: #2a1d00;
+  --ask-chip: rgba(255, 255, 255, 0.78);
+  --ask-chip-hover: #fff;
+  --ask-field: rgba(255, 255, 255, 0.78);
+  --ask-failed: #b42318;
+}
+
+:root[data-theme="dark"] {
+  --ask-ink: #fffaf0;
+  --ask-muted: #cfc6b4;
+  --ask-bubble: rgba(255, 255, 255, 0.09);
+  --ask-bubble-lift: 0 2px 4px rgba(0, 0, 0, 0.25), 0 8px 18px rgba(0, 0, 0, 0.3);
+  --ask-mine: linear-gradient(180deg, rgba(255, 200, 61, 0.42), rgba(255, 183, 0, 0.26));
+  --ask-mine-ink: #fff4d6;
+  --ask-chip: rgba(255, 255, 255, 0.08);
+  --ask-chip-hover: rgba(255, 255, 255, 0.14);
+  --ask-field: rgba(255, 255, 255, 0.08);
+  --ask-failed: #fca5a5;
+}
+
+/* ---------- Floating button: bottom right, above the phone tab bar ---------- */
+.ask-fab:not(#_):not(#_) {
+  position: fixed;
+  right: var(--topbar-inset);
+  bottom: calc(var(--bottombar-height) + 24px);
+  z-index: 14;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  margin: 0;
+  padding: 0 20px 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gold-glass);
+  box-shadow: var(--gold-glass-shadow), var(--glass-lift);
+  color: #2a1d00;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-tap-highlight-color: transparent;
+  transition: translate 180ms ease, box-shadow 180ms ease;
+}
+
+.ask-fab:not(#_):not(#_):hover {
+  translate: 0 -2px;
+}
+
+.ask-fab .app-icon-ai {
+  width: 30px;
+  height: 30px;
+}
+
+/* ---------- Popup ---------- */
+.ask-modal:not(#_) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 560px);
+  height: min(86dvh, 720px);
+  gap: var(--card-gap);
+  padding: var(--block-inset);
+  border: 0;
+  border-radius: 22px;
+  background: var(--glass-modal);
+  box-shadow: var(--glass-lift);
+  -webkit-backdrop-filter: var(--glass-modal-blur);
+  backdrop-filter: var(--glass-modal-blur);
+  color: var(--ask-ink);
+}
+
+.ask-modal :is(button, textarea):not(#_) {
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ask-header:not(#_):not(#_) {
+  position: relative;
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  width: auto !important;
+  margin: 0 !important;
+  /* Room for the close button, so a long title never runs under it. */
+  padding: 0 52px 0 0 !important;
+  border: 0;
+  background: transparent;
+}
+
+.ask-header .app-icon-ai {
+  width: 36px;
+  height: 36px;
+}
+
+.ask-header h2:not(#_):not(#_) {
+  margin: 0;
+  color: var(--ask-ink);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.ask-header p:not(#_):not(#_) {
+  margin: 2px 0 0;
+  color: var(--ask-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.ask-header .modal-close:not(#_):not(#_) {
+  position: absolute;
+  /* 14px from the popup's corner at every size, like the app's other popups. */
+  top: calc(14px - var(--block-inset));
+  right: calc(14px - var(--block-inset));
+}
+
+/* ---------- Messages ---------- */
+.ask-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  margin: 0 calc(var(--block-inset) * -1);
+  padding: 4px var(--block-inset);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ask-bubble {
+  max-width: 86%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.ask-bubble.is-user {
+  align-self: flex-end;
+  border-bottom-right-radius: 6px;
+  background: var(--ask-mine);
+  color: var(--ask-mine-ink);
+}
+
+.ask-bubble.is-assistant {
+  align-self: flex-start;
+  border-bottom-left-radius: 6px;
+  background: var(--ask-bubble);
+  box-shadow: var(--ask-bubble-lift);
+  color: var(--ask-ink);
+}
+
+.ask-bubble.is-failed {
+  color: var(--ask-failed);
+}
+
+/* Three dots while the answer is coming. */
+.ask-bubble.is-typing {
+  display: inline-flex;
+  gap: 5px;
+  padding: 14px 16px;
+}
+
+.ask-bubble.is-typing i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ask-muted);
+  animation: ask-dot 1.1s ease-in-out infinite;
+}
+
+.ask-bubble.is-typing i:nth-child(2) { animation-delay: 0.15s; }
+.ask-bubble.is-typing i:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes ask-dot {
+  0%, 60%, 100% { opacity: 0.35; translate: 0 0; }
+  30% { opacity: 1; translate: 0 -3px; }
+}
+
+/* Before the first question: a few to tap. */
+.ask-empty {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.ask-empty > p:not(#_):not(#_) {
+  margin: 0;
+  color: var(--ask-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ask-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ask-suggestions button:not(#_):not(#_) {
+  min-height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ask-chip);
+  box-shadow: var(--ask-bubble-lift);
+  color: var(--ask-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+.ask-suggestions button:not(#_):not(#_):hover {
+  background: var(--ask-chip-hover);
+}
+
+/* ---------- Input ---------- */
+.ask-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.ask-form textarea:not(#_):not(#_) {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 46px;
+  max-height: 120px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ask-field);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+  color: var(--ask-ink);
+  font-size: 15px;
+  line-height: 1.45;
+  resize: none;
+  field-sizing: content;
+  outline: none;
+}
+
+.ask-form textarea:not(#_):not(#_)::placeholder {
+  color: var(--ask-muted);
+}
+
+.ask-send:not(#_):not(#_) {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--gold-glass);
+  box-shadow: var(--gold-glass-shadow);
+  color: #2a1d00;
+  cursor: pointer;
+}
+
+.ask-send svg {
+  width: 20px;
+  height: 20px;
+}
+
+.ask-send:not(#_):not(#_):disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.ask-reset:not(#_):not(#_) {
+  align-self: center;
+  min-height: 28px;
+  margin: -4px 0 0;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ask-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ---------- Phones: an icon-only button above the tab bar, a taller popup ---------- */
+@media (max-width: 700px), (max-height: 480px) and (max-width: 950px) {
+  .ask-fab:not(#_):not(#_) {
+    bottom: calc(var(--bottombar-height) + 12px);
+    width: 52px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .ask-fab-label {
+    display: none;
+  }
+
+  .ask-modal:not(#_) {
+    height: min(88dvh, 720px);
+  }
+
+  .ask-header h2:not(#_):not(#_) {
+    font-size: 18px;
+  }
+
+  /* 16px keeps iOS from zooming in on the field. */
+  .ask-form textarea:not(#_):not(#_) {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-bubble.is-typing i {
+    animation: none;
+  }
+
+  .ask-fab:not(#_):not(#_) {
+    transition: none;
+  }
+}

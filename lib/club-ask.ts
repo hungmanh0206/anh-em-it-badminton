@@ -1,0 +1,87 @@
+// "Hỏi AI": members ask about the club in their own words. The club is small (tens of sessions, a few hundred matches),
+// so every question carries all of it as plain text, with the totals already worked out in code (lib/stats.js), so the
+// model looks numbers up instead of adding them. Server only.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { chatWithAI, type ChatTurn } from "@/lib/ai-writer";
+import { CLUB_RULES } from "@/lib/club-rules";
+import { analyze, pointDiff, winRate } from "@/lib/stats";
+import { loadStatsPayload } from "@/lib/stats-server";
+
+type Payload = Awaited<ReturnType<typeof loadStatsPayload>>;
+type MonthRow = { month: string; member_id: string; rank: number; total_points: number; points_for: number; points_against: number; point_diff: number; matches_played: number };
+type Tally = { m: number; w: number; pf: number; pa: number };
+
+const pct = (x: Tally) => `${Math.round(winRate(x) * 100)}%`;
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+const vnDate = (key: string) => key.split("-").reverse().join("/");
+
+function clubData(data: Payload, months: MonthRow[], today: string) {
+  const name = (id: string) => data.members.find((m) => m.id === id)?.name ?? "?";
+  const st = analyze(data.matches) as unknown as { person: Record<string, Tally & { bestStreak: number; current?: { won: boolean; n: number } }>; pair: Record<string, Tally & { ids: string[] }>; h2h: Record<string, Record<string, Tally>> };
+  const lines: string[] = [`Hôm nay: ${vnDate(today)}.`];
+
+  const ranked = data.members.filter((m) => m.active).sort((a, b) => b.elo - a.elo);
+  lines.push("", "THÀNH VIÊN (xếp theo ELO hiện tại; Level hiện tại; tổng mọi trận đã đấu):");
+  ranked.forEach((m, index) => {
+    const p = st.person[m.id];
+    const record = p ? `${p.m} trận, ${p.w} thắng ${p.m - p.w} thua (${pct(p)}), hiệu số ${signed(pointDiff(p))}, chuỗi thắng dài nhất ${p.bestStreak}${p.current ? `, đang ${p.current.won ? "thắng" : "thua"} ${p.current.n} trận liền` : ""}` : "chưa đấu trận nào";
+    lines.push(`${index + 1}. ${m.name}: ELO ${Math.round(m.elo)}, Level ${m.level}; ${record}`);
+  });
+
+  lines.push("", "CẶP ĐỒNG ĐỘI (cùng đội; trận, thắng, tỉ lệ, hiệu số):");
+  Object.values(st.pair).sort((a, b) => b.m - a.m).forEach((q) => lines.push(`${name(q.ids[0])} + ${name(q.ids[1])}: ${q.m} trận, ${q.w} thắng (${pct(q)}), ${signed(pointDiff(q))}`));
+
+  lines.push("", "ĐỐI ĐẦU (A gặp B ở hai đội khác nhau; số trận, A thắng, tỉ lệ của A):");
+  Object.entries(st.h2h).forEach(([a, rivals]) => Object.entries(rivals).forEach(([b, x]) => { if (a < b) lines.push(`${name(a)} vs ${name(b)}: ${x.m} trận, ${name(a)} thắng ${x.w} (${pct(x)})`); }));
+
+  // Months: the stored ranking (final once the month is closed, i.e. the month after it has rows).
+  const byMonth = new Map<string, MonthRow[]>();
+  months.forEach((row) => byMonth.set(row.month, [...(byMonth.get(row.month) ?? []), row]));
+  const keys = [...byMonth.keys()].sort();
+  lines.push("", "BXH THÁNG (điểm thưởng: thắng +1; xếp theo điểm, hiệu số, điểm thắng, ít trận hơn):");
+  keys.forEach((key) => {
+    const rows = (byMonth.get(key) ?? []).filter((row) => row.matches_played > 0)
+      .sort((a, b) => b.total_points - a.total_points || b.point_diff - a.point_diff || b.points_for - a.points_for || a.matches_played - b.matches_played);
+    if (!rows.length) return;
+    const closed = keys.includes(nextMonth(key));
+    lines.push(`Tháng ${Number(key.slice(5, 7))}/${key.slice(0, 4)} (${closed ? "đã chốt" : "đang diễn ra"}):`);
+    rows.forEach((row, index) => lines.push(`  ${index + 1}. ${name(row.member_id)}: ${row.total_points} điểm, ${row.matches_played} trận, điểm thắng ${row.points_for}, điểm thua ${row.points_against}, hiệu số ${signed(row.point_diff)}`));
+  });
+
+  lines.push("", "CÁC BUỔI VÀ TỪNG TRẬN (ngày; người có mặt; trận số: đội A tỉ số đội B):");
+  (data.sessions as { date: string; present: string[] }[]).forEach((session) => {
+    lines.push(`${vnDate(session.date)} — có mặt: ${session.present.map(name).join(", ")}`);
+    (data.matches as { date: string; no: number; a: string[]; b: string[]; sa: number; sb: number }[]).filter((m) => m.date === session.date).forEach((m) => lines.push(`  #${m.no}: ${m.a.map(name).join(" + ")} ${m.sa}-${m.sb} ${m.b.map(name).join(" + ")}`));
+  });
+  return lines.join("\n");
+}
+
+function nextMonth(key: string) {
+  const [year, month] = key.split("-").map(Number);
+  return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+}
+
+const SYSTEM_PROMPT = `Bạn là trợ lý của CLB cầu lông "Anh Em IT", trả lời câu hỏi của thành viên trong app của CLB.
+
+Cách trả lời:
+- Tiếng Việt, thân mật kiểu anh em, ngắn gọn: thường 1–4 câu; khi cần liệt kê thì dùng danh sách gạch đầu dòng ngắn. Không dùng tiêu đề, không bảng.
+- Chỉ dựa vào THỂ LỆ và DỮ LIỆU CLB bên dưới. Ưu tiên các con số đã tính sẵn (tổng, cặp đồng đội, đối đầu, BXH tháng) thay vì tự cộng lại từ danh sách trận.
+- Khi phải tự đếm từ danh sách trận, đếm cẩn thận và nói rõ là số đếm từ các trận đã lưu.
+- Không có trong dữ liệu thì nói thẳng là app chưa có thông tin đó; không đoán, không bịa.
+- Câu hỏi không liên quan đến CLB hay cầu lông thì từ chối nhẹ nhàng và gợi ý hỏi về CLB.
+- "Tôi", "mình", "em" là người đang hỏi, có tên ở dòng NGƯỜI HỎI.`;
+
+/** Answers a member's question, given the conversation so far (last turn = the question). */
+export async function askClub(admin: SupabaseClient, asker: string, turns: ChatTurn[]) {
+  const [data, months] = await Promise.all([
+    loadStatsPayload(admin),
+    admin.from("monthly_results").select("month, member_id, rank, total_points, points_for, points_against, point_diff, matches_played").then(({ data: rows, error }) => {
+      if (error) throw error;
+      return (rows || []) as MonthRow[];
+    }),
+  ]);
+  const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+  const system = `${SYSTEM_PROMPT}\n\nNGƯỜI HỎI: ${asker}\n\n${CLUB_RULES}\n\nDỮ LIỆU CLB:\n${clubData(data, months, today)}`;
+  // A long context: each try gets 16 s (the route allows 90 s).
+  return chatWithAI(system, turns, { timeoutMs: 16_000 });
+}

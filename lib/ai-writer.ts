@@ -50,7 +50,9 @@ export const aiEnabled = () => aiAttempts().length > 0;
 const BUSY_STATUSES = new Set([429, 500, 502, 503, 504]);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function askModel({ baseUrl, apiKey, reasoningEffort, model }: Provider, system: string, user: string) {
+export type ChatTurn = { role: "user" | "assistant"; content: string };
+
+async function askModel({ baseUrl, apiKey, reasoningEffort, model }: Provider, system: string, turns: ChatTurn[], timeoutMs: number) {
   const response = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
@@ -58,13 +60,13 @@ async function askModel({ baseUrl, apiKey, reasoningEffort, model }: Provider, s
       model,
       messages: [
         { role: "system", content: system },
-        { role: "user", content: user },
+        ...turns,
       ],
       // A short write-up from given facts needs little reasoning.
       ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
     }),
-    // Five tries must fit in the route's 60 s.
-    signal: AbortSignal.timeout(10_000),
+    // Every try must fit in the calling route's maxDuration (five tries of 10 s within 60 s by default).
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) return { busy: BUSY_STATUSES.has(response.status), error: `${model}: ${response.status} ${(await response.text()).slice(0, 300)}` };
   const payload = await response.json() as { model?: string; choices?: { message?: { content?: string | null } }[] };
@@ -75,14 +77,14 @@ async function askModel({ baseUrl, apiKey, reasoningEffort, model }: Provider, s
 }
 
 // Tries each model in turn (aiAttempts). Any failure moves on to the next one: a busy main model, but also a
-// renamed one or a bad key, which the backup can still cover.
-export async function writeWithAI(system: string, user: string) {
+// renamed one or a bad key, which the backup can still cover. `turns` is the conversation, ending with the user.
+export async function chatWithAI(system: string, turns: ChatTurn[], { timeoutMs = 10_000 } = {}) {
   const errors: { busy: boolean; error: string }[] = [];
   for (const [index, attempt] of aiAttempts().entries()) {
     if (index === 1) await wait(1500);
     let result;
     try {
-      result = await askModel(attempt, system, user);
+      result = await askModel(attempt, system, turns, timeoutMs);
     } catch (error) {
       // Timed out or the connection dropped: treat like a busy model.
       result = { busy: true, error: `${attempt.model}: ${error instanceof Error ? error.message : String(error)}` };
@@ -98,3 +100,6 @@ export async function writeWithAI(system: string, user: string) {
   throw new Error(`AI request failed: ${summary}`);
 }
 
+
+/** One question, one answer: the session review, the month summary and the member comment. */
+export const writeWithAI = (system: string, user: string) => chatWithAI(system, [{ role: "user", content: user }]);
