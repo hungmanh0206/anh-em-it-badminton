@@ -2,29 +2,46 @@
 // out (lib/session-recap-facts.js). Stored in public.session_recaps (migration 017), rewritten only when the results change.
 // Server only: the API key never reaches the browser.
 //
-// Any OpenAI-compatible chat completions API works; set on the server (Vercel env):
-//   AI_API_KEY         the key (required; GEMINI_API_KEY is accepted too)
-//   AI_BASE_URL        default Google Gemini: https://generativelanguage.googleapis.com/v1beta/openai
-//                      (LM Studio: http://<host>:1234/v1, OpenRouter: https://openrouter.ai/api/v1, ...)
-//   AI_MODEL           default gemini-3.8-flash
-//   AI_FALLBACK_MODELS comma-separated models tried in turn when the main one is busy
-//                      (default on Gemini: gemini-3.6-flash,gemini-3.5-flash-lite)
-//   AI_REASONING_EFFORT  default "low" on Gemini, not sent elsewhere unless set
+// Any OpenAI-compatible chat completions API works. Two providers, set on the server (Vercel env):
+//   Main (Google Gemini by default):
+//     AI_API_KEY           the key (GEMINI_API_KEY is accepted too)
+//     AI_BASE_URL          default https://generativelanguage.googleapis.com/v1beta/openai
+//                          (LM Studio: http://<host>:1234/v1, OpenRouter: https://openrouter.ai/api/v1, ...)
+//     AI_MODEL             default gemini-3.8-flash
+//     AI_FALLBACK_MODELS   comma-separated, tried in turn when the main model fails
+//                          (default on Gemini: gemini-3.6-flash,gemini-3.5-flash-lite)
+//     AI_REASONING_EFFORT  default "low" on Gemini, not sent elsewhere unless set
+//   Backup, used when every main model fails (Groq by default):
+//     AI_BACKUP_API_KEY    the key (GROQ_API_KEY is accepted too); without it there is no backup
+//     AI_BACKUP_BASE_URL   default https://api.groq.com/openai/v1
+//     AI_BACKUP_MODEL      default openai/gpt-oss-120b
+//     AI_BACKUP_REASONING_EFFORT  default "low" on Groq
+// When every model fails for being busy, the daily cron (app/api/session-recap/cron) tries again.
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildSessionRecapFacts, sessionRecapSource } from "@/lib/session-recap-facts";
 
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
-const aiConfig = () => {
-  const baseUrl = (process.env.AI_BASE_URL || GEMINI_BASE_URL).replace(/\/+$/, "");
-  return {
-    apiKey: process.env.AI_API_KEY || process.env.GEMINI_API_KEY || "",
-    baseUrl,
-    model: process.env.AI_MODEL || "gemini-3.8-flash",
-    fallbackModels: (process.env.AI_FALLBACK_MODELS ?? (baseUrl === GEMINI_BASE_URL ? "gemini-3.6-flash,gemini-3.5-flash-lite" : ""))
-      .split(",").map((name) => name.trim()).filter(Boolean),
-    reasoningEffort: process.env.AI_REASONING_EFFORT || (baseUrl === GEMINI_BASE_URL ? "low" : ""),
-  };
+const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
+type Provider = { baseUrl: string; apiKey: string; reasoningEffort: string; model: string };
+const list = (value: string) => value.split(",").map((name) => name.trim()).filter(Boolean);
+const trimUrl = (url: string) => url.replace(/\/+$/, "");
+
+// Every model to try, in order: the main model, once more after a pause, the main provider's fallbacks, then the backup.
+const recapAttempts = (): Provider[] => {
+  const env = process.env;
+  const mainUrl = trimUrl(env.AI_BASE_URL || GEMINI_BASE_URL);
+  const mainKey = env.AI_API_KEY || env.GEMINI_API_KEY || "";
+  const mainEffort = env.AI_REASONING_EFFORT || (mainUrl === GEMINI_BASE_URL ? "low" : "");
+  const mainModel = env.AI_MODEL || "gemini-3.8-flash";
+  const fallbacks = list(env.AI_FALLBACK_MODELS ?? (mainUrl === GEMINI_BASE_URL ? "gemini-3.6-flash,gemini-3.5-flash-lite" : ""));
+  const backupUrl = trimUrl(env.AI_BACKUP_BASE_URL || GROQ_BASE_URL);
+  const backupKey = env.AI_BACKUP_API_KEY || env.GROQ_API_KEY || "";
+  const backupEffort = env.AI_BACKUP_REASONING_EFFORT || (backupUrl === GROQ_BASE_URL ? "low" : "");
+  return [
+    ...(mainKey ? [mainModel, mainModel, ...fallbacks].map((model) => ({ baseUrl: mainUrl, apiKey: mainKey, reasoningEffort: mainEffort, model })) : []),
+    ...(backupKey ? [{ baseUrl: backupUrl, apiKey: backupKey, reasoningEffort: backupEffort, model: env.AI_BACKUP_MODEL || "openai/gpt-oss-120b" }] : []),
+  ];
 };
 
 type StoredMatch = { id: string; match_no: number; team_a: string[]; team_b: string[]; score_a: number | null; score_b: number | null };
@@ -42,7 +59,7 @@ Cách viết:
 Chỉ trả về đoạn đánh giá, không thêm lời dẫn.`;
 
 /** True when this deployment can write recaps (the key is set in the server environment). */
-export const recapEnabled = () => Boolean(aiConfig().apiKey);
+export const recapEnabled = () => recapAttempts().length > 0;
 
 /** Missing table (migration 017 not run yet): recaps quietly switch off instead of failing score saves. */
 export const isMissingRecapTable = (error: { code?: string; message?: string } | null) =>
@@ -74,8 +91,7 @@ export class RecapBusyError extends Error {}
 const BUSY_STATUSES = new Set([429, 500, 502, 503, 504]);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function askModel(model: string, facts: ReturnType<typeof buildSessionRecapFacts>) {
-  const { apiKey, baseUrl, reasoningEffort } = aiConfig();
+async function askModel({ baseUrl, apiKey, reasoningEffort, model }: Provider, facts: ReturnType<typeof buildSessionRecapFacts>) {
   const response = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
@@ -88,8 +104,8 @@ async function askModel(model: string, facts: ReturnType<typeof buildSessionReca
       // A short write-up from given facts needs little reasoning.
       ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
     }),
-    // Four tries must fit in the route's 60 s.
-    signal: AbortSignal.timeout(13_000),
+    // Five tries must fit in the route's 60 s.
+    signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) return { busy: BUSY_STATUSES.has(response.status), error: `${model}: ${response.status} ${(await response.text()).slice(0, 300)}` };
   const payload = await response.json() as { model?: string; choices?: { message?: { content?: string | null } }[] };
@@ -99,26 +115,28 @@ async function askModel(model: string, facts: ReturnType<typeof buildSessionReca
   return { text, model: payload.model || model };
 }
 
-// The main model, once more after a short pause if it was busy, then each fallback model in turn.
+// Tries each model in turn (recapAttempts). Any failure moves on to the next one: a busy main model, but also a
+// renamed one or a bad key, which the backup can still cover.
 async function writeRecap(facts: ReturnType<typeof buildSessionRecapFacts>) {
-  const { model, fallbackModels } = aiConfig();
-  const attempts = [model, model, ...fallbackModels];
-  const errors: string[] = [];
-  for (const [index, name] of attempts.entries()) {
+  const errors: { busy: boolean; error: string }[] = [];
+  for (const [index, attempt] of recapAttempts().entries()) {
     if (index === 1) await wait(1500);
     let result;
     try {
-      result = await askModel(name, facts);
+      result = await askModel(attempt, facts);
     } catch (error) {
       // Timed out or the connection dropped: treat like a busy model.
-      result = { busy: true, error: `${name}: ${error instanceof Error ? error.message : String(error)}` };
+      result = { busy: true, error: `${attempt.model}: ${error instanceof Error ? error.message : String(error)}` };
     }
     if ("text" in result && result.text) return { text: result.text, model: result.model };
-    errors.push(result.error ?? `${name}: no reply`);
-    if (!result.busy) throw new Error(`Recap request failed: ${errors.join(" | ")}`);
+    errors.push({ busy: Boolean(result.busy), error: result.error ?? `${attempt.model}: no reply` });
   }
-  console.error("session recap: every model busy", errors.join(" | "));
-  throw new RecapBusyError("All recap models are busy.");
+  const summary = errors.map((item) => item.error).join(" | ");
+  if (errors.length && errors.every((item) => item.busy)) {
+    console.error("session recap: every model busy", summary);
+    throw new RecapBusyError("All recap models are busy.");
+  }
+  throw new Error(`Recap request failed: ${summary}`);
 }
 
 /**
