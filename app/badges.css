@@ -1,0 +1,208 @@
+/* Bảng vàng › Danh hiệu cá nhân (app/ui/badges.tsx): one card per badge. Fills and shadows only; system spacing.
+   Each badge has its own 3D icon (public/app-icons/badge-*.png). */
+:root {
+  --badge-streak5: url("/app-icons/star.png?v=badge-placeholder");
+  --badge-upsetKing: url("/app-icons/crown.png?v=badge-placeholder");
+  --badge-dedicated: url("/app-icons/history.png?v=badge-placeholder");
+  --badge-perfectPair: url("/app-icons/members.png?v=badge-placeholder");
+  --badge-level1: url("/app-icons/ranking.png?v=badge-placeholder");
+  --badge-ink: #1f1a10;
+  --badge-muted: #776d5c;
+  --badge-chip: rgba(255, 255, 255, 0.78);
+  --badge-chip-lift: 0 1px 2px rgba(62, 47, 18, 0.05), 0 4px 10px rgba(62, 47, 18, 0.06);
+  --badge-count: rgba(255, 200, 61, 0.3);
+  --badge-count-ink: #8a5a00;
+  --badge-toggle: rgba(60, 48, 28, 0.06);
+}
+
+:root[data-theme="dark"] {
+  --badge-ink: #fffaf0;
+  --badge-muted: #cfc6b4;
+  --badge-chip: rgba(255, 255, 255, 0.07);
+  --badge-chip-lift: 0 2px 4px rgba(0, 0, 0, 0.22);
+  --badge-count: rgba(255, 200, 61, 0.18);
+  --badge-count-ink: #ffd36b;
+  --badge-toggle: rgba(255, 255, 255, 0.07);
+}
+
+.hall-tabs:not(#_):not(#_) {
+  align-self: flex-start;
+}
+
+.badge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--block-gap);
+}
+
+.badge-card:not(#_) {
+  display: grid;
+  align-content: start;
+  gap: var(--card-gap);
+  padding: var(--block-inset) !important;
+  color: var(--badge-ink);
+}
+
+.badge-card.is-empty .badge-icon {
+  filter: grayscale(0.85);
+  opacity: 0.55;
+}
+
+.badge-head {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+
+.badge-icon {
+  width: 64px;
+  height: 64px;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+
+.badge-icon-streak5 { background-image: var(--badge-streak5); }
+.badge-icon-upsetKing { background-image: var(--badge-upsetKing); }
+.badge-icon-dedicated { background-image: var(--badge-dedicated); }
+.badge-icon-perfectPair { background-image: var(--badge-perfectPair); }
+.badge-icon-level1 { background-image: var(--badge-level1); }
+
+.badge-head h3:not(#_):not(#_) {
+  margin: 0;
+  color: var(--badge-ink);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.badge-head p:not(#_):not(#_) {
+  margin: 2px 0 0;
+  color: var(--badge-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.badge-count {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--badge-count);
+  color: var(--badge-count-ink);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.badge-holders,
+.badge-others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.badge-holders li,
+.badge-others li {
+  display: grid;
+  gap: 1px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--badge-chip);
+  box-shadow: var(--badge-chip-lift);
+}
+
+.badge-holders b,
+.badge-others b {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.badge-holders small,
+.badge-others small {
+  color: var(--badge-muted);
+  font-size: 12px;
+}
+
+.badge-others li {
+  box-shadow: none;
+  opacity: 0.85;
+}
+
+.badge-none:not(#_):not(#_) {
+  margin: 0;
+  color: var(--badge-muted);
+  font-size: 13px;
+}
+
+.badge-note:not(#_):not(#_) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.badge-note .app-icon-ai {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.badge-toggle:not(#_):not(#_) {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--badge-toggle);
+  box-shadow: none;
+  color: var(--badge-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.badge-toggle svg {
+  width: 14px;
+  height: 14px;
+  transition: rotate 200ms ease;
+}
+
+.badge-toggle[aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+
+.badge-loading:not(#_) {
+  padding: var(--block-inset) !important;
+  color: var(--badge-muted);
+}
+
+@media (max-width: 900px) {
+  .badge-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .badge-head {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+
+  .badge-icon {
+    width: 52px;
+    height: 52px;
+  }
+}

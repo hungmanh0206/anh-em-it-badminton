@@ -14,6 +14,7 @@ import { AiReview, MONTH_SUMMARY_LABELS, SESSION_REVIEW_LABELS, SessionPreviewCa
 import { AskClub } from "@/app/ui/ask-club";
 import { MonthRace } from "@/app/ui/forecast";
 import { WeekCard } from "@/app/ui/week-card";
+import { BadgeBoard } from "@/app/ui/badges";
 import { useSlidingIndicator } from "@/app/ui/use-sliding-indicator";
 import { unlockFireworkSound } from "@/app/ui/firework-sound";
 import { DRAW_SPIN_MS, DrawWheel } from "@/app/ui/draw-wheel";
@@ -475,6 +476,10 @@ export default function Home() {
   });
   const [historySessions, setHistorySessions] = useState<HistorySession[]>([]);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  // Home has two tabs: the session (check-in, draw, schedule) and the club's news (this week, the title race).
+  const [homeTab, setHomeTab] = useState<"session" | "news">("session");
+  // Measured again when Home appears (after signing in, or coming back from another screen), not only on a tab change.
+  const homeTabsRef = useSlidingIndicator<HTMLDivElement>(`${homeTab}|${screen}|${activeUser?.username ?? ""}`);
   const closeCalendar = useCallback(() => setCalendarOpen(false), []);
   // Xếp hạng › Thống kê and the member pages: loaded from /api/stats while one of them is open, reloaded live.
   const [statsData, setStatsData] = useState<StatsPayload | null>(null);
@@ -1529,6 +1534,15 @@ export default function Home() {
       <header><div className="title-group"><div><h1>{screen === "members" && !isAdmin ? "Thành viên" : screenTitles[screen]}</h1></div>{screen === "home" && <button type="button" className="title-date" onClick={() => setCalendarOpen(true)} aria-haspopup="dialog" aria-label={`${currentDateLabel}, mở lịch CLB`}><AppIcon name="schedule" />{currentDateLabel}</button>}</div></header>
       {activeGroup && activeGroup.screens.length > 1 && <div ref={tabsRef} key={activeGroup.key} className="page-tabs" aria-label={activeGroup.label}>{activeGroup.screens.map((item) => <button key={item.screen} className={screen === item.screen ? "active" : ""} aria-current={screen === item.screen ? "page" : undefined} onClick={() => openScreen(item.screen)}>{item.label}</button>)}<i className="slide-indicator" aria-hidden="true" /></div>}
       <div className="screen-view" key={screen}>{screen === "members" ? <Members canManage={isAdmin} members={members} onOpenMember={openMemberStats} onAvatarUpdated={(username, avatarUrl) => { if (avatarUrl) memberAvatars.set(username, avatarUrl); else memberAvatars.delete(username); removeBrowserCache(memberAvatarsCacheKey); setAvatarRevision((revision) => revision + 1); }} onCardArtUpdated={(username, cardUrl) => { memberCardArt.set(username, cardUrl); setAvatarRevision((revision) => revision + 1); }} onRoleUpdated={(username, role) => setMembers((previous) => previous.map((member) => member.username === username ? { ...member, role } : member))} /> : screen === "rules" ? <Rules members={members} /> : screen === "hall" ? <HallOfFame entries={hallOfFame} onOpenMonth={openRankingMonth} /> : screen === "schedules" ? <ScheduleLibrary scenarios={scheduleScenarios} members={members} /> : screen === "ranking" ? <Ranking isCurrentMonth={rankingMonth === currentMonthLabel} month={rankingMonth} rows={rankingRows} form={rankingFormByUsername} elo={Object.fromEntries(eloRows.map((row) => [row.username, row.eloRating]))} onMonthChange={(month) => { setMonthCloseNotice(""); setRankingMonth(month); }} monthOptions={rankingMonthOptions} isAdmin={isAdmin} closeStatus={monthCloseStatus} closeNotice={monthCloseNotice} closingMonth={closingMonth} onCloseMonth={closeRankingMonth} /> : screen === "stats" ? <StatsScreen data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "member" ? <MemberStatsPage key={statsMember ?? ""} data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} memberId={statsMemberId} backLabel={memberBack === "stats" ? "Thống kê" : "Thành viên"} onBack={() => { const target = memberBack === "member" ? "members" : memberBack; if ((window.history.state as { from?: string } | null)?.from === target) window.history.back(); else openScreen(target); }} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "elo" ? <EloRanking rows={eloRows} status={eloStatus} /> : screen === "history" ? <History sessions={historySessions} currentMonth={currentMonthLabel} /> : screen === "photos" ? <PhotoGallery /> : <>
+        <div ref={homeTabsRef} className="page-tabs home-tabs" role="tablist" aria-label="Trang chủ">
+          {([["session", "Buổi đấu"], ["news", "Điểm tin"]] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={homeTab === key} className={homeTab === key ? "active" : ""} onClick={() => setHomeTab(key)}>{label}</button>)}
+          <i className="slide-indicator" aria-hidden="true" />
+        </div>
+        {homeTab === "news" ? <>
+          {/* The latest played session at a glance, and who is likely to be champion this month. */}
+          <WeekCard refreshKey={historySessions.map((item) => `${item.id}:${item.matches}`).join("|")} />
+          <MonthRace refreshKey={liveRankingRows.map((row) => `${row.username ?? row.name}:${row.points}:${row.matches}`).join("|")} />
+        </> : <>
         <div className="home-top">
         <div className="next-session">
         <section className="hero">
@@ -1554,8 +1568,7 @@ export default function Home() {
         {step === 1 && <Draw header={stepper} scenario={currentScheduleScenario} scheduleOpen={scheduleOpen} members={present} drawn={validDrawn} allDrawn={allDrawn} drawSelf={drawSelf} spinning={spinning} spinTarget={spinTarget} currentUser={currentUser} canManageSession={canManageSession} onContinue={() => setConfirmation({ title: "Xác nhận tạo lịch", message: "Tạo lịch thi đấu từ kết quả chọn số hiện tại?", action: confirmScheduleFromDraw })} />}
         {step === 2 && <Schedule eloByName={eloByName} header={stepper} monthClosed={canManageSession && sessionMonthClosed ? sessionMonthLabel : null} members={members} onEditingChange={(rows) => { editingScoreRows.current = new Set(rows); }} scenario={currentScheduleScenario} drawn={validDrawn} scores={scores} setScores={setScores} confirmedMatches={confirmedMatches} setConfirmedMatches={setConfirmedMatches} sessionId={sessionId} canManageScores={canManageScores} rankingRows={liveRankingRows} rankingMonth={sessionMonthLabel} onSaved={(completed) => { setSessionStatus(completed ? "completed" : "scheduled"); if (completed) setHistoryRefreshTick((tick) => tick + 1); setRankingMonth(ENABLE_TEST_FLOW ? sessionMonthLabel : currentMonthLabel); setRankingRefreshTick((tick) => tick + 1); }} />}
         </SessionRulesContext.Provider>
-        {/* The latest played session at a glance; follows the history (a newly finished session). */}
-        <WeekCard refreshKey={historySessions.map((item) => `${item.id}:${item.matches}`).join("|")} />
+        </>}
       </>}</div>
     </section>
     <Presence show={Boolean(showCheckin)}>{showCheckin && <CheckinModal member={activeUser} onAnswer={(attending) => { closeCheckinPopup(); if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} onSkip={dismissCheckinPopupToAttendance} />}</Presence>
@@ -2218,6 +2231,9 @@ function HomeChampionCard({ champion, monthLabel: label, onCelebrate }: { champi
 
 // Xếp hạng › Bảng vàng: every month's champion with its runners-up, newest first. A month opens its full ranking.
 function HallOfFame({ entries, onOpenMonth }: { entries: HallOfFameEntry[]; onOpenMonth: (label: string) => void }) {
+  // Two tabs: the monthly champions, and the personal badges (app/ui/badges.tsx).
+  const [hallTab, setHallTab] = useState<"champions" | "badges">("champions");
+  const hallTabsRef = useSlidingIndicator<HTMLDivElement>(hallTab);
   // Each month's AI summary, keyed by month ("2026-11-01"). Missing until migration 018 is run: the cards then have none.
   const [summaries, setSummaries] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -2251,9 +2267,13 @@ function HallOfFame({ entries, onOpenMonth }: { entries: HallOfFameEntry[]; onOp
     <PageHero
       eyebrow="HALL OF FAME"
       title="Bảng vàng thành tích"
-      description="Nơi vinh danh những nhà vô địch của CLB qua từng tháng, cùng hai người về nhì và ba đã góp phần làm nên những trận đấu đáng nhớ."
+      description="Nơi vinh danh những nhà vô địch của CLB qua từng tháng, và những danh hiệu cá nhân mà anh em đã giành được."
     />
-    {entries.length === 0 ? <section className="panel hall-empty"><AppIcon name="trophy" /><b>Bảng vàng còn trống</b><p>Nhà vô địch đầu tiên sẽ có tên ở đây khi tháng đầu tiên khép lại.</p></section> : <div className="hall-list">
+    <div ref={hallTabsRef} className="page-tabs hall-tabs" role="tablist" aria-label="Bảng vàng">
+      {([["champions", "Nhà vô địch"], ["badges", "Danh hiệu cá nhân"]] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={hallTab === key} className={hallTab === key ? "active" : ""} onClick={() => setHallTab(key)}>{label}</button>)}
+      <i className="slide-indicator" aria-hidden="true" />
+    </div>
+    {hallTab === "badges" ? <BadgeBoard /> : entries.length === 0 ? <section className="panel hall-empty"><AppIcon name="trophy" /><b>Bảng vàng còn trống</b><p>Nhà vô địch đầu tiên sẽ có tên ở đây khi tháng đầu tiên khép lại.</p></section> : <div className="hall-list">
       {entries.map((entry, index) => {
         const [winner, ...runners] = entry.rows;
         if (!winner) return null;
