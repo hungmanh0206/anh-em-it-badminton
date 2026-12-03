@@ -19,6 +19,7 @@
   --icon-photos: url("/app-icons/photos.png?v=photos-glass-20261004");
   --icon-gift: url("/app-icons/gift.png?v=sidebar-icons-v2-nobg-20260904");
   --icon-star: url("/app-icons/star.png?v=sidebar-icons-v2-nobg-20260904");
+  --icon-ai: url("/app-icons/ai.png?v=ai-sparkle-20261203");
 }
 
 .app-icon {
@@ -38,6 +39,7 @@
 .app-icon-ranking { background-image: var(--icon-ranking); }
 .app-icon-history { background-image: var(--icon-history); }
 .app-icon-rules { background-image: var(--icon-rules); }
+.app-icon-ai { background-image: var(--icon-ai); }
 .app-icon-trophy { background-image: var(--icon-trophy); }
 .app-icon-crown { background-image: var(--icon-crown); }
 .app-icon-check { background-image: var(--icon-check); }

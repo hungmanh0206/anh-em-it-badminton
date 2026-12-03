@@ -72,7 +72,7 @@ type Screen = "home" | "members" | "rules" | "schedules" | "ranking" | "elo" | "
 type SessionStatus = "draft" | "checked_in" | "drawn" | "scheduled" | "completed";
 type AttendanceRow = { choice: "pending" | "attending" | "absent"; drawn_number: number | null; level_at_time?: "1" | "2" | number | string | null; profiles: SupabaseProfile | SupabaseProfile[] | null };
 type HomeSessionPayload = { inactive?: boolean; sessionId?: string | null; sessionDate?: string; status?: SessionStatus; attendances?: AttendanceRow[]; needsReset?: boolean; drawsReassigned?: boolean; scheduleCleared?: boolean; error?: string };
-type AppIconName = "home" | "members" | "schedule" | "ranking" | "history" | "rules" | "trophy" | "crown" | "check" | "success" | "error" | "target" | "pencil" | "save" | "logout" | "clipboard" | "gift" | "confirm" | "photos";
+type AppIconName = "home" | "members" | "schedule" | "ranking" | "history" | "rules" | "trophy" | "crown" | "check" | "success" | "error" | "target" | "pencil" | "save" | "logout" | "clipboard" | "gift" | "confirm" | "photos" | "ai";
 function AppIcon({ name, className = "" }: { name: AppIconName; className?: string }) {
   return <span className={`app-icon app-icon-${name}${className ? ` ${className}` : ""}`} aria-hidden="true" />;
 }
@@ -2883,7 +2883,7 @@ function SessionRecap({ sessionId, recap, canManage, onChange }: { sessionId: st
   };
   return <section className={`session-recap${busy ? " is-busy" : ""}`} aria-live="polite">
     <div className="session-recap-head">
-      <p className="eyebrow"><span aria-hidden="true">✦</span>ĐÁNH GIÁ BUỔI ĐẤU</p>
+      <p className="eyebrow"><AppIcon name="ai" />ĐÁNH GIÁ BUỔI ĐẤU</p>
       <div className="session-recap-actions">
         {recap && <button type="button" onClick={() => void copy()}>Sao chép</button>}
         {canManage && <button type="button" onClick={() => void write()} disabled={busy}>{busy ? "Đang đánh giá..." : recap ? "Đánh giá lại" : "Đánh giá"}</button>}
