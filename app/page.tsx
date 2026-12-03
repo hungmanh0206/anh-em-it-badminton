@@ -418,6 +418,8 @@ const avatarClassName = (baseClassName: string, person: { username?: string | nu
 
 export default function Home() {
   const [screen, setScreen] = useState<Screen>(screenFromLocation);
+  // The page the current browser history entry shows; null until the first entry is written.
+  const historyScreenRef = useRef<Screen | null>(null);
   const [rankingMonth, setRankingMonth] = useState(() => {
     const initialNow = new Date();
     return monthLabel(ENABLE_TEST_FLOW ? homeSession(initialNow).date : initialNow);
@@ -752,20 +754,32 @@ export default function Home() {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
+  // Each page is a browser history entry (#ranking, #elo …), so Back and Forward move between the pages the user
+  // opened. The first page replaces the entry the app loaded on; every later change of page pushes a new one,
+  // except a change that came from Back/Forward itself (historyScreenRef already holds it).
   useEffect(() => {
     localStorage.setItem("aemit-current-screen", screen);
-    const nextHash = `#${screen}`;
-    if (window.location.hash !== nextHash) {
-      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
-    }
+    const url = `${window.location.pathname}${window.location.search}#${screen}`;
+    if (historyScreenRef.current === null) window.history.replaceState({ screen }, "", url);
+    else if (historyScreenRef.current !== screen) window.history.pushState({ screen, from: historyScreenRef.current }, "", url);
+    historyScreenRef.current = screen;
   }, [screen]);
   useEffect(() => {
-    const syncScreenFromHash = () => {
-      const nextScreen = screenFromLocation();
-      setScreen((current) => current === nextScreen ? current : nextScreen);
+    const syncScreenFromHistory = () => {
+      const hashScreen = window.location.hash.replace(/^#\/?/, "");
+      const nextScreen: Screen = isScreenKey(hashScreen) ? hashScreen : "home";
+      if (historyScreenRef.current === nextScreen) return;
+      historyScreenRef.current = nextScreen;
+      window.scrollTo({ top: 0, behavior: "instant" });
+      setScreen(nextScreen);
     };
-    window.addEventListener("hashchange", syncScreenFromHash);
-    return () => window.removeEventListener("hashchange", syncScreenFromHash);
+    // Back/Forward fire popstate; a hash typed into the address bar fires hashchange.
+    window.addEventListener("popstate", syncScreenFromHistory);
+    window.addEventListener("hashchange", syncScreenFromHistory);
+    return () => {
+      window.removeEventListener("popstate", syncScreenFromHistory);
+      window.removeEventListener("hashchange", syncScreenFromHistory);
+    };
   }, []);
   useEffect(() => {
     if (supabase) {
@@ -1503,7 +1517,7 @@ export default function Home() {
     <section className="content">
       <header><div className="title-group"><div><h1>{screen === "members" && !isAdmin ? "Thành viên" : screenTitles[screen]}</h1></div>{screen === "home" && <p className="title-date">{currentDateLabel}</p>}</div></header>
       {activeGroup && activeGroup.screens.length > 1 && <div ref={tabsRef} key={activeGroup.key} className="page-tabs" aria-label={activeGroup.label}>{activeGroup.screens.map((item) => <button key={item.screen} className={screen === item.screen ? "active" : ""} aria-current={screen === item.screen ? "page" : undefined} onClick={() => openScreen(item.screen)}>{item.label}</button>)}<i className="slide-indicator" aria-hidden="true" /></div>}
-      <div className="screen-view" key={screen}>{screen === "members" ? <Members canManage={isAdmin} members={members} onOpenMember={openMemberStats} onAvatarUpdated={(username, avatarUrl) => { if (avatarUrl) memberAvatars.set(username, avatarUrl); else memberAvatars.delete(username); removeBrowserCache(memberAvatarsCacheKey); setAvatarRevision((revision) => revision + 1); }} onCardArtUpdated={(username, cardUrl) => { memberCardArt.set(username, cardUrl); setAvatarRevision((revision) => revision + 1); }} onRoleUpdated={(username, role) => setMembers((previous) => previous.map((member) => member.username === username ? { ...member, role } : member))} /> : screen === "rules" ? <Rules members={members} /> : screen === "hall" ? <HallOfFame entries={hallOfFame} onOpenMonth={openRankingMonth} /> : screen === "schedules" ? <ScheduleLibrary scenarios={scheduleScenarios} members={members} /> : screen === "ranking" ? <Ranking month={rankingMonth} rows={rankingRows} form={rankingFormByUsername} elo={Object.fromEntries(eloRows.map((row) => [row.username, row.eloRating]))} onMonthChange={(month) => { setMonthCloseNotice(""); setRankingMonth(month); }} monthOptions={rankingMonthOptions} isAdmin={isAdmin} closeStatus={monthCloseStatus} closeNotice={monthCloseNotice} closingMonth={closingMonth} onCloseMonth={closeRankingMonth} /> : screen === "stats" ? <StatsScreen data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "member" ? <MemberStatsPage key={statsMember ?? ""} data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} memberId={statsMemberId} backLabel={memberBack === "stats" ? "Thống kê" : "Thành viên"} onBack={() => openScreen(memberBack === "member" ? "members" : memberBack)} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "elo" ? <EloRanking rows={eloRows} status={eloStatus} /> : screen === "history" ? <History sessions={historySessions} currentMonth={currentMonthLabel} /> : screen === "photos" ? <PhotoGallery /> : <>
+      <div className="screen-view" key={screen}>{screen === "members" ? <Members canManage={isAdmin} members={members} onOpenMember={openMemberStats} onAvatarUpdated={(username, avatarUrl) => { if (avatarUrl) memberAvatars.set(username, avatarUrl); else memberAvatars.delete(username); removeBrowserCache(memberAvatarsCacheKey); setAvatarRevision((revision) => revision + 1); }} onCardArtUpdated={(username, cardUrl) => { memberCardArt.set(username, cardUrl); setAvatarRevision((revision) => revision + 1); }} onRoleUpdated={(username, role) => setMembers((previous) => previous.map((member) => member.username === username ? { ...member, role } : member))} /> : screen === "rules" ? <Rules members={members} /> : screen === "hall" ? <HallOfFame entries={hallOfFame} onOpenMonth={openRankingMonth} /> : screen === "schedules" ? <ScheduleLibrary scenarios={scheduleScenarios} members={members} /> : screen === "ranking" ? <Ranking month={rankingMonth} rows={rankingRows} form={rankingFormByUsername} elo={Object.fromEntries(eloRows.map((row) => [row.username, row.eloRating]))} onMonthChange={(month) => { setMonthCloseNotice(""); setRankingMonth(month); }} monthOptions={rankingMonthOptions} isAdmin={isAdmin} closeStatus={monthCloseStatus} closeNotice={monthCloseNotice} closingMonth={closingMonth} onCloseMonth={closeRankingMonth} /> : screen === "stats" ? <StatsScreen data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "member" ? <MemberStatsPage key={statsMember ?? ""} data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} memberId={statsMemberId} backLabel={memberBack === "stats" ? "Thống kê" : "Thành viên"} onBack={() => { const target = memberBack === "member" ? "members" : memberBack; if ((window.history.state as { from?: string } | null)?.from === target) window.history.back(); else openScreen(target); }} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "elo" ? <EloRanking rows={eloRows} status={eloStatus} /> : screen === "history" ? <History sessions={historySessions} currentMonth={currentMonthLabel} /> : screen === "photos" ? <PhotoGallery /> : <>
         <div className="home-top">
         <div className="next-session">
         <section className="hero">
