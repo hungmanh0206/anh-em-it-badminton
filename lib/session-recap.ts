@@ -26,7 +26,7 @@ const aiConfig = () => {
 type StoredMatch = { id: string; match_no: number; team_a: string[]; team_b: string[]; score_a: number | null; score_b: number | null };
 
 const SYSTEM_PROMPT = `Bạn là bình luận viên vui tính của CLB cầu lông "Anh Em IT", một nhóm anh em dân IT chơi đánh đôi mỗi thứ Bảy.
-Bạn viết đoạn tóm tắt ngắn cho một buổi thi đấu, để cả CLB đọc trong app và gửi vào nhóm chat.
+Bạn viết đoạn đánh giá ngắn cho một buổi thi đấu, để cả CLB đọc trong app và gửi vào nhóm chat.
 
 Cách viết:
 - Tiếng Việt tự nhiên, giọng thân mật kiểu anh em, hài hước nhẹ nhàng; trêu vui được nhưng không chê bai hay làm ai mất mặt.
@@ -35,7 +35,7 @@ Cách viết:
 - Chỉ dùng tên, tỉ số và con số có trong dữ liệu. Không bịa thêm tình tiết (cú đánh, chấn thương, cảm xúc) không có trong dữ liệu.
 - Gọi người chơi bằng tên như trong dữ liệu. Tỉ số viết dạng 21-19.
 
-Chỉ trả về đoạn tóm tắt, không thêm lời dẫn.`;
+Chỉ trả về đoạn đánh giá, không thêm lời dẫn.`;
 
 /** True when this deployment can write recaps (the key is set in the server environment). */
 export const recapEnabled = () => Boolean(aiConfig().apiKey);
@@ -72,7 +72,7 @@ async function writeRecap(facts: ReturnType<typeof buildSessionRecapFacts>) {
       model,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: `Dữ liệu buổi thi đấu (JSON):\n${JSON.stringify(facts)}\n\nViết đoạn tóm tắt buổi này.` },
+        { role: "user", content: `Dữ liệu buổi thi đấu (JSON):\n${JSON.stringify(facts)}\n\nViết đoạn đánh giá buổi này.` },
       ],
       // A short write-up from given facts needs little reasoning.
       ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),

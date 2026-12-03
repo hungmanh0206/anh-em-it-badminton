@@ -2865,10 +2865,10 @@ function SessionRecap({ sessionId, recap, canManage, onChange }: { sessionId: st
         body: JSON.stringify({ sessionId, force: Boolean(recap) }),
       });
       const payload = await response.json().catch(() => ({})) as { content?: string; error?: string };
-      if (!response.ok || !payload.content) setNotice(payload.error || "Chưa viết được tóm tắt, thử lại sau nhé.");
+      if (!response.ok || !payload.content) setNotice(payload.error || "Chưa đánh giá được, thử lại sau nhé.");
       else onChange(payload.content);
     } catch {
-      setNotice("Chưa viết được tóm tắt, thử lại sau nhé.");
+      setNotice("Chưa đánh giá được, thử lại sau nhé.");
     } finally {
       setBusy(false);
     }
@@ -2883,13 +2883,13 @@ function SessionRecap({ sessionId, recap, canManage, onChange }: { sessionId: st
   };
   return <section className={`session-recap${busy ? " is-busy" : ""}`} aria-live="polite">
     <div className="session-recap-head">
-      <p className="eyebrow"><span aria-hidden="true">✦</span>TÓM TẮT AI</p>
+      <p className="eyebrow"><span aria-hidden="true">✦</span>ĐÁNH GIÁ BUỔI ĐẤU</p>
       <div className="session-recap-actions">
         {recap && <button type="button" onClick={() => void copy()}>Sao chép</button>}
-        {canManage && <button type="button" onClick={() => void write()} disabled={busy}>{busy ? "Đang viết..." : recap ? "Viết lại" : "Tạo tóm tắt"}</button>}
+        {canManage && <button type="button" onClick={() => void write()} disabled={busy}>{busy ? "Đang đánh giá..." : recap ? "Đánh giá lại" : "Đánh giá"}</button>}
       </div>
     </div>
-    {recap ? <p className="session-recap-text">{recap}</p> : <p className="session-recap-empty">{busy ? "AI đang đọc kết quả và viết tóm tắt..." : "Buổi này chưa có tóm tắt. Bấm Tạo tóm tắt để AI viết từ kết quả các trận."}</p>}
+    {recap ? <p className="session-recap-text">{recap}</p> : <p className="session-recap-empty">{busy ? "AI đang xem kết quả và viết đánh giá..." : "Buổi này chưa có đánh giá. Bấm Đánh giá để AI nhận xét từ kết quả các trận."}</p>}
     {notice && <p className="session-recap-notice">{notice}</p>}
   </section>;
 }

@@ -10,11 +10,11 @@ export const maxDuration = 60;
 export async function POST(request: Request) {
   try {
     const { admin } = await requireScoreManager(request);
-    if (!recapEnabled()) return Response.json({ error: "Tóm tắt AI chưa được bật (thiếu AI_API_KEY trên server)." }, { status: 503 });
+    if (!recapEnabled()) return Response.json({ error: "Đánh giá buổi đấu chưa được bật (thiếu AI_API_KEY trên server)." }, { status: 503 });
     const body = await request.json().catch(() => ({})) as { sessionId?: string; force?: boolean };
     if (!body.sessionId) return Response.json({ error: "Thiếu buổi chơi." }, { status: 400 });
     const recap = await ensureSessionRecap(admin, body.sessionId, { force: Boolean(body.force) });
-    if (!recap) return Response.json({ error: "Buổi này chưa nhập đủ điểm, hoặc bảng tóm tắt chưa được tạo (migration 017)." }, { status: 400 });
+    if (!recap) return Response.json({ error: "Buổi này chưa nhập đủ điểm, hoặc bảng đánh giá chưa được tạo (migration 017)." }, { status: 400 });
     return Response.json({ ok: true, content: recap.content, generatedAt: recap.generated_at });
   } catch (error) {
     return jsonError(error);
