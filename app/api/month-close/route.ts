@@ -1,6 +1,8 @@
 import { ELO_INITIAL_RATING, ELO_LEVEL_ONE_SIZE } from "@/lib/elo/constants";
 import { isMissingEloFeature, snapshotEloMonthIfAvailable } from "@/lib/elo/server";
+import { ensureMonthRecap } from "@/lib/month-recap";
 import { jsonError, requireAdmin } from "@/lib/supabase-admin";
+import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type Body = {
@@ -178,6 +180,9 @@ export async function POST(request: Request) {
       .from("monthly_results")
       .upsert(nextMonthRows, { onConflict: "month,member_id" });
     if (createNextMonthError) throw createNextMonthError;
+
+    // The month's AI summary is written after the reply; if every AI is busy the nightly cron writes it.
+    after(() => ensureMonthRecap(admin, month).catch((error) => console.error("month recap failed", error)));
 
     return Response.json({ ok: true, month, nextMonth, promotedCount: ELO_LEVEL_ONE_SIZE, memberCount: assignments.length });
   } catch (error) {

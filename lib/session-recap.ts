@@ -2,47 +2,14 @@
 // out (lib/session-recap-facts.js). Stored in public.session_recaps (migration 017), rewritten only when the results change.
 // Server only: the API key never reaches the browser.
 //
-// Any OpenAI-compatible chat completions API works. Two providers, set on the server (Vercel env):
-//   Main (Google Gemini by default):
-//     AI_API_KEY           the key (GEMINI_API_KEY is accepted too)
-//     AI_BASE_URL          default https://generativelanguage.googleapis.com/v1beta/openai
-//                          (LM Studio: http://<host>:1234/v1, OpenRouter: https://openrouter.ai/api/v1, ...)
-//     AI_MODEL             default gemini-3.8-flash
-//     AI_FALLBACK_MODELS   comma-separated, tried in turn when the main model fails
-//                          (default on Gemini: gemini-3.6-flash,gemini-3.5-flash-lite)
-//     AI_REASONING_EFFORT  default "low" on Gemini, not sent elsewhere unless set
-//   Backup, used when every main model fails (Groq by default):
-//     AI_BACKUP_API_KEY    the key (GROQ_API_KEY is accepted too); without it there is no backup
-//     AI_BACKUP_BASE_URL   default https://api.groq.com/openai/v1
-//     AI_BACKUP_MODEL      default openai/gpt-oss-120b
-//     AI_BACKUP_REASONING_EFFORT  default "low" on Groq
-// When every model fails for being busy, the daily cron (app/api/session-recap/cron) tries again.
+// The AI call itself, and which models are tried, live in lib/ai-writer.ts.
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { aiEnabled, AiBusyError, writeWithAI } from "@/lib/ai-writer";
 import { buildSessionRecapFacts, sessionRecapSource } from "@/lib/session-recap-facts";
 
-const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
-const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
-type Provider = { baseUrl: string; apiKey: string; reasoningEffort: string; model: string };
-const list = (value: string) => value.split(",").map((name) => name.trim()).filter(Boolean);
-const trimUrl = (url: string) => url.replace(/\/+$/, "");
-
-// Every model to try, in order: the main model, once more after a pause, the main provider's fallbacks, then the backup.
-const recapAttempts = (): Provider[] => {
-  const env = process.env;
-  const mainUrl = trimUrl(env.AI_BASE_URL || GEMINI_BASE_URL);
-  const mainKey = env.AI_API_KEY || env.GEMINI_API_KEY || "";
-  const mainEffort = env.AI_REASONING_EFFORT || (mainUrl === GEMINI_BASE_URL ? "low" : "");
-  const mainModel = env.AI_MODEL || "gemini-3.8-flash";
-  const fallbacks = list(env.AI_FALLBACK_MODELS ?? (mainUrl === GEMINI_BASE_URL ? "gemini-3.6-flash,gemini-3.5-flash-lite" : ""));
-  const backupUrl = trimUrl(env.AI_BACKUP_BASE_URL || GROQ_BASE_URL);
-  const backupKey = env.AI_BACKUP_API_KEY || env.GROQ_API_KEY || "";
-  const backupEffort = env.AI_BACKUP_REASONING_EFFORT || (backupUrl === GROQ_BASE_URL ? "low" : "");
-  return [
-    ...(mainKey ? [mainModel, mainModel, ...fallbacks].map((model) => ({ baseUrl: mainUrl, apiKey: mainKey, reasoningEffort: mainEffort, model })) : []),
-    ...(backupKey ? [{ baseUrl: backupUrl, apiKey: backupKey, reasoningEffort: backupEffort, model: env.AI_BACKUP_MODEL || "openai/gpt-oss-120b" }] : []),
-  ];
-};
+/** Kept for the routes: every model was busy. */
+export { AiBusyError as RecapBusyError };
 
 type StoredMatch = { id: string; match_no: number; team_a: string[]; team_b: string[]; score_a: number | null; score_b: number | null };
 
@@ -59,7 +26,7 @@ Cách viết:
 Chỉ trả về đoạn đánh giá, không thêm lời dẫn.`;
 
 /** True when this deployment can write recaps (the key is set in the server environment). */
-export const recapEnabled = () => recapAttempts().length > 0;
+export const recapEnabled = aiEnabled;
 
 /** Missing table (migration 017 not run yet): recaps quietly switch off instead of failing score saves. */
 export const isMissingRecapTable = (error: { code?: string; message?: string } | null) =>
@@ -84,61 +51,6 @@ async function loadSession(admin: SupabaseClient, sessionId: string) {
   return { session: session as { id: string; session_date: string; status: string }, matches: matchRows, names, eloChanges: eloError ? [] : eloChanges || [] };
 }
 
-/** Every model tried was overloaded or rate-limited: worth trying again in a few minutes. */
-export class RecapBusyError extends Error {}
-
-// Overloaded, rate-limited or briefly down: the next model (or a later try) may well work.
-const BUSY_STATUSES = new Set([429, 500, 502, 503, 504]);
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function askModel({ baseUrl, apiKey, reasoningEffort, model }: Provider, facts: ReturnType<typeof buildSessionRecapFacts>) {
-  const response = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({
-      model,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: `Dữ liệu buổi thi đấu (JSON):\n${JSON.stringify(facts)}\n\nViết đoạn đánh giá buổi này.` },
-      ],
-      // A short write-up from given facts needs little reasoning.
-      ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
-    }),
-    // Five tries must fit in the route's 60 s.
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!response.ok) return { busy: BUSY_STATUSES.has(response.status), error: `${model}: ${response.status} ${(await response.text()).slice(0, 300)}` };
-  const payload = await response.json() as { model?: string; choices?: { message?: { content?: string | null } }[] };
-  // Local reasoning models (Qwen3 in LM Studio, ...) can put their reasoning in <think> tags inside the reply.
-  const text = String(payload.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
-  if (!text) return { busy: true, error: `${model}: empty reply` };
-  return { text, model: payload.model || model };
-}
-
-// Tries each model in turn (recapAttempts). Any failure moves on to the next one: a busy main model, but also a
-// renamed one or a bad key, which the backup can still cover.
-async function writeRecap(facts: ReturnType<typeof buildSessionRecapFacts>) {
-  const errors: { busy: boolean; error: string }[] = [];
-  for (const [index, attempt] of recapAttempts().entries()) {
-    if (index === 1) await wait(1500);
-    let result;
-    try {
-      result = await askModel(attempt, facts);
-    } catch (error) {
-      // Timed out or the connection dropped: treat like a busy model.
-      result = { busy: true, error: `${attempt.model}: ${error instanceof Error ? error.message : String(error)}` };
-    }
-    if ("text" in result && result.text) return { text: result.text, model: result.model };
-    errors.push({ busy: Boolean(result.busy), error: result.error ?? `${attempt.model}: no reply` });
-  }
-  const summary = errors.map((item) => item.error).join(" | ");
-  if (errors.length && errors.every((item) => item.busy)) {
-    console.error("session recap: every model busy", summary);
-    throw new RecapBusyError("All recap models are busy.");
-  }
-  throw new Error(`Recap request failed: ${summary}`);
-}
-
 /**
  * Makes sure a completed session has an up-to-date recap. Returns the stored recap, or null when there is none to
  * write (session not completed, no API key, migration not run). `force` rewrites it even if the results are unchanged.
@@ -158,11 +70,22 @@ export async function ensureSessionRecap(admin: SupabaseClient, sessionId: strin
 
   const facts = buildSessionRecapFacts({ sessionDate: session.session_date, matches, names, eloChanges });
   if (!facts.matchCount) return null;
-  const { text, model } = await writeRecap(facts);
+  const { text, model } = await writeWithAI(SYSTEM_PROMPT, `Dữ liệu buổi thi đấu (JSON):\n${JSON.stringify(facts)}\n\nViết đoạn đánh giá buổi này.`);
   const row = { session_id: sessionId, content: text, source_hash: sourceHash, model, generated_at: new Date().toISOString() };
   const { error: writeError } = await admin.from("session_recaps").upsert(row, { onConflict: "session_id" });
   if (writeError) throw writeError;
   return row;
+}
+
+/**
+ * An Admin removed the review. It stays removed: an empty row for the current results keeps the cron and score saves
+ * from writing it again, until a score changes or someone asks for a review.
+ */
+export async function dismissSessionRecap(admin: SupabaseClient, sessionId: string) {
+  const { matches } = await loadSession(admin, sessionId);
+  const sourceHash = createHash("sha256").update(sessionRecapSource(matches)).digest("hex");
+  const { error } = await admin.from("session_recaps").upsert({ session_id: sessionId, content: "", source_hash: sourceHash, model: null, generated_at: new Date().toISOString() }, { onConflict: "session_id" });
+  if (error) throw error;
 }
 
 /** A session that is no longer complete (a result taken back out) loses its recap until it is complete again. */

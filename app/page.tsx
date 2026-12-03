@@ -1521,7 +1521,7 @@ export default function Home() {
     <section className="content">
       <header><div className="title-group"><div><h1>{screen === "members" && !isAdmin ? "Thành viên" : screenTitles[screen]}</h1></div>{screen === "home" && <button type="button" className="title-date" onClick={() => setCalendarOpen(true)} aria-haspopup="dialog" aria-label={`${currentDateLabel}, mở lịch CLB`}><AppIcon name="schedule" />{currentDateLabel}</button>}</div></header>
       {activeGroup && activeGroup.screens.length > 1 && <div ref={tabsRef} key={activeGroup.key} className="page-tabs" aria-label={activeGroup.label}>{activeGroup.screens.map((item) => <button key={item.screen} className={screen === item.screen ? "active" : ""} aria-current={screen === item.screen ? "page" : undefined} onClick={() => openScreen(item.screen)}>{item.label}</button>)}<i className="slide-indicator" aria-hidden="true" /></div>}
-      <div className="screen-view" key={screen}>{screen === "members" ? <Members canManage={isAdmin} members={members} onOpenMember={openMemberStats} onAvatarUpdated={(username, avatarUrl) => { if (avatarUrl) memberAvatars.set(username, avatarUrl); else memberAvatars.delete(username); removeBrowserCache(memberAvatarsCacheKey); setAvatarRevision((revision) => revision + 1); }} onCardArtUpdated={(username, cardUrl) => { memberCardArt.set(username, cardUrl); setAvatarRevision((revision) => revision + 1); }} onRoleUpdated={(username, role) => setMembers((previous) => previous.map((member) => member.username === username ? { ...member, role } : member))} /> : screen === "rules" ? <Rules members={members} /> : screen === "hall" ? <HallOfFame entries={hallOfFame} onOpenMonth={openRankingMonth} /> : screen === "schedules" ? <ScheduleLibrary scenarios={scheduleScenarios} members={members} /> : screen === "ranking" ? <Ranking month={rankingMonth} rows={rankingRows} form={rankingFormByUsername} elo={Object.fromEntries(eloRows.map((row) => [row.username, row.eloRating]))} onMonthChange={(month) => { setMonthCloseNotice(""); setRankingMonth(month); }} monthOptions={rankingMonthOptions} isAdmin={isAdmin} closeStatus={monthCloseStatus} closeNotice={monthCloseNotice} closingMonth={closingMonth} onCloseMonth={closeRankingMonth} /> : screen === "stats" ? <StatsScreen data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "member" ? <MemberStatsPage key={statsMember ?? ""} data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} memberId={statsMemberId} backLabel={memberBack === "stats" ? "Thống kê" : "Thành viên"} onBack={() => { const target = memberBack === "member" ? "members" : memberBack; if ((window.history.state as { from?: string } | null)?.from === target) window.history.back(); else openScreen(target); }} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "elo" ? <EloRanking rows={eloRows} status={eloStatus} /> : screen === "history" ? <History sessions={historySessions} currentMonth={currentMonthLabel} canManage={isScoreManagerRole(activeUser?.role)} /> : screen === "photos" ? <PhotoGallery /> : <>
+      <div className="screen-view" key={screen}>{screen === "members" ? <Members canManage={isAdmin} members={members} onOpenMember={openMemberStats} onAvatarUpdated={(username, avatarUrl) => { if (avatarUrl) memberAvatars.set(username, avatarUrl); else memberAvatars.delete(username); removeBrowserCache(memberAvatarsCacheKey); setAvatarRevision((revision) => revision + 1); }} onCardArtUpdated={(username, cardUrl) => { memberCardArt.set(username, cardUrl); setAvatarRevision((revision) => revision + 1); }} onRoleUpdated={(username, role) => setMembers((previous) => previous.map((member) => member.username === username ? { ...member, role } : member))} /> : screen === "rules" ? <Rules members={members} /> : screen === "hall" ? <HallOfFame entries={hallOfFame} onOpenMonth={openRankingMonth} /> : screen === "schedules" ? <ScheduleLibrary scenarios={scheduleScenarios} members={members} /> : screen === "ranking" ? <Ranking month={rankingMonth} rows={rankingRows} form={rankingFormByUsername} elo={Object.fromEntries(eloRows.map((row) => [row.username, row.eloRating]))} onMonthChange={(month) => { setMonthCloseNotice(""); setRankingMonth(month); }} monthOptions={rankingMonthOptions} isAdmin={isAdmin} closeStatus={monthCloseStatus} closeNotice={monthCloseNotice} closingMonth={closingMonth} onCloseMonth={closeRankingMonth} /> : screen === "stats" ? <StatsScreen data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "member" ? <MemberStatsPage key={statsMember ?? ""} data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} memberId={statsMemberId} backLabel={memberBack === "stats" ? "Thống kê" : "Thành viên"} onBack={() => { const target = memberBack === "member" ? "members" : memberBack; if ((window.history.state as { from?: string } | null)?.from === target) window.history.back(); else openScreen(target); }} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "elo" ? <EloRanking rows={eloRows} status={eloStatus} /> : screen === "history" ? <History sessions={historySessions} currentMonth={currentMonthLabel} /> : screen === "photos" ? <PhotoGallery /> : <>
         <div className="home-top">
         <div className="next-session">
         <section className="hero">
@@ -2103,6 +2103,25 @@ function HomeChampionCard({ champion, monthLabel: label, onCelebrate }: { champi
 
 // Xếp hạng › Bảng vàng: every month's champion with its runners-up, newest first. A month opens its full ranking.
 function HallOfFame({ entries, onOpenMonth }: { entries: HallOfFameEntry[]; onOpenMonth: (label: string) => void }) {
+  // Each month's AI summary, keyed by month ("2026-11-01"). Missing until migration 018 is run: the cards then have none.
+  const [summaries, setSummaries] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!supabase) return;
+    let cancelled = false;
+    const client = supabase;
+    void client.from("month_recaps").select("month, content").then(({ data }) => {
+      if (!cancelled && data) setSummaries(Object.fromEntries((data as { month: string; content: string }[]).map((row) => [row.month, row.content])));
+    });
+    // Live: a summary written or removed by anyone shows up here at once.
+    const channel = client
+      .channel(liveChannelName("month-recaps-live"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "month_recaps" }, (change) => {
+        const row = (change.eventType === "DELETE" ? change.old : change.new) as { month?: string; content?: string };
+        if (row.month) setSummaries((current) => ({ ...current, [row.month!]: change.eventType === "DELETE" ? "" : row.content ?? "" }));
+      })
+      .subscribe();
+    return () => { cancelled = true; void client.removeChannel(channel); };
+  }, []);
   const titles = new Map<string, number>();
   // Which title this is for the champion, counted from the oldest month up.
   const titleNumber = new Map<string, number>();
@@ -2153,6 +2172,7 @@ function HallOfFame({ entries, onOpenMonth }: { entries: HallOfFameEntry[]; onOp
               <span className="hall-runner-score">{row.points} điểm · {diff(row.pointDiff)}</span>
             </div>)}
           </div>
+          <AiReview className="hall-month-summary" text={summaries[entry.month] ?? ""} endpoint="/api/month-recap" payload={{ month: entry.month }} labels={MONTH_SUMMARY_LABELS} onChange={(text) => setSummaries((current) => ({ ...current, [entry.month]: text }))} />
         </article>;
       })}
     </div>}
@@ -2793,7 +2813,7 @@ function EloRanking({ rows, status }: { rows: EloRankingRow[]; status: EloStatus
     <Presence show={guideOpen}>{guideOpen && <EloGuideModal onClose={() => setGuideOpen(false)} />}</Presence>
   </section>;
 }
-function History({ sessions, currentMonth, canManage }: { sessions: HistorySession[]; currentMonth: string; canManage: boolean }) {
+function History({ sessions, currentMonth }: { sessions: HistorySession[]; currentMonth: string }) {
   // Until a month is picked, the latest month that has results (sessions load after the page opens).
   const [month, setMonth] = useState<string | null>(null);
   const [week, setWeek] = useState("Tất cả các tuần");
@@ -2814,6 +2834,20 @@ function History({ sessions, currentMonth, canManage }: { sessions: HistorySessi
       };
     });
   const visible = week === "Tất cả các tuần" ? entries : entries.filter((session) => session.week === week);
+  // Live: while a session's detail is open, a review written or removed by anyone shows up at once.
+  const detailId = detail?.id;
+  useEffect(() => {
+    if (!supabase || !detailId) return;
+    const client = supabase;
+    const channel = client
+      .channel(liveChannelName("session-recap-live"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "session_recaps", filter: `session_id=eq.${detailId}` }, (change) => {
+        const recap = change.eventType === "DELETE" ? "" : String((change.new as { content?: string }).content ?? "");
+        setDetail((current) => current && current.id === detailId ? { ...current, recap } : current);
+      })
+      .subscribe();
+    return () => { void client.removeChannel(channel); };
+  }, [detailId]);
   const showDetail = async (session: typeof entries[number]) => {
     if (!supabase) return;
     const [{ data: matches }, { data: profiles }, { data: recap }] = await Promise.all([
@@ -2845,54 +2879,78 @@ function History({ sessions, currentMonth, canManage }: { sessions: HistorySessi
       </div>
       <div className="history-list">{visible.length ? visible.map((session) => <article key={session.id}><div><span>{session.week}</span><h3>{session.title}</h3><p>{session.detail}</p></div><button className="soft-btn history-detail-btn" onClick={() => void showDetail(session)}>Xem chi tiết</button></article>) : <div className="empty-ranking">Chưa có dữ liệu cho bộ lọc này.</div>}</div>
     </section>
-    <Presence show={Boolean(detail)}>{detail && <div className="modal-backdrop" role="dialog" aria-modal="true"><section className="history-detail"><header className="history-detail-header"><p className="eyebrow">KẾT QUẢ THI ĐẤU</p><h2>{detail.title}</h2><button className="modal-close" onClick={() => setDetail(null)} aria-label="Đóng">×</button></header><div className="history-detail-body"><SessionRecap key={detail.id} sessionId={detail.id} recap={detail.recap} canManage={canManage} onChange={(recap) => setDetail((current) => current && current.id === detail.id ? { ...current, recap } : current)} /><div className="history-match-list">{detail.rows.map((match) => <article className="history-match-row" key={match.no}><span className="history-match-index">Trận {match.no}</span><span className="history-team history-team-a">{match.a}</span><strong className="history-score"><span>{match.sa}</span><i>:</i><span>{match.sb}</span></strong><span className="history-team history-team-b">{match.b}</span></article>)}</div></div></section></div>}</Presence>
+    <Presence show={Boolean(detail)}>{detail && <div className="modal-backdrop" role="dialog" aria-modal="true"><section className="history-detail"><header className="history-detail-header"><p className="eyebrow">KẾT QUẢ THI ĐẤU</p><h2>{detail.title}</h2><button className="modal-close" onClick={() => setDetail(null)} aria-label="Đóng">×</button></header><div className="history-detail-body"><AiReview key={detail.id} text={detail.recap} endpoint="/api/session-recap" payload={{ sessionId: detail.id }} labels={SESSION_REVIEW_LABELS} onChange={(recap) => setDetail((current) => current && current.id === detail.id ? { ...current, recap } : current)} /><div className="history-match-list">{detail.rows.map((match) => <article className="history-match-row" key={match.no}><span className="history-match-index">Trận {match.no}</span><span className="history-team history-team-a">{match.a}</span><strong className="history-score"><span>{match.sa}</span><i>:</i><span>{match.sb}</span></strong><span className="history-team history-team-b">{match.b}</span></article>)}</div></div></section></div>}</Presence>
   </>;
 }
-// AI recap of a session, above its match list: copy it for the group chat; Admin / Sub-admin can write or rewrite it.
-function SessionRecap({ sessionId, recap, canManage, onChange }: { sessionId: string; recap: string; canManage: boolean; onChange: (recap: string) => void }) {
-  const [busy, setBusy] = useState(false);
+// AI-written text (a session's review, a month's summary). Every signed-in member can write, rewrite or remove it
+// (removed stays removed until someone asks again); the parent keeps `text` live, so everyone sees each change.
+type AiReviewLabels = { title: string; write: string; rewrite: string; writing: string; writingText: string; empty: string; remove: string; failed: string };
+function AiReview({ text, endpoint, payload, labels, onChange, className = "" }: { text: string; endpoint: string; payload: Record<string, string>; labels: AiReviewLabels; onChange: (text: string) => void; className?: string }) {
+  const [busy, setBusy] = useState<"" | "write" | "remove">("");
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [notice, setNotice] = useState("");
-  if (!recap && !canManage) return null;
-  const write = async () => {
+  useEffect(() => {
+    if (!confirmRemove) return;
+    const timer = window.setTimeout(() => setConfirmRemove(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmRemove]);
+  const call = async (method: "POST" | "DELETE") => {
     if (!supabase || busy) return;
-    setBusy(true);
+    setBusy(method === "POST" ? "write" : "remove");
     setNotice("");
     try {
       const { data: { session: authSession } } = await supabase.auth.getSession();
-      const response = await fetch("/api/session-recap", {
-        method: "POST",
+      const response = await fetch(endpoint, {
+        method,
         headers: { "Content-Type": "application/json", ...(authSession?.access_token ? { Authorization: `Bearer ${authSession.access_token}` } : {}) },
-        body: JSON.stringify({ sessionId, force: Boolean(recap) }),
+        body: JSON.stringify(payload),
       });
-      const payload = await response.json().catch(() => ({})) as { content?: string; error?: string };
-      if (!response.ok || !payload.content) setNotice(payload.error || "Chưa đánh giá được, thử lại sau nhé.");
-      else onChange(payload.content);
+      const result = await response.json().catch(() => ({})) as { content?: string; error?: string };
+      if (!response.ok) setNotice(result.error || labels.failed);
+      else if (method === "DELETE") onChange("");
+      else if (result.content) onChange(result.content);
+      else setNotice(labels.failed);
     } catch {
-      setNotice("Chưa đánh giá được, thử lại sau nhé.");
+      setNotice(labels.failed);
     } finally {
-      setBusy(false);
+      setBusy("");
+      setConfirmRemove(false);
     }
   };
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(recap);
-      setNotice("Đã sao chép.");
-    } catch {
-      setNotice("Không sao chép được trên trình duyệt này.");
-    }
-  };
-  return <section className={`session-recap${busy ? " is-busy" : ""}`} aria-live="polite">
-    <div className="session-recap-head">
-      <p className="eyebrow"><AppIcon name="ai" />ĐÁNH GIÁ BUỔI ĐẤU</p>
-      <div className="session-recap-actions">
-        {recap && <button type="button" onClick={() => void copy()}>Sao chép</button>}
-        {canManage && <button type="button" onClick={() => void write()} disabled={busy}>{busy ? "Đang đánh giá..." : recap ? "Đánh giá lại" : "Đánh giá"}</button>}
+  return <section className={`ai-review${busy === "write" ? " is-busy" : ""}${className ? ` ${className}` : ""}`} aria-live="polite">
+    <div className="ai-review-head">
+      <p className="eyebrow"><AppIcon name="ai" />{labels.title}</p>
+      <div className="ai-review-actions">
+        {text && <button type="button" className={confirmRemove ? "is-danger" : ""} onClick={() => (confirmRemove ? void call("DELETE") : setConfirmRemove(true))} disabled={Boolean(busy)}>{busy === "remove" ? "Đang xoá..." : confirmRemove ? "Chắc chắn xoá?" : labels.remove}</button>}
+        <button type="button" onClick={() => void call("POST")} disabled={Boolean(busy)}>{busy === "write" ? labels.writing : text ? labels.rewrite : labels.write}</button>
       </div>
     </div>
-    {recap ? <p className="session-recap-text">{recap}</p> : <p className="session-recap-empty">{busy ? "AI đang xem kết quả và viết đánh giá..." : "Buổi này chưa có đánh giá. Bấm Đánh giá để AI nhận xét từ kết quả các trận."}</p>}
-    {notice && <p className="session-recap-notice">{notice}</p>}
+    {text ? <p className="ai-review-text">{text}</p> : <p className="ai-review-empty">{busy === "write" ? labels.writingText : labels.empty}</p>}
+    {notice && <p className="ai-review-notice">{notice}</p>}
   </section>;
 }
+
+const SESSION_REVIEW_LABELS: AiReviewLabels = {
+  title: "ĐÁNH GIÁ BUỔI ĐẤU",
+  write: "Đánh giá",
+  rewrite: "Đánh giá lại",
+  writing: "Đang đánh giá...",
+  writingText: "AI đang xem kết quả và viết đánh giá...",
+  empty: "Buổi này chưa có đánh giá. Bấm Đánh giá để AI nhận xét từ kết quả các trận.",
+  remove: "Xoá đánh giá",
+  failed: "Chưa đánh giá được, thử lại sau nhé.",
+};
+
+const MONTH_SUMMARY_LABELS: AiReviewLabels = {
+  title: "TỔNG KẾT THÁNG",
+  write: "Tổng kết",
+  rewrite: "Tổng kết lại",
+  writing: "Đang tổng kết...",
+  writingText: "AI đang xem BXH và viết tổng kết tháng...",
+  empty: "Tháng này chưa có tổng kết. Bấm Tổng kết để AI viết từ BXH và các trận trong tháng.",
+  remove: "Xoá tổng kết",
+  failed: "Chưa tổng kết được, thử lại sau nhé.",
+};
 
 // Password input with a show / hide toggle.
 function PasswordField({ value, onChange, placeholder, autoFocus }: { value: string; onChange: (value: string) => void; placeholder?: string; autoFocus?: boolean }) {

@@ -1,4 +1,5 @@
 import { createSupabaseAdmin } from "@/lib/supabase-admin";
+import { ensureMonthRecap, recentClosedMonths } from "@/lib/month-recap";
 import { ensureSessionRecap, isMissingRecapTable, recapEnabled, RecapBusyError } from "@/lib/session-recap";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ const LOOKBACK_DAYS = 21;
 const TIME_BUDGET_MS = 5_000;
 
 // GET /api/session-recap/cron — Vercel Cron, once a day (vercel.json). Vercel sends `Authorization: Bearer <CRON_SECRET>`.
+// Writes the session reviews and month summaries that are missing or out of date (every AI was busy at the time).
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -41,6 +43,17 @@ export async function GET(request: Request) {
       if (error instanceof RecapBusyError) return Response.json({ ok: true, written: done, stopped: "busy" });
       console.error("session recap cron failed for", session.session_date, error);
     }
+  }
+  // Then the last closed months' summaries (removed ones stay removed: their empty row is up to date).
+  try {
+    for (const month of await recentClosedMonths(admin)) {
+      if (Date.now() - startedAt > TIME_BUDGET_MS) break;
+      const recap = await ensureMonthRecap(admin, month);
+      if (recap && "model" in recap) done.push(month);
+    }
+  } catch (error) {
+    if (error instanceof RecapBusyError) return Response.json({ ok: true, written: done, stopped: "busy" });
+    console.error("month recap cron failed", error);
   }
   return Response.json({ ok: true, written: done });
 }
