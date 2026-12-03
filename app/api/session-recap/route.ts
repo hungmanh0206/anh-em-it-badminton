@@ -1,4 +1,4 @@
-import { ensureSessionRecap, recapEnabled } from "@/lib/session-recap";
+import { ensureSessionRecap, recapEnabled, RecapBusyError } from "@/lib/session-recap";
 import { jsonError, requireScoreManager } from "@/lib/supabase-admin";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +17,7 @@ export async function POST(request: Request) {
     if (!recap) return Response.json({ error: "Buổi này chưa nhập đủ điểm, hoặc bảng đánh giá chưa được tạo (migration 017)." }, { status: 400 });
     return Response.json({ ok: true, content: recap.content, generatedAt: recap.generated_at });
   } catch (error) {
+    if (error instanceof RecapBusyError) return Response.json({ error: "AI đang quá tải, bạn thử lại sau ít phút nhé." }, { status: 503 });
     return jsonError(error);
   }
 }

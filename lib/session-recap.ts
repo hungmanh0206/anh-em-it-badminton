@@ -7,6 +7,8 @@
 //   AI_BASE_URL        default Google Gemini: https://generativelanguage.googleapis.com/v1beta/openai
 //                      (LM Studio: http://<host>:1234/v1, OpenRouter: https://openrouter.ai/api/v1, ...)
 //   AI_MODEL           default gemini-3.8-flash
+//   AI_FALLBACK_MODELS comma-separated models tried in turn when the main one is busy
+//                      (default on Gemini: gemini-3.6-flash,gemini-3.5-flash-lite)
 //   AI_REASONING_EFFORT  default "low" on Gemini, not sent elsewhere unless set
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -19,6 +21,8 @@ const aiConfig = () => {
     apiKey: process.env.AI_API_KEY || process.env.GEMINI_API_KEY || "",
     baseUrl,
     model: process.env.AI_MODEL || "gemini-3.8-flash",
+    fallbackModels: (process.env.AI_FALLBACK_MODELS ?? (baseUrl === GEMINI_BASE_URL ? "gemini-3.6-flash,gemini-3.5-flash-lite" : ""))
+      .split(",").map((name) => name.trim()).filter(Boolean),
     reasoningEffort: process.env.AI_REASONING_EFFORT || (baseUrl === GEMINI_BASE_URL ? "low" : ""),
   };
 };
@@ -63,8 +67,15 @@ async function loadSession(admin: SupabaseClient, sessionId: string) {
   return { session: session as { id: string; session_date: string; status: string }, matches: matchRows, names, eloChanges: eloError ? [] : eloChanges || [] };
 }
 
-async function writeRecap(facts: ReturnType<typeof buildSessionRecapFacts>) {
-  const { apiKey, baseUrl, model, reasoningEffort } = aiConfig();
+/** Every model tried was overloaded or rate-limited: worth trying again in a few minutes. */
+export class RecapBusyError extends Error {}
+
+// Overloaded, rate-limited or briefly down: the next model (or a later try) may well work.
+const BUSY_STATUSES = new Set([429, 500, 502, 503, 504]);
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function askModel(model: string, facts: ReturnType<typeof buildSessionRecapFacts>) {
+  const { apiKey, baseUrl, reasoningEffort } = aiConfig();
   const response = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
@@ -77,14 +88,37 @@ async function writeRecap(facts: ReturnType<typeof buildSessionRecapFacts>) {
       // A short write-up from given facts needs little reasoning.
       ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
     }),
-    signal: AbortSignal.timeout(50_000),
+    // Four tries must fit in the route's 60 s.
+    signal: AbortSignal.timeout(13_000),
   });
-  if (!response.ok) throw new Error(`Recap request failed: ${response.status} ${(await response.text()).slice(0, 300)}`);
+  if (!response.ok) return { busy: BUSY_STATUSES.has(response.status), error: `${model}: ${response.status} ${(await response.text()).slice(0, 300)}` };
   const payload = await response.json() as { model?: string; choices?: { message?: { content?: string | null } }[] };
   // Local reasoning models (Qwen3 in LM Studio, ...) can put their reasoning in <think> tags inside the reply.
   const text = String(payload.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
-  if (!text) throw new Error("Recap came back empty.");
+  if (!text) return { busy: true, error: `${model}: empty reply` };
   return { text, model: payload.model || model };
+}
+
+// The main model, once more after a short pause if it was busy, then each fallback model in turn.
+async function writeRecap(facts: ReturnType<typeof buildSessionRecapFacts>) {
+  const { model, fallbackModels } = aiConfig();
+  const attempts = [model, model, ...fallbackModels];
+  const errors: string[] = [];
+  for (const [index, name] of attempts.entries()) {
+    if (index === 1) await wait(1500);
+    let result;
+    try {
+      result = await askModel(name, facts);
+    } catch (error) {
+      // Timed out or the connection dropped: treat like a busy model.
+      result = { busy: true, error: `${name}: ${error instanceof Error ? error.message : String(error)}` };
+    }
+    if ("text" in result && result.text) return { text: result.text, model: result.model };
+    errors.push(result.error ?? `${name}: no reply`);
+    if (!result.busy) throw new Error(`Recap request failed: ${errors.join(" | ")}`);
+  }
+  console.error("session recap: every model busy", errors.join(" | "));
+  throw new RecapBusyError("All recap models are busy.");
 }
 
 /**
