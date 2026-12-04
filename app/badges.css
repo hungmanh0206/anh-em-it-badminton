@@ -6,10 +6,9 @@
   --badge-dedicated: url("/app-icons/badge-dedicated.png?v=badges-20261203");
   --badge-perfectPair: url("/app-icons/badge-perfect-pair.png?v=badges-20261204b");
   --badge-level1: url("/app-icons/badge-level1.png?v=badges-20261203");
-  /* Stand-ins until these three get their own art. */
-  --badge-perfectDay: url("/app-icons/trophy.png?v=badge-placeholder");
-  --badge-clutch: url("/app-icons/target.png?v=badge-placeholder");
-  --badge-hotForm: url("/app-icons/star.png?v=badge-placeholder");
+  --badge-perfectDay: url("/app-icons/badge-perfect-day.png?v=badges-20261204");
+  --badge-clutch: url("/app-icons/badge-clutch.png?v=badges-20261204");
+  --badge-hotForm: url("/app-icons/badge-hot-form.png?v=badges-20261204");
   --badge-ink: #1f1a10;
   --badge-muted: #776d5c;
   --badge-count: rgba(255, 200, 61, 0.3);
