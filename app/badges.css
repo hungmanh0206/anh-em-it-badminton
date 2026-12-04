@@ -6,6 +6,10 @@
   --badge-dedicated: url("/app-icons/badge-dedicated.png?v=badges-20261203");
   --badge-perfectPair: url("/app-icons/badge-perfect-pair.png?v=badges-20261204b");
   --badge-level1: url("/app-icons/badge-level1.png?v=badges-20261203");
+  /* Stand-ins until these three get their own art. */
+  --badge-perfectDay: url("/app-icons/trophy.png?v=badge-placeholder");
+  --badge-clutch: url("/app-icons/target.png?v=badge-placeholder");
+  --badge-nemesis: url("/app-icons/star.png?v=badge-placeholder");
   --badge-ink: #1f1a10;
   --badge-muted: #776d5c;
   --badge-count: rgba(255, 200, 61, 0.3);
@@ -68,6 +72,9 @@
   scale: 1.15;
 }
 .badge-icon-level1 { background-image: var(--badge-level1); }
+.badge-icon-perfectDay { background-image: var(--badge-perfectDay); }
+.badge-icon-clutch { background-image: var(--badge-clutch); }
+.badge-icon-nemesis { background-image: var(--badge-nemesis); }
 
 .badge-head h3:not(#_):not(#_) {
   margin: 0;
