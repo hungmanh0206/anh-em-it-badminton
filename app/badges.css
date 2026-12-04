@@ -4,7 +4,7 @@
   --badge-streak5: url("/app-icons/badge-streak5.png?v=badges-20261203");
   --badge-upsetKing: url("/app-icons/badge-upset-king.png?v=badges-20261203");
   --badge-dedicated: url("/app-icons/badge-dedicated.png?v=badges-20261203");
-  --badge-perfectPair: url("/app-icons/badge-perfect-pair.png?v=badges-20261204");
+  --badge-perfectPair: url("/app-icons/badge-perfect-pair.png?v=badges-20261204b");
   --badge-level1: url("/app-icons/badge-level1.png?v=badges-20261203");
   --badge-ink: #1f1a10;
   --badge-muted: #776d5c;
@@ -62,7 +62,11 @@
 .badge-icon-streak5 { background-image: var(--badge-streak5); }
 .badge-icon-upsetKing { background-image: var(--badge-upsetKing); }
 .badge-icon-dedicated { background-image: var(--badge-dedicated); }
-.badge-icon-perfectPair { background-image: var(--badge-perfectPair); }
+.badge-icon-perfectPair {
+  background-image: var(--badge-perfectPair);
+  /* A wide picture fills the square's width but not its height; scaled up a little it looks as big as the others. */
+  scale: 1.15;
+}
 .badge-icon-level1 { background-image: var(--badge-level1); }
 
 .badge-head h3:not(#_):not(#_) {
