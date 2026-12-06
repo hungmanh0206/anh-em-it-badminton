@@ -1,0 +1,204 @@
+/* Trang chủ › Điểm tin (app/ui/club-news.tsx): the week in numbers, the Level 1 race, badges that changed hands,
+   milestones and anniversaries. Fills and shadows only; spacing from the system tokens. Shares the "Tuần này" tile
+   colours (app/week-card.css). */
+:root {
+  --news-line: #c28800;
+  --news-in: rgba(31, 138, 91, 0.12);
+  --news-in-ink: #1f7a50;
+  --news-out: rgba(214, 69, 69, 0.1);
+  --news-out-ink: #b23a3a;
+  --news-tag: rgba(255, 183, 0, 0.2);
+  --news-tag-ink: #8a5a00;
+}
+
+:root[data-theme="dark"] {
+  --news-line: #ffd36b;
+  --news-in: rgba(74, 222, 128, 0.14);
+  --news-in-ink: #86efac;
+  --news-out: rgba(248, 113, 113, 0.14);
+  --news-out-ink: #fca5a5;
+  --news-tag: rgba(255, 200, 61, 0.18);
+  --news-tag-ink: #ffd36b;
+}
+
+.news-body {
+  display: grid;
+  gap: var(--card-gap);
+  margin: 0;
+  padding: 0 var(--block-inset) var(--block-inset);
+  list-style: none;
+}
+
+/* A row of overlapping avatars. */
+.news-avatars { display: inline-flex; flex: none; align-items: center; }
+.news-avatars > span { display: inline-flex; }
+.news-avatars > span + span { margin-left: -8px; }
+
+.news-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.news-who b { color: var(--week-ink); font-size: 15px; font-weight: 800; }
+
+/* ---------- Con số của tuần ---------- */
+.news-numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.news-number {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--week-tile);
+  box-shadow: var(--week-tile-lift);
+}
+
+.news-number small { color: var(--week-label); font-size: 12px; font-weight: 800; }
+.news-number > b { color: var(--week-ink); font-size: 26px; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.news-number em { color: var(--week-muted); font-size: 12.5px; font-style: normal; line-height: 1.45; }
+.news-number .news-who { margin: 2px 0; }
+
+/* ---------- Cuộc đua Level 1 ---------- */
+.news-level { gap: 8px; }
+
+.news-level-row {
+  display: grid;
+  grid-template-columns: 28px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--week-tile);
+  box-shadow: var(--week-tile-lift);
+}
+
+.news-level-row:has(.news-move) { grid-template-columns: 28px auto minmax(0, 1fr) auto auto; }
+
+.news-rank {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.is-in .news-rank { background: var(--news-in); color: var(--news-in-ink); }
+.is-out .news-rank { background: var(--news-out); color: var(--news-out-ink); }
+
+.news-level-who { display: grid; min-width: 0; }
+.news-level-who strong { overflow: hidden; color: var(--week-ink); font-size: 15px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.news-level-who small { color: var(--week-muted); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.news-level-gap { display: grid; justify-items: end; text-align: right; }
+.news-level-gap em { color: var(--week-ink); font-size: 13px; font-style: normal; font-weight: 800; }
+.news-level-gap small { color: var(--week-muted); font-size: 12px; }
+
+.news-move {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.news-move-up { background: var(--news-in); color: var(--news-in-ink); }
+.news-move-down { background: var(--news-out); color: var(--news-out-ink); }
+
+/* The line between Level 1 and Level 2. */
+.news-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 10px;
+  color: var(--news-line);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.news-line i { flex: 1; height: 2px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--news-line) 0 8px, transparent 8px 14px); opacity: 0.7; }
+
+/* ---------- Lists: badges, milestones, anniversaries ---------- */
+.news-list { gap: 10px; }
+
+.news-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--week-tile);
+  box-shadow: var(--week-tile-lift);
+}
+
+.news-item > div { display: grid; gap: 3px; min-width: 0; }
+.news-item small { color: var(--week-label); font-size: 12px; font-weight: 800; }
+.news-item b { color: var(--week-ink); font-size: 15px; font-weight: 800; }
+.news-item p { margin: 0; color: var(--week-muted); font-size: 13.5px; line-height: 1.45; }
+.news-item em { color: var(--week-muted); font-size: 12.5px; font-style: normal; }
+.news-item .news-who span { color: var(--week-muted); font-size: 13px; }
+
+.news-badge .badge-icon { width: 48px; height: 48px; }
+.news-from { color: var(--week-muted); font-size: 13px; font-weight: 600; }
+
+.news-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 2px 0 0;
+  color: var(--week-ink);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.news-note .app-icon-ai { flex: none; width: 20px; height: 20px; }
+
+.news-club { width: 36px; height: 36px; object-fit: contain; }
+
+.news-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--news-tag);
+  color: var(--news-tag-ink);
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.news-date {
+  display: grid;
+  justify-items: center;
+  min-width: 64px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--news-tag);
+}
+
+.news-date b { color: var(--news-tag-ink); font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.news-date small { color: var(--week-muted); font-size: 11px; font-weight: 700; white-space: nowrap; }
+
+/* ---------- Smaller screens ---------- */
+@media (max-width: 1024px) {
+  .news-numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .news-number { padding: 12px; }
+  .news-number > b { font-size: 22px; }
+  /* The gap moves under the name; the move tag stays at the end. */
+  .news-level-row,
+  .news-level-row:has(.news-move) { grid-template-columns: 28px auto minmax(0, 1fr) auto; row-gap: 6px; padding: 10px 12px; }
+  .news-level-gap { grid-column: 3 / -1; justify-items: start; text-align: left; }
+  .news-move { grid-column: 4; grid-row: 1; }
+  .news-item { padding: 12px; gap: 10px; }
+  .news-badge .badge-icon { width: 40px; height: 40px; }
+}

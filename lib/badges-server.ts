@@ -2,7 +2,7 @@
 // short AI line for its holders (ai_notes "badges:<id>", rewritten when the holders change). Server only.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ensureNote, isMissingNotesTable } from "@/lib/ai-notes";
-import { BADGES, computeBadges } from "@/lib/badges";
+import { badgeHolders, BADGES, computeBadges } from "@/lib/badges";
 import { loadStatsPayload } from "@/lib/stats-server";
 
 const SYSTEM_PROMPT = `Bạn là bình luận viên vui tính của CLB cầu lông "Anh Em IT" (đánh đôi mỗi thứ Bảy).
@@ -24,9 +24,7 @@ export async function badgeBoard(admin: SupabaseClient, { withNotes = false } = 
   const badges = await Promise.all(BADGES.map(async (badge) => {
     const rows = members.map((m) => ({ name: m.name, username: m.username, ...byMember[m.id].find((b) => b.id === badge.id)! }));
     // Only the best of those who qualify (everyone tied for best); the rest show under "Tiến độ".
-    const qualified = rows.filter((row) => row.earned);
-    const best = Math.max(-Infinity, ...qualified.map((row) => row.score));
-    const holders = qualified.filter((row) => row.score === best).map(({ name, username, detail }) => ({ name, username, detail, since: null }));
+    const holders = badgeHolders(members, byMember, badge.id).map((holder) => ({ ...holder, since: null }));
     const held = new Set(holders.map((holder) => holder.username));
     const others = rows.filter((row) => !held.has(row.username)).sort((x, y) => y.score - x.score).map(({ name, username, detail }) => ({ name, username, detail }));
     let note: string | null = null;

@@ -35,14 +35,16 @@ const loadStatsScreens = () => import("@/app/ui/stats-screens");
 const loadAskClub = () => import("@/app/ui/ask-club");
 const loadChampionCelebration = () => import("@/app/ui/champion-celebration");
 const loadBadges = () => import("@/app/ui/badges");
+const loadClubNews = () => import("@/app/ui/club-news");
 const PhotoGallery = dynamic(() => loadPhotoGallery().then((m) => m.PhotoGallery), { ssr: false });
 const StatsScreen = dynamic(() => loadStatsScreens().then((m) => m.StatsScreen), { ssr: false });
 const MemberStatsPage = dynamic(() => loadStatsScreens().then((m) => m.MemberStatsPage), { ssr: false });
 const AskClub = dynamic(() => loadAskClub().then((m) => m.AskClub), { ssr: false });
 const ChampionCelebration = dynamic(() => loadChampionCelebration().then((m) => m.ChampionCelebration), { ssr: false });
 const BadgeBoard = dynamic(() => loadBadges().then((m) => m.BadgeBoard), { ssr: false });
+const ClubNews = dynamic(() => loadClubNews().then((m) => m.ClubNews), { ssr: false });
 const preloadLaterScreens = () => {
-  const run = () => { void Promise.all([loadAskClub(), loadStatsScreens(), loadBadges(), loadPhotoGallery(), loadChampionCelebration()]).catch(() => {}); };
+  const run = () => { void Promise.all([loadAskClub(), loadStatsScreens(), loadBadges(), loadPhotoGallery(), loadChampionCelebration(), loadClubNews()]).catch(() => {}); };
   if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 2500 });
   else setTimeout(run, 1200);
 };
@@ -540,6 +542,8 @@ export default function Home() {
     year: "numeric",
   }).toUpperCase();
   const activeUsername = activeUser?.username;
+  // A member's small avatar for the Điểm tin cards (members who left show no avatar).
+  const newsAvatar = (username: string) => { const person = members.find((member) => member.username === username); return person ? <span className={avatarClassName("avatar small", person)} style={avatarStyle(person)}>{person.initials}</span> : null; };
   const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const currentMonthKey = localDateKey(currentMonthStart);
   const currentMonthLabel = monthLabel(currentMonthStart);
@@ -1578,9 +1582,12 @@ export default function Home() {
           <i className="slide-indicator" aria-hidden="true" />
         </div>
         {homeTab === "news" ? <>
-          {/* The latest played session at a glance, and who is likely to be champion this month. */}
-          <WeekCard refreshKey={historySessions.map((item) => `${item.id}:${item.matches}`).join("|")} avatarOf={(username) => { const person = members.find((member) => member.username === username); return person ? <span className={avatarClassName("avatar small", person)} style={avatarStyle(person)}>{person.initials}</span> : null; }} />
-          <MonthRace refreshKey={liveRankingRows.map((row) => `${row.username ?? row.name}:${row.points}:${row.matches}`).join("|")} />
+          {/* The latest played session at a glance and in numbers, who is likely to be champion this month, the Level 1
+              race, badges that changed hands, milestones and anniversaries. */}
+          <WeekCard refreshKey={historySessions.map((item) => `${item.id}:${item.matches}`).join("|")} avatarOf={newsAvatar} />
+          <ClubNews refreshKey={[historySessions.map((item) => `${item.id}:${item.matches}`).join("|"), eloRows.map((row) => `${row.username}:${Math.round(row.eloRating)}`).join("|")].join("#")} avatarOf={newsAvatar}>
+            <MonthRace refreshKey={liveRankingRows.map((row) => `${row.username ?? row.name}:${row.points}:${row.matches}`).join("|")} />
+          </ClubNews>
         </> : <>
         <div className="home-top">
         <div className="next-session">

@@ -23,26 +23,34 @@ Chỉ trả về đoạn bình luận.`;
 const vnToday = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
 const noteKey = (month: string) => `race:${month}`;
 
-/** The race of the month in progress, or null when there is nothing to race for (no session left, month closed). */
-export async function monthRace(admin: SupabaseClient) {
+/** The month in progress: how many of its sessions are still to play, and whether it has been closed already. */
+export async function monthSessionsLeft(admin: SupabaseClient) {
   const today = vnToday();
   const month = `${today.slice(0, 7)}-01`;
   const [year, monthIndex] = month.split("-").map(Number);
   const nextMonth = monthIndex === 12 ? `${year + 1}-01-01` : `${year}-${String(monthIndex + 1).padStart(2, "0")}-01`;
-  const [results, nextRows, sessions, data] = await Promise.all([
-    admin.from("monthly_results").select("member_id, total_points, point_diff, points_for, matches_played").eq("month", month),
+  const [nextRows, sessions] = await Promise.all([
     admin.from("monthly_results").select("id", { count: "exact", head: true }).eq("month", nextMonth),
     admin.from("play_sessions").select("session_date, status").gte("session_date", month).lt("session_date", nextMonth),
-    loadStatsPayload(admin),
   ]);
-  if (results.error) throw results.error;
   if (nextRows.error) throw nextRows.error;
   if (sessions.error) throw sessions.error;
-  if ((nextRows.count || 0) > 0) return null;
-
   // Sessions still to play this month: the club's Saturdays (moved ones included) from today on, not yet completed.
   const completed = new Set(((sessions.data || []) as { session_date: string; status: string }[]).filter((s) => s.status === "completed").map((s) => s.session_date));
   const sessionsLeft = sessionDatesOfMonth(new Date(year, monthIndex - 1, 1)).map(dateKey).filter((key) => key >= today && !completed.has(key)).length;
+  return { today, month, sessionsLeft, closed: (nextRows.count || 0) > 0 };
+}
+
+/** The race of the month in progress, or null when there is nothing to race for (no session left, month closed). */
+export async function monthRace(admin: SupabaseClient) {
+  const [left, results, data] = await Promise.all([
+    monthSessionsLeft(admin),
+    admin.from("monthly_results").select("member_id, total_points, point_diff, points_for, matches_played").eq("month", `${vnToday().slice(0, 7)}-01`),
+    loadStatsPayload(admin),
+  ]);
+  if (results.error) throw results.error;
+  if (left.closed) return null;
+  const { month, sessionsLeft } = left;
 
   // Attendance: how often each member came over the club's last eight played sessions (at least a little either way).
   const recent = (data.sessions as { date: string; present: string[] }[]).slice(-8);
