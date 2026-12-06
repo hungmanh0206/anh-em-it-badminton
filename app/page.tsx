@@ -1583,7 +1583,7 @@ export default function Home() {
         </div>
         {homeTab === "news" ? <>
           {/* The latest played session at a glance and in numbers, who is likely to be champion this month, the Level 1
-              race, badges that changed hands, milestones and anniversaries. */}
+              race, badges that changed hands and milestones. */}
           <WeekCard refreshKey={historySessions.map((item) => `${item.id}:${item.matches}`).join("|")} avatarOf={newsAvatar} />
           <ClubNews refreshKey={[historySessions.map((item) => `${item.id}:${item.matches}`).join("|"), eloRows.map((row) => `${row.username}:${Math.round(row.eloRating)}`).join("|")].join("#")} avatarOf={newsAvatar}>
             <MonthRace refreshKey={liveRankingRows.map((row) => `${row.username ?? row.name}:${row.points}:${row.matches}`).join("|")} />

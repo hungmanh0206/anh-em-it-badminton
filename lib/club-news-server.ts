@@ -1,9 +1,9 @@
-// Trang chủ › Điểm tin (app/ui/club-news.tsx): the Level 1 race, milestones, badges that changed hands, the latest
-// session in numbers and anniversaries, worked out by lib/club-news.js from one stats payload. The badge changes get a
+// Trang chủ › Điểm tin (app/ui/club-news.tsx): the Level 1 race, milestones, badges that changed hands and the latest
+// session in numbers, worked out by lib/club-news.js from one stats payload. The badge changes get a
 // one-line AI comment (ai_notes "news-badges:<session date>"), written after the reply. Server only.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ensureNote, isMissingNotesTable } from "@/lib/ai-notes";
-import { anniversaries, badgeChanges, levelRace, milestones, sessionNumbers } from "@/lib/club-news";
+import { badgeChanges, levelRace, milestones, sessionNumbers } from "@/lib/club-news";
 import { monthSessionsLeft } from "@/lib/month-race-server";
 import { loadStatsPayload } from "@/lib/stats-server";
 
@@ -30,7 +30,6 @@ export async function clubNews(admin: SupabaseClient) {
     milestones: milestones(data),
     badges: { ...badges, note: badgeNote },
     numbers: sessionNumbers(data),
-    anniversaries: anniversaries(data, left.today),
   };
 }
 

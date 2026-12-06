@@ -1,5 +1,5 @@
 /* Trang chủ › Điểm tin (app/ui/club-news.tsx): the week in numbers, the Level 1 race, badges that changed hands,
-   milestones and anniversaries. Fills and shadows only; spacing from the system tokens. Shares the "Tuần này" tile
+   and milestones. Fills and shadows only; spacing from the system tokens. Shares the "Tuần này" tile
    colours (app/week-card.css). */
 :root {
   --news-line: #c28800;
@@ -126,7 +126,7 @@
 
 .news-line i { flex: 1; height: 2px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--news-line) 0 8px, transparent 8px 14px); opacity: 0.7; }
 
-/* ---------- Lists: badges, milestones, anniversaries ---------- */
+/* ---------- Lists: badges, milestones ---------- */
 .news-list { gap: 10px; }
 
 .news-item {
@@ -173,18 +173,6 @@
   font-weight: 800;
   white-space: nowrap;
 }
-
-.news-date {
-  display: grid;
-  justify-items: center;
-  min-width: 64px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: var(--news-tag);
-}
-
-.news-date b { color: var(--news-tag-ink); font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; }
-.news-date small { color: var(--week-muted); font-size: 11px; font-weight: 700; white-space: nowrap; }
 
 /* ---------- Smaller screens ---------- */
 @media (max-width: 1024px) {

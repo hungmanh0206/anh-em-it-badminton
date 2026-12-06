@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anniversaries, badgeChanges, levelRace, milestones, sessionNumbers } from "../lib/club-news.js";
+import { badgeChanges, levelRace, milestones, sessionNumbers } from "../lib/club-news.js";
 
 const member = (id, elo, extra = {}) => ({ id, username: id, name: id.toUpperCase(), level: 2, active: true, joinedOn: "2026-07-04", elo, ...extra });
 const match = (date, no, a, b, sa, sb) => ({ date, no, a, b, sa, sb, expA: 0.5 });
@@ -48,11 +48,4 @@ test("the latest session in numbers", () => {
   const n = sessionNumbers(data);
   assert.deepEqual([n.matches, n.points, n.average, n.deuces, n.widest.score, n.widest.no, n.longest.score], [2, 76, 38, 1, "21-11", 1, "23-21"]);
   assert.deepEqual(n.topScorers, { people: [{ username: "a", name: "A" }], points: 44 });
-});
-
-test("anniversaries: those within the week, otherwise the nearest one, grouped by day", () => {
-  const data = { members: [member("a", 1000, { joinedOn: "2026-07-04" }), member("b", 1000, { joinedOn: "2026-07-11" })], sessions: [{ date: "2026-07-04" }] };
-  assert.deepEqual(anniversaries(data, "2026-12-06").map((d) => [d.date, d.inDays, d.label, d.club, d.people.map((p) => p.username)]), [["2027-01-04", 29, "Tròn nửa năm", true, ["a"]]]);
-  assert.deepEqual(anniversaries(data, "2027-01-05").map((d) => [d.date, d.inDays, d.club]), [["2027-01-04", -1, true], ["2027-01-11", 6, false]]);
-  assert.equal(anniversaries(data, "2027-07-01")[0].label, "Tròn 1 năm");
 });

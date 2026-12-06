@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 // GET /api/club-news — any signed-in member: Trang chủ › Điểm tin (the Level 1 race, milestones, badges that changed
-// hands, the latest session in numbers, anniversaries). The AI line on the badge changes is written after the reply
+// hands, the latest session in numbers). The AI line on the badge changes is written after the reply
 // when there is none yet; everyone then sees it through realtime.
 export async function GET(request: Request) {
   try {

@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 // Trang chủ › Điểm tin, around the title race: the latest session in numbers, then (after `children`, the title race)
-// the Level 1 race, badges that changed hands, milestones within reach and anniversaries. /api/club-news, kept live.
+// the Level 1 race, badges that changed hands, and milestones within reach. /api/club-news, kept live.
 // Styles: app/club-news.css (classes start "news-").
 
 type Person = { username: string; name: string };
@@ -18,11 +18,9 @@ type News = {
     widest: { no: number; score: string; winners: string }; longest: { no: number; points: number; score: string };
     topScorers: { people: Person[]; points: number } | null;
   } | null;
-  anniversaries: { date: string; inDays: number; months: number; label: string; club: boolean; people: Person[] }[];
 };
 
 const dayLabel = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
-const whenLabel = (inDays: number) => (inDays === 0 ? "Hôm nay" : inDays === 1 ? "Ngày mai" : inDays > 0 ? `Còn ${inDays} ngày` : `${-inDays} ngày trước`);
 const names = (people: Person[]) => people.map((p) => p.name).join(", ");
 let newsChannelSeq = 0;
 
@@ -112,21 +110,6 @@ export function ClubNews({ refreshKey, avatarOf, children }: { refreshKey: strin
           {item.people.length ? avatars(item.people) : <img className="news-club" src="/club-logo.png" alt="" />}
           <div>{item.people.length > 0 && <b>{names(item.people)}</b>}<p>{item.text}</p></div>
           {item.kind === "record" && <span className="news-tag">Kỷ lục</span>}
-        </li>)}
-      </ul>
-    </section>}
-    {news && news.anniversaries.length > 0 && <section className="panel news-panel">
-      <div className="panel-head"><div>
-        <h2>Kỷ niệm</h2>
-        <p>Những ngày đáng nhớ của anh em và CLB.</p>
-      </div></div>
-      <ul className="news-body news-list">
-        {news.anniversaries.map((day) => <li key={`${day.date}-${day.months}`} className="news-item news-anniversary">
-          <span className="news-date"><b>{dayLabel(day.date)}</b><small>{whenLabel(day.inDays)}</small></span>
-          <div>
-            <b>{day.label}{day.club ? " CLB ra sân" : " gia nhập CLB"}</b>
-            {day.people.length > 0 && <p className="news-who">{avatars(day.people)}<span>{day.club ? `Cùng ${day.people.length} thành viên từ buổi đầu: ${names(day.people)}` : names(day.people)}</span></p>}
-          </div>
         </li>)}
       </ul>
     </section>}
