@@ -30,7 +30,8 @@
   --lg-field-ph: #b3ab9c;
   --lg-field-icon: #9a927f;
   --lg-btn-shadow: 0 10px 28px rgba(230, 163, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  --lg-sheet-shadow: 0 -12px 30px rgba(80, 55, 0, 0.12);
+  --lg-card: rgba(255, 250, 240, 0.86);
+  --lg-card-shadow: 0 24px 60px rgba(80, 55, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 :root[data-theme="dark"] {
@@ -61,30 +62,33 @@
   --lg-field-ph: rgba(245, 241, 232, 0.36);
   --lg-field-icon: rgba(245, 241, 232, 0.5);
   --lg-btn-shadow: 0 10px 30px rgba(255, 183, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  --lg-sheet-shadow: 0 -12px 30px rgba(0, 0, 0, 0.35);
+  --lg-card: rgba(32, 30, 25, 0.8);
+  --lg-card-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 230, 170, 0.12);
 }
 
 /* The sign-in screen never scrolls on large screens, so it needs no room kept for a scrollbar (app/glass.css). */
 html:has(.lg-page):not(#_):not(#_) { scrollbar-gutter: auto; }
 
+/* Large screens: the hall (with the brand and headline over it) on the left, the form on the right. */
 .lg-page {
   position: relative;
   z-index: 1;
   display: grid;
   grid-template-columns: 1.15fr 1fr;
+  grid-template-rows: 100%;
   min-height: 100vh;
   min-height: 100dvh;
 }
 
 /* ---- The hall ---- */
-.lg-hero {
+.lg-hall {
   position: relative;
+  grid-area: 1 / 1;
   overflow: hidden;
   background: var(--lg-wall);
-  color: var(--lg-hero-text);
 }
 
-.lg-hero::after {
+.lg-hall::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -106,7 +110,7 @@ html:has(.lg-page):not(#_):not(#_) { scrollbar-gutter: auto; }
 .lg-court .lg-post { stroke: var(--lg-post); stroke-linecap: round; }
 .lg-court .lg-net-shadow { fill: var(--lg-net-shadow); }
 
-.lg-hero-in { position: relative; z-index: 2; padding: 56px 64px; }
+.lg-intro { position: relative; z-index: 2; grid-area: 1 / 1; align-self: start; padding: 56px 64px; color: var(--lg-hero-text); }
 
 .lg-brand { display: flex; align-items: center; gap: 12px; }
 .lg-brand img { width: 44px; height: 44px; filter: drop-shadow(0 4px 14px rgba(255, 183, 0, 0.45)); }
@@ -122,6 +126,7 @@ html:has(.lg-page):not(#_):not(#_) { scrollbar-gutter: auto; }
   line-height: 1.03;
   letter-spacing: -0.03em;
 }
+.lg-headline h2 br { display: block; }
 .lg-headline em {
   background: linear-gradient(90deg, #ffc23d, #e6a300);
   -webkit-background-clip: text;
@@ -155,10 +160,11 @@ html:has(.lg-page):not(#_):not(#_) { scrollbar-gutter: auto; }
 }
 
 @keyframes lg-float { 50% { translate: 0 -10px; } }
-@media (prefers-reduced-motion: reduce) { .lg-shuttle { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lg-shuttle, .lg-brand img { animation: none !important; } }
 
 /* ---- The form ---- */
 .lg-side {
+  grid-area: 1 / 2;
   display: grid;
   place-items: center;
   padding: 48px;
@@ -273,31 +279,69 @@ html:has(.lg-page):not(#_):not(#_) { scrollbar-gutter: auto; }
 }
 @keyframes lg-spin { to { rotate: 360deg; } }
 
-/* ---- Tablets: the headline steps down a little ---- */
-@media (max-width: 1100px) {
-  .lg-hero-in { padding: 44px 40px; }
-  .lg-side { padding: 40px; }
-}
-
-/* ---- Phones: the hall on top, the form as a sheet over it ---- */
-@media (max-width: 760px) {
-  .lg-page { grid-template-columns: 1fr; grid-template-rows: max(360px, 62vw) 1fr; }
-  .lg-hero-in { padding: 22px var(--block-inset, 20px); }
-  .lg-headline { margin-top: 22px; }
-  .lg-headline h2:not(#_) { font-size: 32px; }
+/* ---- Tablets and phones: the hall fills the screen; the brand, the headline and a compact card sit in the middle ---- */
+@media (max-width: 1199px) {
+  .lg-page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    padding: max(24px, env(safe-area-inset-top)) var(--block-inset, 20px) max(24px, env(safe-area-inset-bottom));
+  }
+  .lg-hall { position: fixed; inset: 0; z-index: 0; }
+  .lg-intro {
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    padding: 0;
+    align-self: center;
+    text-align: center;
+  }
+  /* One logo, large, above the club's name (the floating one would repeat it). */
+  .lg-brand { flex-direction: column; gap: 8px; }
+  .lg-brand img { width: 76px; height: 76px; filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.28)) drop-shadow(0 0 24px rgba(255, 183, 0, 0.4)); animation: lg-float 4.5s ease-in-out infinite; }
+  .lg-headline { margin: 0; }
+  .lg-headline h2:not(#_) { font-size: 36px; }
   .lg-headline p:not(#_) { display: none; }
-  .lg-shuttle { top: 11%; right: 7%; width: 84px; }
-  .lg-trail { top: 19%; right: 22%; width: 150px; height: 100px; }
+  .lg-shuttle, .lg-trail { display: none; }
+
   .lg-side {
     position: relative;
-    z-index: 4;
-    align-items: start;
-    margin-top: -28px;
-    padding: 28px var(--block-inset, 20px) 32px;
-    border-radius: 28px 28px 0 0;
-    box-shadow: var(--lg-sheet-shadow);
+    z-index: 2;
+    display: block;
+    width: min(420px, 100%);
+    padding: 26px;
+    border-radius: 24px;
+    background: var(--lg-card);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow: var(--lg-card-shadow);
   }
-  .lg-side { justify-items: center; }
-  .lg-form { width: min(520px, 100%); }
-  .lg-title h1:not(#_) { font-size: 28px; }
+  .lg-form { gap: 14px; width: 100%; }
+  .lg-title h1:not(#_) { font-size: 24px; }
+  .lg-title p:not(#_) { margin-bottom: 4px; font-size: 13px; }
+  .lg-title .lg-eyebrow:not(#_) { font-size: 11px; }
+  .lg-label { gap: 6px; }
+  .lg-field { height: 48px; border-radius: 12px; }
+  .lg-submit:not(#_):not(#_) { height: 50px; border-radius: 12px; }
+}
+
+@media (max-width: 600px) {
+  .lg-page { gap: 18px; }
+  .lg-intro { gap: 10px; }
+  .lg-brand img { width: 60px; height: 60px; }
+  .lg-headline h2:not(#_) { font-size: 26px; }
+  .lg-side { padding: 20px 18px; border-radius: 22px; }
+  .lg-form { gap: 12px; }
+  .lg-title h1:not(#_) { font-size: 22px; }
+  .lg-field { height: 46px; }
+  .lg-submit:not(#_):not(#_) { height: 48px; font-size: 15px; }
+}
+
+/* Short screens (phones on their side): the card alone, without the headline. */
+@media (max-width: 1199px) and (max-height: 640px) {
+  .lg-page { justify-content: flex-start; }
+  .lg-headline { display: none; }
+  .lg-brand img { width: 44px; height: 44px; }
 }

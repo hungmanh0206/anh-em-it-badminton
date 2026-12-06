@@ -13,12 +13,17 @@ const NET_AT_POSTS = 1.55, NET_AT_CENTRE = 1.524, NET_DEPTH = 0.76;
 
 type Pt = [number, number];
 
+/** Below this the screen centres the form on the hall instead of setting them side by side (keep in step with login.css). */
+const COMPACT = "(max-width: 1199px)";
+
 /** The court as SVG markup for a box `w` × `h`, seen by a pinhole camera standing behind the near baseline. */
-function courtSvg(w: number, h: number) {
-  // Stacked above the form (phones, small tablets) the hall is wide and short.
-  const phone = w / h > 1.3;
-  // The near baseline spans `span` of the width at `nearY`; the far baseline lies at `farY`.
-  const span = phone ? 1.05 : 0.92, nearY = h * (phone ? 1.02 : 0.97), farY = h * (phone ? 0.5 : 0.53);
+function courtSvg(w: number, h: number, compact: boolean) {
+  // The near baseline spans `span` of the width at `nearY`; the far baseline lies at `farY`. Side by side with the
+  // form (large screens) the court fills the lower half of its column; behind the centred card (tablets, phones)
+  // it runs from a little above the middle to the bottom edge, so it shows around and through the card.
+  const narrow = w < 600;
+  const span = compact ? (narrow ? 1.25 : w > h ? 0.62 : 0.95) : 0.92;
+  const nearY = h * (compact ? 1.04 : 0.97), farY = h * (compact ? 0.5 : 0.53);
   const d0 = 7, d1 = d0 + LENGTH;
   const f = (span * w * d0) / WIDTH;
   const k = (nearY - farY) / (1 / d0 - 1 / d1);
@@ -77,7 +82,7 @@ function Court() {
       const { width, height } = svg.getBoundingClientRect();
       if (!width || !height) return;
       svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-      svg.innerHTML = courtSvg(width, height);
+      svg.innerHTML = courtSvg(width, height, window.matchMedia(COMPACT).matches);
     };
     draw();
     const observer = new ResizeObserver(draw);
@@ -97,15 +102,15 @@ const ARROW = <path d="M5 12h14M13 6l6 6-6 6" strokeWidth="2.6" />;
 /** The hall and court around whatever the right-hand side shows (the form, or the session being restored). */
 export function LoginShell({ children }: { children: ReactNode }) {
   return <main className="lg-page">
-    <section className="lg-hero" aria-hidden="true">
+    <div className="lg-hall" aria-hidden="true">
       <Court />
       <span className="lg-trail" />
       <img className="lg-shuttle" src="/club-logo.png" alt="" />
-      <div className="lg-hero-in">
-        <div className="lg-brand"><img src="/club-logo.png" alt="" /><div><b>ANH EM IT</b><small>BADMINTON CLUB</small></div></div>
-        <div className="lg-headline"><h2>Thứ Bảy này,<br /><em>ai lên ngôi?</em></h2><p>Điểm danh, bốc thăm, ghi điểm và đua ELO cùng anh em mỗi tuần.</p></div>
-      </div>
-    </section>
+    </div>
+    <div className="lg-intro" aria-hidden="true">
+      <div className="lg-brand"><img src="/club-logo.png" alt="" /><div><b>ANH EM IT</b><small>BADMINTON CLUB</small></div></div>
+      <div className="lg-headline"><h2>Thứ Bảy này, <br /><em>ai lên ngôi?</em></h2><p>Điểm danh, bốc thăm, ghi điểm và đua ELO cùng anh em mỗi tuần.</p></div>
+    </div>
     <section className="lg-side">{children}</section>
   </main>;
 }
