@@ -18,6 +18,7 @@ type Week = {
 };
 
 const dayLabel = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
+let weekChannelSeq = 0;
 
 /** `refreshKey` changes when the session's results do, so the card follows a newly finished session. */
 export function WeekCard({ refreshKey, avatarOf }: { refreshKey: string; avatarOf: (username: string) => ReactNode }) {
@@ -38,6 +39,20 @@ export function WeekCard({ refreshKey, avatarOf }: { refreshKey: string; avatarO
     })();
     return () => { cancelled = true; };
   }, [refreshKey]);
+
+  // The review is written after the session's last score is saved; show it (or a rewrite) as soon as it lands.
+  const reviewSessionId = week?.sessionId ?? null;
+  useEffect(() => {
+    if (!supabase || !reviewSessionId) return;
+    const client = supabase;
+    const channel = client
+      .channel(`week-review-live-${++weekChannelSeq}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "session_recaps", filter: `session_id=eq.${reviewSessionId}` }, (change) => {
+        setReview(change.eventType === "DELETE" ? "" : String((change.new as { content?: string }).content ?? ""));
+      })
+      .subscribe();
+    return () => { void client.removeChannel(channel); };
+  }, [reviewSessionId]);
 
   if (!week) return null;
   // Each tile names its people (avatar and name) and says why in a line under them.

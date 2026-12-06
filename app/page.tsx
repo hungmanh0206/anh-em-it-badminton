@@ -1997,10 +1997,15 @@ type MatchInsight = {
   prediction: string | null;
 };
 
+// How long an open row waits for the server's words after a match before asking for them itself.
+const RESULT_WAIT_MS = 25_000;
+
 // A match row opened up: the win chances (not played yet), how each pair has done together, every earlier meeting of
 // these two pairs, and the AI's one-line guess (not played yet; written once per match, /api/match-insight).
 function MatchDetails({ sessionId, matchNo, score, played, teamA, teamB, namesBySlot, people, eloByName }: { sessionId: string | null; matchNo: number; score: string; played: boolean; teamA: readonly [number, number]; teamB: readonly [number, number]; namesBySlot: Record<number, string>; people: Map<string, MatchPerson>; eloByName: Record<string, number> }) {
   const [insight, setInsight] = useState<MatchInsight | null>(null);
+  const afterMatchRef = useRef<string | null>(null);
+  useEffect(() => { afterMatchRef.current = insight?.afterMatch ?? null; }, [insight]);
   const [predicting, setPredicting] = useState(false);
   const [failed, setFailed] = useState(false);
   const usernames = [...teamA, ...teamB].map((slot) => people.get(namesBySlot[slot] ?? "")?.username);
@@ -2026,6 +2031,12 @@ function MatchDetails({ sessionId, matchNo, score, played, teamA, teamB, namesBy
       const mode = facts?.result ? (facts.afterMatch ? null : "result") : played || facts?.prediction ? null : "predict";
       if (!mode) return;
       setPredicting(true);
+      // Right after a save the server is already writing the words after the match (they arrive live); ask for them
+      // here only if they have not come by then (the server was busy, or the row was opened much later).
+      if (mode === "result") {
+        await new Promise((resolve) => window.setTimeout(resolve, RESULT_WAIT_MS));
+        if (cancelled || afterMatchRef.current) return;
+      }
       const withAi = await ask(mode);
       if (cancelled) return;
       setPredicting(false);
@@ -2035,6 +2046,32 @@ function MatchDetails({ sessionId, matchNo, score, played, teamA, teamB, namesBy
     // key stands for the four usernames; a saved (or changed) score reloads everything.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, sessionId, key, played, score]);
+
+  // The AI's words are written on the server (the guess before the match, the words after it once the score is saved,
+  // lib/ai-refresh.ts); show them as soon as they land, for everyone with this row open.
+  const noteKeys = ready ? [`match:${sessionId}:${usernames.slice(0, 2).join("+")}|${usernames.slice(2).join("+")}`, `result:${sessionId}:${usernames.slice(0, 2).join("+")}|${usernames.slice(2).join("+")}`] : null;
+  const noteKeysJoined = noteKeys?.join(",") ?? "";
+  useEffect(() => {
+    if (!supabase || !noteKeysJoined) return;
+    const client = supabase;
+    const [predictionKey, resultKey] = noteKeysJoined.split(",");
+    const apply = (row: { key?: string; content?: string } | null, removed: boolean) => {
+      if (!row?.key) return;
+      const content = removed ? null : row.content || null;
+      setInsight((current) => (current ? (row.key === resultKey ? { ...current, afterMatch: content } : row.key === predictionKey ? { ...current, prediction: content } : current) : current));
+      if (row.key === resultKey && content) { setPredicting(false); setFailed(false); }
+    };
+    const listen = (key: string) => (change: { eventType: string; old: object; new: object }) => {
+      const row = (change.eventType === "DELETE" ? change.old : change.new) as { key?: string; content?: string };
+      apply({ ...row, key }, change.eventType === "DELETE");
+    };
+    const channel = client
+      .channel(liveChannelName("match-notes-live"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "ai_notes", filter: `key=eq.${predictionKey}` }, listen(predictionKey))
+      .on("postgres_changes", { event: "*", schema: "public", table: "ai_notes", filter: `key=eq.${resultKey}` }, listen(resultKey))
+      .subscribe();
+    return () => { void client.removeChannel(channel); };
+  }, [noteKeysJoined]);
 
   const record = (team: { names: string[]; together: { matches: number; wins: number } }) => `${team.names.join(" + ")}: ${team.together.matches ? `${team.together.wins}/${team.together.matches} thắng` : "chưa đánh chung"}`;
   const meetings = insight?.meetings ?? [];
