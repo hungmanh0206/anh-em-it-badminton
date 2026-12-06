@@ -2,24 +2,21 @@
 
 import { createContext, type CSSProperties, type Dispatch, type ReactNode, type SetStateAction, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import { backdropDismissProps, Presence } from "@/app/ui/modal";
-import { PhotoGallery } from "@/app/photo-gallery";
 import { PageHero } from "@/app/ui/page-hero";
 import { cardArtImage, roundAvatarImage } from "@/app/ui/avatar-image";
-import { ChampionCelebration } from "@/app/ui/champion-celebration";
 import { useCollapsingTopbar } from "@/app/ui/use-collapsing-topbar";
 import { useModalScrollLock } from "@/app/ui/use-modal-scroll-lock";
 import { SessionCalendar } from "@/app/ui/session-calendar";
 import { AiReview, MonthSummaryCard, SESSION_REVIEW_LABELS, SessionPreviewCard } from "@/app/ui/ai-review";
-import { AskClub } from "@/app/ui/ask-club";
 import { MonthRace } from "@/app/ui/forecast";
 import { WeekCard } from "@/app/ui/week-card";
-import { BadgeBoard } from "@/app/ui/badges";
 import { useSlidingIndicator } from "@/app/ui/use-sliding-indicator";
 import { unlockFireworkSound } from "@/app/ui/firework-sound";
 import { DRAW_SPIN_MS, DrawWheel } from "@/app/ui/draw-wheel";
 import { GlassSelect } from "@/app/ui/glass-select";
-import { MemberStatsPage, StatsScreen, type StatsMember, type StatsPayload } from "@/app/ui/stats-screens";
+import type { StatsMember, StatsPayload } from "@/app/ui/stats-screens";
 import { ThemeToggle } from "@/app/ui/theme-toggle";
 import { Toast, useToast } from "@/app/ui/toast";
 import { setRememberLogin, supabase } from "@/lib/supabase";
@@ -30,6 +27,25 @@ import { drawSlotsForLevel, isDrawSlotValid, LEVEL_RULES_FROM, LEVEL_TWO_FIRST_S
 import { ELO_LEVEL_ONE_SIZE, ELO_SCALE } from "@/lib/elo/constants";
 import { MEMBER_PASSWORD_MIN, usernameFromName } from "@/lib/member-username";
 import { isScoreText, mergeSavedScores, SCORE_FORMAT_ERROR, scoreEntryError } from "@/lib/score-input";
+
+// Screens and pieces not needed for the first screen load on their own, so the app opens sooner; they are fetched in
+// the background once the app is idle (preloadLaterScreens), so opening them later is still instant.
+const loadPhotoGallery = () => import("@/app/photo-gallery");
+const loadStatsScreens = () => import("@/app/ui/stats-screens");
+const loadAskClub = () => import("@/app/ui/ask-club");
+const loadChampionCelebration = () => import("@/app/ui/champion-celebration");
+const loadBadges = () => import("@/app/ui/badges");
+const PhotoGallery = dynamic(() => loadPhotoGallery().then((m) => m.PhotoGallery), { ssr: false });
+const StatsScreen = dynamic(() => loadStatsScreens().then((m) => m.StatsScreen), { ssr: false });
+const MemberStatsPage = dynamic(() => loadStatsScreens().then((m) => m.MemberStatsPage), { ssr: false });
+const AskClub = dynamic(() => loadAskClub().then((m) => m.AskClub), { ssr: false });
+const ChampionCelebration = dynamic(() => loadChampionCelebration().then((m) => m.ChampionCelebration), { ssr: false });
+const BadgeBoard = dynamic(() => loadBadges().then((m) => m.BadgeBoard), { ssr: false });
+const preloadLaterScreens = () => {
+  const run = () => { void Promise.all([loadAskClub(), loadStatsScreens(), loadBadges(), loadPhotoGallery(), loadChampionCelebration()]).catch(() => {}); };
+  if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 2500 });
+  else setTimeout(run, 1200);
+};
 
 type MemberRole = "admin" | "sub-admin" | "member";
 // level: the member's Level in the session the home screen shows (fixed when that session was created; it drives the
@@ -308,7 +324,12 @@ const rankingSort = (a: RankingRow, b: RankingRow) =>
   a.matches - b.matches ||
   a.name.localeCompare(b.name, "vi");
 const rankingCacheTtlMs = 5 * 60 * 1000;
-const instantCacheTtlMs = 24 * 60 * 60 * 1000;
+// Cached club data shows at once and is then refreshed from the server, so it may be days old: a member who opens the
+// app once a week still sees last week's screens straight away instead of empty ones.
+const instantCacheTtlMs = 14 * 24 * 60 * 60 * 1000;
+// The signed-in member's profile, so a reopened app shows them at once while the profile is read again.
+type ProfileCache = { profile: SupabaseProfile; storedAt?: number };
+const profileCacheKey = (username: string) => `aemit-profile-cache-v1:${username}`;
 const homeSessionCacheTtlMs = 6 * 60 * 60 * 1000;
 const homeSessionCacheKey = (sessionKey: string) => `aemit-home-session-cache-v2:${sessionKey}`;
 type TimedCachePayload = { storedAt?: number };
@@ -501,6 +522,8 @@ export default function Home() {
   const [now, setNow] = useState(() => new Date());
   const [attendanceSynced, setAttendanceSynced] = useState(!supabase);
   const [rankingRefreshTick, setRankingRefreshTick] = useState(0);
+  // The live-update counters the club data was last loaded for (null before the first load).
+  const appDataTicksRef = useRef<string | null>(null);
   const [historyRefreshTick, setHistoryRefreshTick] = useState(0);
   const [monthCloseStatus, setMonthCloseStatus] = useState<MonthCloseStatus | null>(null);
   const [latestDataMonthKey, setLatestDataMonthKey] = useState<string | null>(null);
@@ -657,6 +680,7 @@ export default function Home() {
       }
       const { data: profile, error: profileError } = await supabase.from("profiles").select("full_name, username, level, role, description").eq("username", normalized).single();
       if (profile) {
+        writeBrowserCache<ProfileCache>(profileCacheKey(normalized), { profile });
         setActiveUser(memberFromProfile(profile, localUser)); setLoginError(""); closeCheckinPopup(); return;
       }
       // Only active profiles can be read: no row means the account was removed.
@@ -739,13 +763,19 @@ export default function Home() {
         const username = savedSession?.user.email?.split("@")[0];
         if (username) {
           const localUser = initialMembers.find((member) => member.username === username);
-          if (localUser) {
-            setActiveUser(localUser);
+          const cachedProfile = readBrowserCache<ProfileCache>(profileCacheKey(username), instantCacheTtlMs)?.profile;
+          if (cachedProfile || localUser) {
+            setActiveUser(cachedProfile ? memberFromProfile(cachedProfile, localUser) : localUser!);
             setAuthRestoring(false);
           }
           const { data: profile, error: profileError } = await client.from("profiles").select("full_name, username, level, role, description").eq("username", username).single();
-          if (profile) setActiveUser(memberFromProfile(profile, localUser));
-          else if (profileError?.code === "PGRST116") endSession("Tài khoản này đã ngừng hoạt động. Liên hệ Admin nếu cần mở lại.");
+          if (profile) {
+            setActiveUser(memberFromProfile(profile, localUser));
+            writeBrowserCache<ProfileCache>(profileCacheKey(username), { profile });
+          } else if (profileError?.code === "PGRST116") {
+            removeBrowserCache(profileCacheKey(username));
+            endSession("Tài khoản này đã ngừng hoạt động. Liên hệ Admin nếu cần mở lại.");
+          }
         }
       } catch {
         // Offline on reload: the sign-in screen (or the founding member fallback) shows instead of an endless spinner.
@@ -765,6 +795,8 @@ export default function Home() {
     });
     return () => subscription.unsubscribe();
   }, []);
+  // Signed in: the screens that load on their own are fetched in the background while the app sits idle.
+  useEffect(() => { if (activeUsername) preloadLaterScreens(); }, [activeUsername]);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
@@ -986,8 +1018,12 @@ export default function Home() {
       if (useAggregatedAppData) {
         const cached = readBrowserCache<AppDataCachePayload>(appDataCacheKey, instantCacheTtlMs);
         if (cached) applyAppData(cached);
-        // One score save sends several live updates; wait a moment so they become a single request.
-        await new Promise((resolve) => window.setTimeout(resolve, 250));
+        // One score save sends several live updates; wait a moment so they become a single request. The first load
+        // and a change of month go out at once.
+        const liveTicks = `${rankingRefreshTick}:${historyRefreshTick}`;
+        const fromLiveUpdate = appDataTicksRef.current !== null && appDataTicksRef.current !== liveTicks;
+        appDataTicksRef.current = liveTicks;
+        if (fromLiveUpdate) await new Promise((resolve) => window.setTimeout(resolve, 250));
         if (cancelled) return;
         try {
           const { data: { session: authSession } } = await client.auth.getSession();

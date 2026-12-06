@@ -1101,3 +1101,11 @@ input[type="checkbox"]:not(#_):not(#_):disabled {
   cursor: not-allowed;
   scale: 1;
 }
+
+/* Smooth scrolling: blocks and gold buttons sit on the page's soft, fixed gradient, where a backdrop blur looks the
+   same as none yet has to be redrawn on every scroll frame (heavy on phones). The blur stays only where something
+   floats over moving content: the top bar, menus, pickers and modals. */
+:is(.panel, .page-hero, .hero, .member-summary > div, .rank-table, .workflow, .rules-page > .rules-section, .schedule-filter, .primary, .new-btn, .attendance-actions .soft-btn, .history-list .history-detail-btn, .schedule-filter button.active, .photo-pagination-pages button.active, .photo-view-toggle button.active):not(#_):not(#_):not(#_):not(#_) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
