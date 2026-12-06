@@ -23,6 +23,7 @@ import { MemberStatsPage, StatsScreen, type StatsMember, type StatsPayload } fro
 import { ThemeToggle } from "@/app/ui/theme-toggle";
 import { Toast, useToast } from "@/app/ui/toast";
 import { setRememberLogin, supabase } from "@/lib/supabase";
+import { LoginRestoring, LoginScreen } from "./ui/login-screen";
 import { homeSessionDateKey, isCheckinWindowOpenForDate, scoreGraceSessionDateKey, sessionDatesOfMonth, sessionStateForDate, sessionWeekdayLabel, sessionWeekInMonth } from "@/lib/session-dates";
 import { reorderMatchesForRest } from "@/lib/schedule-reorder";
 import { drawSlotsForLevel, isDrawSlotValid, LEVEL_RULES_FROM, LEVEL_TWO_FIRST_SLOT, levelTwoFirstSlotFor } from "@/lib/draw-reassign";
@@ -1470,7 +1471,7 @@ export default function Home() {
       document.removeEventListener("click", closeOutside);
     };
   }, [activeUser]);
-  if (!activeUser && authRestoring) return <main className="login-page"><div className="login-card login-restoring"><div className="login-brand"><span aria-hidden="true" /><div><b>ANH EM IT</b><small>BADMINTON CLUB</small></div></div><i className="login-spinner" aria-hidden="true" /><p role="status">Đang khôi phục phiên đăng nhập...</p></div></main>;
+  if (!activeUser && authRestoring) return <LoginRestoring />;
   if (!activeUser) return <Login onLogin={signIn} error={loginError} />;
   const currentUser = members.find((member) => member.username === activeUser.username) ?? activeUser;
   const isAdmin = currentUser.role === "admin";
@@ -3392,16 +3393,7 @@ function Members({ canManage, members, onOpenMember, onAvatarUpdated, onCardArtU
 }
 
 function Login({ onLogin, error }: { onLogin: (username: string, password: string) => void | Promise<void>; error: string }) {
-  const [username, setUsername] = useState(""); const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [remember, setRemember] = useState(true);
-  const submit = async () => {
-    if (busy) return;
-    setBusy(true);
-    setRememberLogin(remember);
-    try { await onLogin(username, password); } finally { setBusy(false); }
-  };
-  return <main className="login-page"><section className="login-card"><div className="login-brand"><span aria-hidden="true" /><div><b>ANH EM IT</b><small>BADMINTON CLUB</small></div></div><div><p className="eyebrow">Xin chào!</p><h1>Đăng nhập CLB</h1><p>Đăng nhập để điểm danh và theo dõi lịch thi đấu của bạn.</p></div><form onSubmit={(e) => { e.preventDefault(); void submit(); }}><label>Tên đăng nhập<input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Nhập tên đăng nhập" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></label><label>Mật khẩu<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Nhập mật khẩu" autoComplete="current-password" /></label><label className="login-remember"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />Ghi nhớ đăng nhập</label>{error && !busy && <p className="login-error" role="alert">{error}</p>}<button className="primary" type="submit" disabled={busy} aria-busy={busy}>{busy ? "Đang đăng nhập..." : "Đăng nhập"}</button></form></section></main>;
+  return <LoginScreen error={error} onSubmit={(username, password, remember) => { setRememberLogin(remember); return onLogin(username, password); }} />;
 }
 
 function CheckinModal({ member, onAnswer, onSkip }: { member: Member; onAnswer: (attending: boolean) => void; onSkip: () => void }) {

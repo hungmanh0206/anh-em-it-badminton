@@ -1,0 +1,303 @@
+/* Sign-in screen (app/ui/login-screen.tsx). Light theme: a daylight hall on warm wood; dark: a night hall under
+   spotlights. No borders: fills and shadows only. `:not(#_)` outranks the app's global input and button styles. */
+
+:root {
+  --lg-wall: linear-gradient(180deg, #f7efdf 0%, #efe2c6 100%);
+  --lg-glow: radial-gradient(ellipse 70% 45% at 50% 0%, rgba(255, 226, 150, 0.65), transparent 70%);
+  --lg-hero-text: #1a1916;
+  --lg-hero-muted: rgba(26, 25, 22, 0.62);
+  --lg-floor-far: #e6cfa9;
+  --lg-floor-near: #d6b386;
+  --lg-runoff: #2a7a55;
+  --lg-surface: #25784f;
+  --lg-line: #ffffff;
+  --lg-sheen: rgba(255, 255, 255, 0.18);
+  --lg-net: rgba(20, 22, 24, 0.55);
+  --lg-tape: #ffffff;
+  --lg-post: #2b2b2b;
+  --lg-net-shadow: rgba(0, 0, 0, 0.08);
+
+  --lg-side: radial-gradient(circle at 85% 0%, rgba(255, 183, 0, 0.16), transparent 45%),
+    radial-gradient(circle at 0% 100%, rgba(255, 140, 60, 0.1), transparent 45%),
+    linear-gradient(160deg, #fffaf0, #f8f0de);
+  --lg-text: #1a1916;
+  --lg-muted: #79736a;
+  --lg-label: #57534a;
+  --lg-eyebrow: #c28800;
+  --lg-field: #ffffff;
+  --lg-field-shadow: 0 1px 2px rgba(80, 55, 0, 0.06), 0 8px 22px rgba(80, 55, 0, 0.08);
+  --lg-field-text: #1a1916;
+  --lg-field-ph: #b3ab9c;
+  --lg-field-icon: #9a927f;
+  --lg-btn-shadow: 0 10px 28px rgba(230, 163, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --lg-sheet-shadow: 0 -12px 30px rgba(80, 55, 0, 0.12);
+}
+
+:root[data-theme="dark"] {
+  --lg-wall: linear-gradient(180deg, #0b0d0c 0%, #101612 100%);
+  --lg-glow: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(255, 200, 90, 0.3), transparent 70%);
+  --lg-hero-text: #f5f1e8;
+  --lg-hero-muted: rgba(245, 241, 232, 0.66);
+  --lg-floor-far: #0f1311;
+  --lg-floor-near: #141a17;
+  --lg-runoff: #18523a;
+  --lg-surface: #1d6644;
+  --lg-line: rgba(255, 255, 255, 0.92);
+  --lg-sheen: rgba(255, 220, 140, 0.16);
+  --lg-net: rgba(235, 240, 235, 0.38);
+  --lg-post: #d9d9d9;
+  --lg-net-shadow: rgba(0, 0, 0, 0.18);
+
+  --lg-side: radial-gradient(circle at 85% 0%, rgba(255, 183, 0, 0.14), transparent 45%),
+    radial-gradient(circle at 0% 100%, rgba(70, 110, 220, 0.14), transparent 50%),
+    linear-gradient(160deg, #25221c, #1a1814 60%, #16171b);
+  --lg-text: #f5f1e8;
+  --lg-muted: rgba(245, 241, 232, 0.58);
+  --lg-label: rgba(245, 241, 232, 0.78);
+  --lg-eyebrow: #ffc23d;
+  --lg-field: rgba(255, 255, 255, 0.07);
+  --lg-field-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 18px rgba(0, 0, 0, 0.22);
+  --lg-field-text: #ffffff;
+  --lg-field-ph: rgba(245, 241, 232, 0.36);
+  --lg-field-icon: rgba(245, 241, 232, 0.5);
+  --lg-btn-shadow: 0 10px 30px rgba(255, 183, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  --lg-sheet-shadow: 0 -12px 30px rgba(0, 0, 0, 0.35);
+}
+
+/* The sign-in screen never scrolls on large screens, so it needs no room kept for a scrollbar (app/glass.css). */
+html:has(.lg-page):not(#_):not(#_) { scrollbar-gutter: auto; }
+
+.lg-page {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* ---- The hall ---- */
+.lg-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--lg-wall);
+  color: var(--lg-hero-text);
+}
+
+.lg-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--lg-glow);
+  pointer-events: none;
+}
+
+.lg-court { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.lg-court .lg-floor-fade { stop-color: var(--lg-floor-far); stop-opacity: 0; }
+.lg-court .lg-floor-far { stop-color: var(--lg-floor-far); }
+.lg-court .lg-floor-near { stop-color: var(--lg-floor-near); }
+.lg-court .lg-sheen { stop-color: var(--lg-sheen); }
+.lg-court .lg-sheen-out { stop-color: transparent; }
+.lg-court .lg-runoff { fill: var(--lg-runoff); }
+.lg-court .lg-surface { fill: var(--lg-surface); }
+.lg-court .lg-line { fill: var(--lg-line); }
+.lg-court .lg-net { fill: none; stroke: var(--lg-net); }
+.lg-court .lg-tape { fill: var(--lg-tape); }
+.lg-court .lg-post { stroke: var(--lg-post); stroke-linecap: round; }
+.lg-court .lg-net-shadow { fill: var(--lg-net-shadow); }
+
+.lg-hero-in { position: relative; z-index: 2; padding: 56px 64px; }
+
+.lg-brand { display: flex; align-items: center; gap: 12px; }
+.lg-brand img { width: 44px; height: 44px; filter: drop-shadow(0 4px 14px rgba(255, 183, 0, 0.45)); }
+.lg-brand b:not(#_) { display: block; color: inherit; font-size: 15px; font-weight: 900; letter-spacing: 0.02em; }
+.lg-brand small:not(#_) { display: block; margin: 0; color: var(--lg-eyebrow); font-size: 10px; font-weight: 700; letter-spacing: 0.2em; }
+
+.lg-headline { max-width: 520px; margin-top: 64px; }
+.lg-headline h2:not(#_) {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(44px, 4.2vw, 60px);
+  font-weight: 900;
+  line-height: 1.03;
+  letter-spacing: -0.03em;
+}
+.lg-headline em {
+  background: linear-gradient(90deg, #ffc23d, #e6a300);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-style: normal;
+}
+.lg-headline p:not(#_) { max-width: 440px; margin: 16px 0 0; color: var(--lg-hero-muted); font-size: 16px; line-height: 1.6; }
+
+.lg-shuttle {
+  position: absolute;
+  z-index: 3;
+  top: 13%;
+  right: 9%;
+  width: clamp(110px, 10.5vw, 150px);
+  rotate: -18deg;
+  filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.35)) drop-shadow(0 0 26px rgba(255, 183, 0, 0.3));
+  animation: lg-float 4.5s ease-in-out infinite;
+}
+
+.lg-trail {
+  position: absolute;
+  z-index: 2;
+  top: 24%;
+  right: 20%;
+  width: min(300px, 38%);
+  height: 190px;
+  border-top: 2px dashed rgba(255, 194, 61, 0.55);
+  border-radius: 50% 50% 0 0;
+  rotate: -14deg;
+}
+
+@keyframes lg-float { 50% { translate: 0 -10px; } }
+@media (prefers-reduced-motion: reduce) { .lg-shuttle { animation: none; } }
+
+/* ---- The form ---- */
+.lg-side {
+  display: grid;
+  place-items: center;
+  padding: 48px;
+  background: var(--lg-side);
+  color: var(--lg-text);
+}
+
+.lg-form { display: grid; gap: 18px; width: min(400px, 100%); }
+.lg-title h1:not(#_) { margin: 6px 0 0; color: var(--lg-text); font-size: 34px; font-weight: 900; letter-spacing: -0.02em; }
+.lg-title p:not(#_) { margin: 6px 0 10px; color: var(--lg-muted); font-size: 14px; line-height: 1.5; }
+.lg-title .lg-eyebrow:not(#_) { margin: 0; color: var(--lg-eyebrow); font-size: 12px; font-weight: 800; letter-spacing: 0.18em; }
+
+.lg-label { display: grid; gap: 8px; color: var(--lg-label); font-size: 13px; font-weight: 700; }
+
+.lg-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 54px;
+  padding: 0 6px 0 16px;
+  border-radius: 14px;
+  background: var(--lg-field);
+  box-shadow: var(--lg-field-shadow);
+  color: var(--lg-field-icon);
+  transition: box-shadow 160ms ease;
+}
+.lg-field > svg { flex: none; }
+.lg-field:focus-within { box-shadow: 0 0 0 2px #ffb700, 0 0 24px rgba(255, 183, 0, 0.22); }
+
+.lg-field input:not(#_):not(#_) {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0 10px 0 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--lg-field-text) !important;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.lg-field input:not(#_):not(#_)::placeholder { color: var(--lg-field-ph); font-weight: 600; }
+
+.lg-reveal:not(#_):not(#_) {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+}
+.lg-reveal:not(#_):not(#_):hover { color: var(--lg-label); }
+.lg-reveal:not(#_):not(#_):focus-visible { outline: 2px solid #ffb700; outline-offset: -2px; }
+
+.lg-remember {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 10px;
+  color: var(--lg-label);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+}
+
+.lg-error:not(#_) { margin: 0; color: var(--club-danger, #d64545); font-size: 13px; font-weight: 600; }
+
+.lg-submit:not(#_):not(#_) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 54px;
+  margin: 0;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffd36b, #e6a300);
+  box-shadow: var(--lg-btn-shadow);
+  color: #1a1305;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: translate 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+.lg-submit:not(#_):not(#_):hover { translate: 0 -1px; }
+.lg-submit:not(#_):not(#_):active { translate: 0 1px; }
+.lg-submit:not(#_):not(#_):disabled { opacity: 0.7; cursor: progress; translate: none; }
+
+.lg-restoring { display: grid; justify-items: center; gap: 16px; color: var(--lg-muted); font-size: 14px; font-weight: 600; text-align: center; }
+.lg-restoring p { margin: 0; }
+.lg-spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent, #ffb700);
+  mask: radial-gradient(circle, transparent 55%, #000 57%);
+  animation: lg-spin 800ms linear infinite;
+}
+@keyframes lg-spin { to { rotate: 360deg; } }
+
+/* ---- Tablets: the headline steps down a little ---- */
+@media (max-width: 1100px) {
+  .lg-hero-in { padding: 44px 40px; }
+  .lg-side { padding: 40px; }
+}
+
+/* ---- Phones: the hall on top, the form as a sheet over it ---- */
+@media (max-width: 760px) {
+  .lg-page { grid-template-columns: 1fr; grid-template-rows: max(360px, 62vw) 1fr; }
+  .lg-hero-in { padding: 22px var(--block-inset, 20px); }
+  .lg-headline { margin-top: 22px; }
+  .lg-headline h2:not(#_) { font-size: 32px; }
+  .lg-headline p:not(#_) { display: none; }
+  .lg-shuttle { top: 11%; right: 7%; width: 84px; }
+  .lg-trail { top: 19%; right: 22%; width: 150px; height: 100px; }
+  .lg-side {
+    position: relative;
+    z-index: 4;
+    align-items: start;
+    margin-top: -28px;
+    padding: 28px var(--block-inset, 20px) 32px;
+    border-radius: 28px 28px 0 0;
+    box-shadow: var(--lg-sheet-shadow);
+  }
+  .lg-side { justify-items: center; }
+  .lg-form { width: min(520px, 100%); }
+  .lg-title h1:not(#_) { font-size: 28px; }
+}

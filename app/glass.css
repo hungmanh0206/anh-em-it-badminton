@@ -256,39 +256,6 @@ body::before {
   background: var(--glass-card) !important;
 }
 
-/* "Ghi nhớ đăng nhập": the system checkbox beside its text, not a full-width field like the inputs above. */
-.login-card:not(#_) .login-remember {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  gap: 10px;
-  color: var(--club-ink-600);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  user-select: none;
-}
-
-.login-card:not(#_) .login-remember input[type="checkbox"]:not(#_) {
-  width: 20px;
-  padding: 0;
-  border: 0 !important;
-  border-radius: 6px !important;
-  background: var(--check-fill) center / 14px 14px no-repeat !important;
-  box-shadow: var(--check-lift);
-}
-
-.login-card:not(#_) .login-remember input[type="checkbox"]:not(#_):checked {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 14px 14px no-repeat,
-    var(--check-on) !important;
-  box-shadow: var(--check-on-lift);
-}
-
-.login-card:not(#_) .login-remember input[type="checkbox"]:not(#_):focus-visible {
-  box-shadow: var(--check-lift), var(--club-focus);
-}
-
 .login-restoring:not(#_) {
   display: grid;
   justify-items: center;

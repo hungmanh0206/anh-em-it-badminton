@@ -64,6 +64,7 @@ import "./ask-club.css";
 import "./predictions.css";
 import "./week-card.css";
 import "./badges.css";
+import "./login.css";
 
 // Lets the fixed bars reach the screen edges; they pad themselves for the notch and home indicator.
 export const viewport: Viewport = { viewportFit: "cover" };
