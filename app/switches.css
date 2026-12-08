@@ -1,0 +1,20 @@
+/* Switches and tab bars sit pressed into the page: the track is a groove (shade along its upper inner edge, a faint
+   light along its lower one) and the active pill or thumb rides raised inside it. Every track uses
+   --bar-switch-shadow and every pill --bar-thumb-shadow (the light / dark switch, the page tabs, Buổi đấu / Điểm tin,
+   the ranking and stats switches), so setting them here changes them all. Loaded last. */
+:root {
+  --bar-switch-shadow: inset 0 2px 4px rgba(130, 85, 10, 0.24), inset 0 1px 1px rgba(130, 85, 10, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.75);
+  --bar-thumb-shadow: 0 1px 2px rgba(120, 80, 10, 0.18), 0 3px 8px rgba(150, 100, 20, 0.22);
+}
+
+:root[data-theme="dark"] {
+  --bar-switch-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  --bar-thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* The grid / list switch (Thành viên, Kho ảnh) is a switch too: the same groove under its gold pill. */
+.photo-view-toggle:not(#_):not(#_):not(#_) {
+  border: 0 !important;
+  background: var(--bar-switch) !important;
+  box-shadow: var(--bar-switch-shadow) !important;
+}
