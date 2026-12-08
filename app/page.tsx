@@ -1824,7 +1824,7 @@ function Draw({ header, scenario, scheduleOpen, members, drawn, allDrawn, drawSe
     return () => window.clearTimeout(timer);
   }, [takenKey]);
   return <section className="panel draw-panel">{header}
-    <div className="panel-head draw-panel-head"><div><h2>Chọn số ngẫu nhiên</h2><SchedulePick scenario={scenario} /></div><span className="mode draw-mode-pill">{modeLabel}</span></div>
+    <div className="panel-head draw-panel-head"><div><h2>Chọn số ngẫu nhiên</h2><SchedulePick scenario={scenario} /></div><span className={`mode draw-mode-pill${isOpenFive ? "" : ` lv-chip lv-${currentUser.level === 1 ? 1 : 2}`}`}>{modeLabel}</span></div>
     <div className="draw-layout">
      <div className="draw-stage">
       <DrawWheel slots={wheelSlots} slotClass={(slot) => drawNumberClass(slot, participantCount, levelTwoFirstSlot)} spinTarget={spinTarget} holding={isHoldingSlot} value={hubValue} label={hubLabel} />
@@ -2176,7 +2176,9 @@ function MatchDetails({ sessionId, matchNo, score, played, teamA, teamB, namesBy
 // Which schedule from the library this session uses, under the heading of steps 2 and 3.
 function SchedulePick({ scenario }: { scenario?: ScheduleScenario | null }) {
   if (!scenario) return null;
-  return <p className="schedule-pick">Lịch áp dụng: <b>{scenario.title}</b> · {scenario.subtitle}</p>;
+  // "8 người · 4 Level 1 + 4 Level 2": each "N Level x" in its level's colour.
+  const parts = scenario.title.split(/(\d+ Level [12])/);
+  return <p className="schedule-pick">Lịch áp dụng: <b>{parts.map((part, index) => /Level [12]$/.test(part) ? <span key={index} className={`lv-text lv-${part.endsWith("1") ? 1 : 2}`}>{part}</span> : part)}</b> · {scenario.subtitle}</p>;
 }
 function Match({ match, i, namesBySlot }: { match: ScheduleMatch; i: number; namesBySlot?: Record<number, string> }) { const open = match.type === "MỞ"; return <article className="match schedule-match-card"><div className="match-top"><b><small>TRẬN </small>{String(i + 1).padStart(2, "0")}</b></div><div className="teams"><TeamPair team={match.teamA} namesBySlot={namesBySlot} open={open} /><strong>VS</strong><TeamPair team={match.teamB} namesBySlot={namesBySlot} open={open} /></div></article>; }
 // Lịch thi đấu: every match in one list, each row showing both teams and the saved score (green for the winners, red
@@ -2513,6 +2515,7 @@ const loadCanvasImage = (src: string) => new Promise<HTMLImageElement | null>((r
 const bodyFont = `"Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif`;
 const numberFont = `"JetBrains Mono", ui-monospace, monospace`;
 const headingFont = `"Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+// Level colours in the saved images follow app/levels.css: Level 1 purple, Level 2 blue.
 const imagePalette = () => (document.documentElement.dataset.theme === "dark" ? {
   page: ["#241d13", "#18150f", "#120f0b"], glow: "255, 170, 0", glowAlpha: 0.22,
   eyebrow: "#ffc83d", title: "#fffaf0", card: "#24211b", cardShadow: "rgba(0, 0, 0, 0.4)", head: "#2d2920",
@@ -2521,7 +2524,7 @@ const imagePalette = () => (document.documentElement.dataset.theme === "dark" ? 
   cell: "#e6e0d4", positive: "#62dfa6", negative: "#ff978c", elo: "#ddd3bc", emptySlot: "rgba(255, 255, 255, 0.24)",
   avatarShadow: "rgba(0, 0, 0, 0.4)", blankBack: "#3a352b", blankShape: "#8a8274", tintAlpha: 0.2,
   podium: [{ tint: "255, 183, 0", edge: "#ffb700", points: "#ffc83d" }, { tint: "150, 165, 190", edge: "#a3adbd", points: "#cdd6e4" }, { tint: "206, 126, 68", edge: "#cd8a52", points: "#eeaf80" }],
-  levels: [{ tint: "59, 130, 246", edge: "#3b82f6", points: "#93c5fd" }, { tint: "34, 197, 94", edge: "#22c55e", points: "#86efac" }],
+  levels: [{ tint: "167, 139, 250", edge: "#a78bfa", points: "#c4b5fd" }, { tint: "96, 165, 250", edge: "#60a5fa", points: "#93c5fd" }],
 } : {
   page: ["#fffdf8", "#faf8f3", "#f7f3ea"], glow: "255, 183, 0", glowAlpha: 0.14,
   eyebrow: "#b67500", title: "#17140f", card: "#ffffff", cardShadow: "rgba(35, 28, 18, 0.06)", head: "#faf7f0",
@@ -2530,7 +2533,7 @@ const imagePalette = () => (document.documentElement.dataset.theme === "dark" ? 
   cell: "#3d3528", positive: "#1f8a5b", negative: "#c2413b", elo: "#6b5a3a", emptySlot: "rgba(61, 53, 40, 0.22)",
   avatarShadow: "rgba(35, 28, 18, 0.12)", blankBack: "#ece7dd", blankShape: "#a79f92", tintAlpha: 0.13,
   podium: [{ tint: "255, 183, 0", edge: "#ffb700", points: "#b87900" }, { tint: "126, 138, 160", edge: "#a3adbd", points: "#5d6878" }, { tint: "196, 116, 58", edge: "#cd8a52", points: "#a85a24" }],
-  levels: [{ tint: "59, 130, 246", edge: "#3b82f6", points: "#1d4ed8" }, { tint: "34, 197, 94", edge: "#22c55e", points: "#15803d" }],
+  levels: [{ tint: "124, 58, 237", edge: "#8b5cf6", points: "#7c3aed" }, { tint: "37, 99, 235", edge: "#3b82f6", points: "#2563eb" }],
 });
 type ImagePalette = ReturnType<typeof imagePalette>;
 async function loadImageFonts() {
