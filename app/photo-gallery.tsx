@@ -395,10 +395,10 @@ function PhotoListRow({ photo, canManage, onOpen, onRename, onDelete }: { photo:
     {canManage && <div className="photo-list-actions">
       {/* Icon buttons, like the score row's edit and clear (see photos.css). */}
       <button type="button" className="photo-action-btn photo-icon-btn" onClick={onRename} title="Đổi tên" aria-label={`Đổi tên ảnh ${photo.name}`}>
-        <span className="photo-action-icon photo-action-rename" aria-hidden="true" />
+        <svg className="photo-action-icon photo-action-rename" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4.2L19.1 9.1a2.9 2.9 0 0 0-4.2-4.2L4 15.8V20Z" /><path d="m13.4 6.4 4.2 4.2" /></svg>
       </button>
       <button type="button" className="photo-action-btn photo-icon-btn photo-action-danger" onClick={onDelete} title="Xóa" aria-label={`Xóa ảnh ${photo.name}`}>
-        <span className="photo-action-icon photo-action-delete" aria-hidden="true" />
+        <svg className="photo-action-icon photo-action-delete" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16" /><path d="M9.5 7V4.8c0-.4.4-.8.8-.8h3.4c.4 0 .8.4.8.8V7" /><path d="m6.2 7 .9 12.1c.1.9.8 1.6 1.7 1.6h6.4c.9 0 1.6-.7 1.7-1.6L17.8 7" /><path d="M10.2 11v6M13.8 11v6" /></svg>
       </button>
     </div>}
   </li>;

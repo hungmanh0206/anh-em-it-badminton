@@ -2769,15 +2769,6 @@
 :root[data-theme="dark"] .photo-list-actions .photo-icon-btn:not(#_) {
     border-radius: 11px
 }
-:root[data-theme="dark"] .photo-action-icon {
-    background: center / contain no-repeat
-}
-:root[data-theme="dark"] .photo-action-rename {
-    background-image: url("/app-icons/rename.png")
-}
-:root[data-theme="dark"] .photo-action-delete {
-    background-image: url("/app-icons/score-clear.png")
-}
 :root[data-theme="dark"] .photo-list-error {
     color: hsla(3, 59%, 74%, 1)
 }

@@ -932,22 +932,16 @@
   border-radius: 11px;
 }
 
+/* Drawn line icons in the theme's colours (gold-brown edit, red bin), not pictures. */
 .photo-action-icon {
   display: block;
   width: 18px;
   height: 18px;
-  background: center / contain no-repeat;
 }
 
-.photo-action-rename {
-  width: 20px;
-  height: 20px;
-  background-image: url("/app-icons/rename.png");
-}
-
-.photo-action-delete {
-  background-image: url("/app-icons/score-clear.png");
-}
+.photo-action-rename { color: var(--photo-icon-edit, #8a5a00); }
+.photo-action-delete { color: var(--photo-icon-delete, #c23b3b); }
+:root[data-theme="dark"] { --photo-icon-edit: #ffd36b; --photo-icon-delete: #f19a9a; }
 
 .photo-list-error {
   margin: 0 25px 10px;
