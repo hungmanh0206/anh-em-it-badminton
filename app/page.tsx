@@ -3250,13 +3250,13 @@ async function uploadCardArt(username: string, blob: Blob) {
 }
 
 // One of a member's two pictures on Sửa / Thêm thành viên: its preview, its name, and change / remove.
-function MemberPhotoTile({ kind, url, initials, color, canRemove, error, onPick, onRemove }: { kind: "avatar" | "card"; url: string | null; initials: string; color: string; canRemove: boolean; error: string; onPick: (file?: File) => void; onRemove: () => void }) {
+function MemberPhotoTile({ kind, url, canRemove, error, onPick, onRemove }: { kind: "avatar" | "card"; url: string | null; canRemove: boolean; error: string; onPick: (file?: File) => void; onRemove: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   return <div className="mq-tile">
     <div className={"mq-prev" + (kind === "card" ? " mq-prev-card" : "")}>
-      {kind === "avatar"
-        ? url ? <img className="mq-prev-ava" src={url} alt="" /> : <span className="mq-prev-ava mq-prev-ini" style={{ background: color }}>{initials}</span>
-        : url ? <img src={url} alt="" /> : <span className="mq-prev-empty">Chưa có ảnh</span>}
+      {url
+        ? <img className={kind === "avatar" ? "mq-prev-ava" : undefined} src={url} alt="" />
+        : <span className={"field-empty-icon " + (kind === "avatar" ? "avatar-empty mq-empty-ava" : "photo-empty mq-empty-card")} aria-hidden="true" />}
     </div>
     <div className="mq-tile-text">
       <b>{kind === "avatar" ? "Ảnh đại diện" : "Ảnh ăn mừng"}</b>
@@ -3345,10 +3345,10 @@ function MemberFormPage({ member, onBack, onSaved, onDelete, onRoleUpdated, onAv
     <div><button type="button" className="st-back" onClick={onBack}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>Thành viên</button></div>
     <form className="panel mq-card" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <div className="mq-sec mq-who">
-        {avatarUrl ? <img className="mq-ava" src={avatarUrl} alt="" /> : <span className="mq-ava" style={{ background: color }}>{initials}</span>}
+        {avatarUrl ? <img className="mq-ava" src={avatarUrl} alt="" /> : member ? <span className="mq-ava" style={{ background: color }}>{initials}</span> : <span className="field-empty-icon avatar-empty mq-ava mq-ava-empty" aria-hidden="true" />}
         <div className="mq-who-text">
           <h2>{name.trim() || member?.name || "Thành viên mới"}{member && <span className="mq-tag">Level {liveLevelOf(member)}</span>}</h2>
-          <p>{member ? `@${member.username} · ${memberRoleLabel(currentRole)}` : "Thành viên mới"}</p>
+          <p>{member ? `@${member.username} · ${memberRoleLabel(currentRole)}` : username ? `@${username}` : "Nhập tên để tạo tên đăng nhập"}</p>
         </div>
       </div>
       <div className="mq-sec mq-fields">
@@ -3360,10 +3360,10 @@ function MemberFormPage({ member, onBack, onSaved, onDelete, onRoleUpdated, onAv
         <label className="mq-f mq-pass"><span>{adding ? "Mật khẩu" : "Mật khẩu mới"}</span><PasswordField value={password} onChange={setPassword} placeholder={adding ? `Ít nhất ${MEMBER_PASSWORD_MIN} ký tự` : "Để trống nếu giữ nguyên"} /></label>
       </div>
       <div className="mq-sec"><div className="mq-media">
-        <MemberPhotoTile kind="avatar" url={avatarUrl} initials={initials} color={color} canRemove={Boolean(photo.picked) || Boolean(savedAvatar)} error={photo.error}
+        <MemberPhotoTile kind="avatar" url={avatarUrl} canRemove={Boolean(photo.picked) || Boolean(savedAvatar)} error={photo.error}
           onPick={(file) => void photo.pick(file).then((ok) => { if (ok) setAvatarRemoved(false); })}
           onRemove={() => { photo.reset(); setAvatarRemoved(Boolean(member && memberAvatars.has(member.username))); }} />
-        <MemberPhotoTile kind="card" url={cardUrl} initials={initials} color={color} canRemove={Boolean(card.picked) || Boolean(savedCard)} error={card.error}
+        <MemberPhotoTile kind="card" url={cardUrl} canRemove={Boolean(card.picked) || Boolean(savedCard)} error={card.error}
           onPick={(file) => void card.pick(file).then((ok) => { if (ok) setCardRemoved(false); })}
           onRemove={() => { card.reset(); setCardRemoved(Boolean(member && cardArtUrl(member.username))); }} />
       </div></div>
@@ -3373,7 +3373,7 @@ function MemberFormPage({ member, onBack, onSaved, onDelete, onRoleUpdated, onAv
           {member && currentRole === "member" && <button type="button" className="mq-del" onClick={() => onDelete(member)} disabled={busy}>Xóa thành viên</button>}
           <span className="gap" />
           <button type="button" className="soft-btn" onClick={onBack} disabled={busy}>Hủy</button>
-          <button type="submit" className="primary" disabled={busy}>{busy ? (adding ? "Đang thêm…" : "Đang lưu…") : adding ? "Thêm thành viên" : "Lưu"}</button>
+          <button type="submit" className="primary" disabled={busy}>{busy ? "Đang lưu…" : "Lưu"}</button>
         </div>
       </div>
     </form>
