@@ -92,7 +92,7 @@ type AppDataCachePayload = RankingCachePayload & {
   historySessions: HistorySession[];
   monthCloseStatus: MonthCloseStatus | null;
 };
-type Screen = "home" | "members" | "rules" | "schedules" | "ranking" | "elo" | "stats" | "hall" | "history" | "photos" | "member";
+type Screen = "home" | "members" | "rules" | "schedules" | "ranking" | "elo" | "stats" | "hall" | "history" | "photos" | "member" | "memberEdit" | "memberAdd";
 type SessionStatus = "draft" | "checked_in" | "drawn" | "scheduled" | "completed";
 type AttendanceRow = { choice: "pending" | "attending" | "absent"; drawn_number: number | null; level_at_time?: "1" | "2" | number | string | null; profiles: SupabaseProfile | SupabaseProfile[] | null };
 type HomeSessionPayload = { inactive?: boolean; sessionId?: string | null; sessionDate?: string; status?: SessionStatus; attendances?: AttendanceRow[]; needsReset?: boolean; drawsReassigned?: boolean; scheduleCleared?: boolean; error?: string };
@@ -153,6 +153,8 @@ const screenTitles: Record<Screen, string> = {
   hall: "Bảng vàng thành tích",
   history: "Lịch sử thi đấu",
   photos: "Kho ảnh",
+  memberEdit: "Sửa thành viên",
+  memberAdd: "Thêm thành viên",
 };
 const screenKeys = Object.keys(screenTitles) as Screen[];
 // The month filter lists every month from here on; May and June 2026 stay hidden as before.
@@ -1527,7 +1529,7 @@ export default function Home() {
       pointerDownTarget = null;
       if (!(target instanceof Element)) return;
       if (!target.closest(".topbar-profile, .member-profile-popover")) setShowProfileCard(false);
-      if (target.closest(".modal-backdrop") && !target.closest(".checkin-modal, .confirm-modal, .history-detail, .member-editor, .member-detail-modal, .elo-guide-modal, .photo-sheet, .photo-preview, .photo-confirm-backdrop, .match-modal, .cal-modal, .ask-modal")) {
+      if (target.closest(".modal-backdrop") && !target.closest(".checkin-modal, .confirm-modal, .history-detail, .member-editor, .mq-confirm, .member-detail-modal, .elo-guide-modal, .photo-sheet, .photo-preview, .photo-confirm-backdrop, .match-modal, .cal-modal, .ask-modal")) {
         (document.querySelector(".presence:not(.presence-leaving) .modal-backdrop .modal-close") as HTMLButtonElement | null)?.click();
       }
     };
@@ -1538,6 +1540,23 @@ export default function Home() {
       document.removeEventListener("click", closeOutside);
     };
   }, [activeUser]);
+  // Sửa / Thêm thành viên are pages of their own (Back returns to the list); the member being edited is remembered
+  // so a reload on that page keeps it.
+  const [editMemberUsername, setEditMemberUsername] = useState<string | null>(() => { try { return typeof window === "undefined" ? null : localStorage.getItem("aemit-edit-member"); } catch { return null; } });
+  const editMember = members.find((member) => member.username === editMemberUsername) ?? null;
+  const [deletingMember, setDeletingMember] = useState<Member | null>(null);
+  const [memberNotice, setMemberNotice] = useState("");
+  const showMemberNotice = (notice: string) => setMemberNotice(notice);
+  // Only an admin edits or adds members; anyone else who lands on those pages goes to the list.
+  useEffect(() => {
+    if (!activeUser || (screen !== "memberEdit" && screen !== "memberAdd") || effectiveRole(activeUser.role) === "admin") return;
+    window.queueMicrotask(() => setScreen("members"));
+  }, [activeUser, screen]);
+  useEffect(() => {
+    if (!memberNotice) return;
+    const timer = window.setTimeout(() => setMemberNotice(""), 6000);
+    return () => window.clearTimeout(timer);
+  }, [memberNotice]);
   if (!activeUser && authRestoring) return <LoginRestoring />;
   if (!activeUser) return <Login onLogin={signIn} error={loginError} />;
   const currentUser = members.find((member) => member.username === activeUser.username) ?? activeUser;
@@ -1557,11 +1576,20 @@ export default function Home() {
   const eloByName = Object.fromEntries(members.flatMap((member) => { const row = eloRows.find((item) => item.username === member.username); return row ? [[member.name, row.eloRating]] : []; }));
   const profileElo = eloRows.find((row) => row.username === currentUser.username || row.name === currentUser.name) ?? null;
   const champion = championRankingRows[0];
-  const activeGroup = navGroups.find((group) => group.screens.some((item) => item.screen === screen)) ?? (screen === "member" ? navGroups.find((group) => group.key === "members") : undefined);
+  const activeGroup = navGroups.find((group) => group.screens.some((item) => item.screen === screen)) ?? (screen === "member" || screen === "memberEdit" || screen === "memberAdd" ? navGroups.find((group) => group.key === "members") : undefined);
   const openScreen = (next: Screen) => {
     window.scrollTo({ top: 0, behavior: "instant" });
     setScreen(next);
     if (next === "ranking") setRankingMonth(ENABLE_TEST_FLOW ? sessionMonthLabel : currentMonthLabel);
+  };
+  const openMemberEditor = (username: string) => {
+    setEditMemberUsername(username);
+    try { localStorage.setItem("aemit-edit-member", username); } catch { /* the page still opens */ }
+    openScreen("memberEdit");
+  };
+  const backToMembers = () => {
+    if ((window.history.state as { from?: string } | null)?.from === "members") window.history.back();
+    else openScreen("members");
   };
   const openMemberStats = (username: string) => {
     setStatsMember(username);
@@ -1593,7 +1621,7 @@ export default function Home() {
         </div>
       </div>
       <nav ref={navRef} className="topbar-nav" aria-label="Các mục">
-        {navGroups.map((group) => <button key={group.key} className={group === activeGroup ? "active" : ""} aria-current={group === activeGroup ? "page" : undefined} onClick={() => { if (group !== activeGroup) openScreen(group.screens[0].screen); }}><AppIcon name={group.icon} /><span>{group.label}</span></button>)}
+        {navGroups.map((group) => <button key={group.key} className={group === activeGroup ? "active" : ""} aria-current={group === activeGroup ? "page" : undefined} onClick={() => { if (group !== activeGroup || screen !== group.screens[0].screen) openScreen(group.screens[0].screen); }}><AppIcon name={group.icon} /><span>{group.label}</span></button>)}
         <i className="slide-indicator" aria-hidden="true" />
       </nav>
     </div>
@@ -1603,7 +1631,12 @@ export default function Home() {
     <section className="content">
       <header><div className="title-group"><div><h1>{screen === "members" && !isAdmin ? "Thành viên" : screenTitles[screen]}</h1></div>{screen === "home" && <button type="button" className="title-date" onClick={() => setCalendarOpen(true)} aria-haspopup="dialog" aria-label={`${currentDateLabel}, mở lịch CLB`}><AppIcon name="schedule" />{currentDateLabel}</button>}</div></header>
       {activeGroup && activeGroup.screens.length > 1 && <div ref={tabsRef} key={activeGroup.key} className="page-tabs" aria-label={activeGroup.label}>{activeGroup.screens.map((item) => <button key={item.screen} className={screen === item.screen ? "active" : ""} aria-current={screen === item.screen ? "page" : undefined} onClick={() => openScreen(item.screen)}>{item.label}</button>)}<i className="slide-indicator" aria-hidden="true" /></div>}
-      <div className="screen-view" key={screen}>{screen === "members" ? <Members canManage={isAdmin} members={members} onOpenMember={openMemberStats} onAvatarUpdated={(username, avatarUrl) => { if (avatarUrl) memberAvatars.set(username, avatarUrl); else memberAvatars.delete(username); removeBrowserCache(memberAvatarsCacheKey); setAvatarRevision((revision) => revision + 1); }} onCardArtUpdated={(username, cardUrl) => { memberCardArt.set(username, cardUrl); setAvatarRevision((revision) => revision + 1); }} onRoleUpdated={(username, role) => setMembers((previous) => previous.map((member) => member.username === username ? { ...member, role } : member))} /> : screen === "rules" ? <Rules members={members} /> : screen === "hall" ? <HallOfFame entries={hallOfFame} onOpenMonth={openRankingMonth} members={members} /> : screen === "schedules" ? <ScheduleLibrary scenarios={scheduleScenarios} members={members} /> : screen === "ranking" ? <Ranking month={rankingMonth} rows={rankingRows} form={rankingFormByUsername} elo={Object.fromEntries(eloRows.map((row) => [row.username, row.eloRating]))} onMonthChange={(month) => { setMonthCloseNotice(""); setRankingMonth(month); }} monthOptions={rankingMonthOptions} isAdmin={isAdmin} closeStatus={monthCloseStatus} closeNotice={monthCloseNotice} closingMonth={closingMonth} onCloseMonth={closeRankingMonth} /> : screen === "stats" ? <StatsScreen data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "member" ? <MemberStatsPage key={statsMember ?? ""} data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} memberId={statsMemberId} backLabel={memberBack === "stats" ? "Thống kê" : "Thành viên"} onBack={() => { const target = memberBack === "member" ? "members" : memberBack; if ((window.history.state as { from?: string } | null)?.from === target) window.history.back(); else openScreen(target); }} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "elo" ? <EloRanking rows={eloRows} status={eloStatus} /> : screen === "history" ? <History sessions={historySessions} currentMonth={currentMonthLabel} /> : screen === "photos" ? <PhotoGallery /> : <>
+      <div className="screen-view" key={screen}>{screen === "memberEdit" || screen === "memberAdd" ? (isAdmin && (screen === "memberAdd" || editMember) ? <MemberFormPage key={screen === "memberEdit" ? editMember?.username : "new"} member={screen === "memberEdit" ? editMember ?? null : null} onBack={backToMembers} onDelete={setDeletingMember}
+        onSaved={({ reload, notice }) => { if (reload) { window.history.replaceState(null, "", "#members"); window.location.reload(); return; } showMemberNotice(notice ?? ""); backToMembers(); }}
+        onRoleUpdated={(username, role) => setMembers((previous) => previous.map((member) => member.username === username ? { ...member, role } : member))}
+        onAvatarUpdated={(username, avatarUrl) => { if (avatarUrl) memberAvatars.set(username, avatarUrl); else memberAvatars.delete(username); removeBrowserCache(memberAvatarsCacheKey); setAvatarRevision((revision) => revision + 1); }}
+        onCardArtUpdated={(username, cardUrl) => { memberCardArt.set(username, cardUrl); setAvatarRevision((revision) => revision + 1); }} /> : null)
+        : screen === "members" ? <Members canManage={isAdmin} members={members} onOpenMember={openMemberStats} onEdit={openMemberEditor} onAdd={() => openScreen("memberAdd")} notice={memberNotice} /> : screen === "rules" ? <Rules members={members} /> : screen === "hall" ? <HallOfFame entries={hallOfFame} onOpenMonth={openRankingMonth} members={members} /> : screen === "schedules" ? <ScheduleLibrary scenarios={scheduleScenarios} members={members} /> : screen === "ranking" ? <Ranking month={rankingMonth} rows={rankingRows} form={rankingFormByUsername} elo={Object.fromEntries(eloRows.map((row) => [row.username, row.eloRating]))} onMonthChange={(month) => { setMonthCloseNotice(""); setRankingMonth(month); }} monthOptions={rankingMonthOptions} isAdmin={isAdmin} closeStatus={monthCloseStatus} closeNotice={monthCloseNotice} closingMonth={closingMonth} onCloseMonth={closeRankingMonth} /> : screen === "stats" ? <StatsScreen data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "member" ? <MemberStatsPage key={statsMember ?? ""} data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} memberId={statsMemberId} backLabel={memberBack === "stats" ? "Thống kê" : "Thành viên"} onBack={() => { const target = memberBack === "member" ? "members" : memberBack; if ((window.history.state as { from?: string } | null)?.from === target) window.history.back(); else openScreen(target); }} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "elo" ? <EloRanking rows={eloRows} status={eloStatus} /> : screen === "history" ? <History sessions={historySessions} currentMonth={currentMonthLabel} /> : screen === "photos" ? <PhotoGallery /> : <>
         <div ref={homeTabsRef} className="page-tabs home-tabs" role="tablist" aria-label="Trang chủ">
           {([["session", "Buổi đấu"], ["news", "Điểm tin"]] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={homeTab === key} className={homeTab === key ? "active" : ""} onClick={() => { setHomeTab(key); localStorage.setItem(homeTabStorageKey, key); }}>{label}</button>)}
           <i className="slide-indicator" aria-hidden="true" />
@@ -1653,6 +1686,7 @@ export default function Home() {
         <span>© {now.getFullYear()}</span>
       </footer>
     </section>
+    <Presence show={isAdmin && Boolean(deletingMember)}>{isAdmin && deletingMember && <DeleteMemberModal member={deletingMember} onCancel={() => setDeletingMember(null)} onDeleted={() => { window.history.replaceState(null, "", "#members"); window.location.reload(); }} />}</Presence>
     <Presence show={Boolean(showCheckin)}>{showCheckin && <CheckinModal member={activeUser} onAnswer={(attending) => { closeCheckinPopup(); if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} onSkip={dismissCheckinPopupToAttendance} />}</Presence>
     <Presence show={Boolean(confirmation)}>{confirmation && <ConfirmActionModal title={confirmation.title} message={confirmation.message} onCancel={() => setConfirmation(null)} onConfirm={async () => { await confirmation.action(); setConfirmation(null); }} />}</Presence>
     <Presence show={celebrating && Boolean(champion)}>{champion && <ChampionCelebration name={champion.name} crown={<AppIcon name="crown" />} avatar={<div className={avatarClassName("avatar", champion)} style={avatarStyle(champion)}>{champion.initials}</div>} runnersUp={championRankingRows.slice(1, 3).map((row, index) => ({ rank: index + 2, name: row.name, avatar: <div className={avatarClassName("avatar", row)} style={avatarStyle(row)}>{row.initials}</div> }))} onClose={closeCelebration} />}</Presence>
@@ -3133,7 +3167,6 @@ function PasswordField({ value, onChange, placeholder, autoFocus }: { value: str
   </span>;
 }
 
-// Admin: create a member. The name doubles as the login (accents and spaces removed).
 // A photo chosen for a member: cropped round, kept here until the form is saved.
 function useAvatarPicker() {
   const [picked, setPicked] = useState<{ blob: Blob; preview: string } | null>(null);
@@ -3178,67 +3211,214 @@ function useCardArtPicker() {
   return { picked, error, pick, reset };
 }
 
-function CardArtField({ url, canRemove, error, onPick, onRemove }: { url: string | null; canRemove: boolean; error: string; onPick: (file?: File) => void; onRemove: () => void }) {
+// Admin requests from the member pages, sent with the signed-in admin's token.
+async function adminPost(path: string, body: Record<string, unknown>, fallbackError: string) {
+  if (!supabase) throw new Error("Chưa kết nối Supabase.");
+  const { data: { session } } = await supabase.auth.getSession();
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) },
+    body: JSON.stringify(body),
+  });
+  const payload = await response.json().catch(() => ({ error: fallbackError })) as { error?: string };
+  if (!response.ok) throw new Error(payload.error || fallbackError);
+  return payload as Record<string, unknown>;
+}
+// Direct browser -> Cloudinary upload of an avatar or a celebration picture; returns Cloudinary's address.
+async function uploadToCloudinary(username: string, blob: Blob, kind: "avatar" | "card") {
+  const signed = await adminPost("/api/member-avatar/sign", { username, kind }, "Không thể tải ảnh lên.") as Record<string, string>;
+  const form = new FormData();
+  form.append("file", blob, "avatar.png");
+  form.append("api_key", signed.apiKey);
+  for (const field of ["signature", "folder", "public_id", "overwrite", "invalidate", "allowed_formats", "timestamp"]) form.append(field, String(signed[field]));
+  const response = await fetch(signed.uploadUrl, { method: "POST", body: form }).catch(() => null);
+  if (!response) throw new Error("Mất kết nối khi tải ảnh lên Cloudinary.");
+  const result = await response.json().catch(() => null) as { secure_url?: string; error?: { message?: string } } | null;
+  if (!response.ok || !result?.secure_url) throw new Error(result?.error?.message ? `Cloudinary: ${result.error.message}` : "Cloudinary từ chối ảnh.");
+  return result.secure_url;
+}
+// Then the profile keeps the delivery URL.
+async function uploadAvatar(username: string, blob: Blob) {
+  const avatarUrl = await uploadToCloudinary(username, blob, "avatar");
+  await adminPost("/api/member-avatar", { username, avatarUrl }, "Không thể lưu ảnh đại diện.");
+  return avatarUrl;
+}
+async function uploadCardArt(username: string, blob: Blob) {
+  const uploaded = await uploadToCloudinary(username, blob, "card");
+  const saved = await adminPost("/api/member-card", { username, cardUrl: uploaded }, "Không thể lưu ảnh ăn mừng.") as { cardUrl?: string | null };
+  return saved.cardUrl ?? null;
+}
+
+// One of a member's two pictures on Sửa / Thêm thành viên: its preview, its name, and change / remove.
+function MemberPhotoTile({ kind, url, initials, color, canRemove, error, onPick, onRemove }: { kind: "avatar" | "card"; url: string | null; initials: string; color: string; canRemove: boolean; error: string; onPick: (file?: File) => void; onRemove: () => void }) {
   const input = useRef<HTMLInputElement>(null);
-  return <div className="member-avatar-field member-card-field">
-    <div className={"member-card-preview" + (url ? "" : " is-empty")}>{url ? <img src={url} alt="" /> : <span className="field-empty-icon photo-empty" aria-hidden="true" />}</div>
-    <div className="member-avatar-copy"><b>Ảnh ăn mừng</b><div className="member-avatar-actions"><button type="button" className="soft-btn" onClick={() => input.current?.click()}>{url ? "Đổi ảnh" : "Chọn ảnh"}</button>{canRemove && <button type="button" className="soft-btn member-avatar-remove" onClick={onRemove}>Xóa ảnh</button>}</div>{error && <small className="member-editor-error">{error}</small>}</div>
-    <input ref={input} type="file" accept="image/png,image/webp,image/*" hidden onChange={(event) => { onPick(event.target.files?.[0]); event.target.value = ""; }} />
+  return <div className="mq-tile">
+    <div className={"mq-prev" + (kind === "card" ? " mq-prev-card" : "")}>
+      {kind === "avatar"
+        ? url ? <img className="mq-prev-ava" src={url} alt="" /> : <span className="mq-prev-ava mq-prev-ini" style={{ background: color }}>{initials}</span>
+        : url ? <img src={url} alt="" /> : <span className="mq-prev-empty">Chưa có ảnh</span>}
+    </div>
+    <div className="mq-tile-text">
+      <b>{kind === "avatar" ? "Ảnh đại diện" : "Ảnh ăn mừng"}</b>
+      <small>{kind === "avatar" ? "Cắt tròn, hiện ở mọi nơi" : "PNG nền trong suốt, hiện trên thẻ thành viên và khi vô địch"}</small>
+      {error && <small className="mq-error">{error}</small>}
+    </div>
+    <div className="mq-tile-btns">
+      <button type="button" className="soft-btn" onClick={() => input.current?.click()}>{url ? "Đổi ảnh" : "Chọn ảnh"}</button>
+      {canRemove && <button type="button" className="mq-link" onClick={onRemove}>Xóa</button>}
+    </div>
+    <input ref={input} type="file" accept={kind === "card" ? "image/png,image/webp,image/*" : "image/*"} hidden onChange={(event) => { onPick(event.target.files?.[0]); event.target.value = ""; }} />
   </div>;
 }
 
-function AvatarField({ url, initials, canRemove, error, onPick, onRemove }: { url: string | null; initials: string; canRemove: boolean; error: string; onPick: (file?: File) => void; onRemove: () => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  return <div className="member-avatar-field">
-    {url ? <div className="avatar avatar-art" style={{ "--avatar-image": `url("${url}")` } as CSSProperties}>{initials}</div> : <span className="field-empty-icon avatar-empty" aria-hidden="true" />}
-    <div className="member-avatar-copy"><b>Ảnh đại diện</b><div className="member-avatar-actions"><button type="button" className="soft-btn" onClick={() => input.current?.click()}>{url ? "Đổi ảnh" : "Chọn ảnh"}</button>{canRemove && <button type="button" className="soft-btn member-avatar-remove" onClick={onRemove}>Xóa ảnh</button>}</div>{error && <small className="member-editor-error">{error}</small>}</div>
-    <input ref={input} type="file" accept="image/*" hidden onChange={(event) => { onPick(event.target.files?.[0]); event.target.value = ""; }} />
-  </div>;
-}
+type MemberSaved = { reload: boolean; notice?: string };
 
-function AddMemberModal({ onClose, onCreate }: { onClose: () => void; onCreate: (values: { name: string; role: "member" | "sub-admin"; password: string; avatar?: Blob; card?: Blob }) => Promise<void> }) {
-  const [name, setName] = useState("");
-  const [role, setRole] = useState<"member" | "sub-admin">("member");
+// Sửa thành viên (with `member`) and Thêm thành viên (without): one card with who it is, the details, the two
+// pictures and the actions. Styles: app/member-form.css (classes start "mq-").
+function MemberFormPage({ member, onBack, onSaved, onDelete, onRoleUpdated, onAvatarUpdated, onCardArtUpdated }: {
+  member: Member | null;
+  onBack: () => void;
+  onSaved: (result: MemberSaved) => void;
+  onDelete: (member: Member) => void;
+  onRoleUpdated: (username: string, role: MemberRole) => void;
+  onAvatarUpdated: (username: string, avatarUrl: string | null) => void;
+  onCardArtUpdated: (username: string, cardUrl: string | null) => void;
+}) {
+  const adding = !member;
+  const [name, setName] = useState(member?.name ?? "");
+  const currentRole = member ? effectiveRole(member.role) : "member";
+  const roleLocked = Boolean(member) && (currentRole === "admin" || member?.username === "manh");
+  const [role, setRole] = useState<"member" | "sub-admin">(currentRole === "sub-admin" ? "sub-admin" : "member");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const photo = useAvatarPicker();
   const card = useCardArtPicker();
-  const username = usernameFromName(name);
+  const [avatarRemoved, setAvatarRemoved] = useState(false);
+  const [cardRemoved, setCardRemoved] = useState(false);
+  const username = member?.username ?? usernameFromName(name);
+  const savedAvatar = member && !avatarRemoved ? avatarImageUrl(member.username) : null;
+  const savedCard = member && !cardRemoved ? cardArtUrl(member.username) : null;
+  const avatarUrl = photo.picked?.preview ?? savedAvatar;
+  const cardUrl = card.picked?.preview ?? savedCard;
+  const color = member?.color || "#2f9c9f";
+  const initials = memberInitials(name || member?.name || "?");
+
   const submit = async () => {
-    if (name.trim().length < 2 || username.length < 2) return setError("Nhập tên thành viên (ít nhất 2 ký tự).");
-    if (password.length < MEMBER_PASSWORD_MIN) return setError(`Mật khẩu cần ít nhất ${MEMBER_PASSWORD_MIN} ký tự.`);
+    const trimmed = name.trim();
+    if (trimmed.length < 2 || username.length < 2) return setError("Nhập tên thành viên (ít nhất 2 ký tự).");
+    if ((adding || password) && password.length < MEMBER_PASSWORD_MIN) return setError(`Mật khẩu ${adding ? "" : "mới "}cần ít nhất ${MEMBER_PASSWORD_MIN} ký tự.`);
     setBusy(true);
     setError("");
     try {
-      await onCreate({ name: name.trim(), role, password, avatar: photo.picked?.blob, card: card.picked?.blob });
-    } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Không thể thêm thành viên.");
+      if (!member) {
+        const created = await adminPost("/api/member-create", { name: trimmed, role, password }, "Không thể thêm thành viên.") as { username?: string };
+        const createdUsername = created.username ?? username;
+        // The member exists from here on, so a failed picture only needs another try from Sửa thành viên.
+        const failed: string[] = [];
+        if (photo.picked) await uploadAvatar(createdUsername, photo.picked.blob).catch(() => failed.push("ảnh đại diện"));
+        if (card.picked) await uploadCardArt(createdUsername, card.picked.blob).catch(() => failed.push("ảnh ăn mừng"));
+        onSaved({ reload: true, notice: failed.length ? `Đã thêm ${trimmed}, nhưng chưa tải được ${failed.join(" và ")}. Thử lại ở Sửa thành viên.` : `Đã thêm ${trimmed}.` });
+        return;
+      }
+      const nameChanged = trimmed !== member.name;
+      if (supabase) {
+        if (nameChanged) { const { error: nameError } = await supabase.rpc("admin_update_member", { p_username: member.username, p_full_name: trimmed }); if (nameError) throw nameError; }
+        if (!roleLocked && role !== currentRole) {
+          const saved = await adminPost("/api/member-role", { username: member.username, role }, "Không thể lưu phân quyền.") as { role?: MemberRole };
+          onRoleUpdated(member.username, saved.role || role);
+        }
+        if (photo.picked) onAvatarUpdated(member.username, await uploadAvatar(member.username, photo.picked.blob));
+        else if (avatarRemoved) { await adminPost("/api/member-avatar", { username: member.username, avatarUrl: null }, "Không thể xóa ảnh đại diện."); onAvatarUpdated(member.username, null); }
+        if (card.picked) onCardArtUpdated(member.username, await uploadCardArt(member.username, card.picked.blob));
+        else if (cardRemoved) { await adminPost("/api/member-card", { username: member.username, cardUrl: null }, "Không thể xóa ảnh ăn mừng."); onCardArtUpdated(member.username, null); }
+        if (password) await adminPost("/api/member-password", { username: member.username, password }, "Không thể đổi mật khẩu.");
+      }
+      onSaved({ reload: nameChanged, notice: `Đã lưu thông tin của ${trimmed}.` });
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : adding ? "Không thể thêm thành viên." : "Không thể lưu thông tin thành viên.");
       setBusy(false);
     }
   };
-  return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Thêm thành viên">
-    <form className="member-editor member-add-form" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <button type="button" className="modal-close" onClick={onClose} aria-label="Đóng">×</button>
-      <div className="member-editor-head"><p className="eyebrow">THÊM THÀNH VIÊN</p><h2>Thành viên mới</h2></div>
-      <div className="member-editor-media">
-      <AvatarField url={photo.picked?.preview ?? null} initials={memberInitials(name)} canRemove={Boolean(photo.picked)} error={photo.error} onPick={(file) => void photo.pick(file)} onRemove={photo.reset} />
-      <CardArtField url={card.picked?.preview ?? null} canRemove={Boolean(card.picked)} error={card.error} onPick={(file) => void card.pick(file)} onRemove={card.reset} />
+
+  return <div className="mq">
+    <div><button type="button" className="st-back" onClick={onBack}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>Thành viên</button></div>
+    <form className="panel mq-card" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+      <div className="mq-sec mq-who">
+        {avatarUrl ? <img className="mq-ava" src={avatarUrl} alt="" /> : <span className="mq-ava" style={{ background: color }}>{initials}</span>}
+        <div className="mq-who-text">
+          <h2>{name.trim() || member?.name || "Thành viên mới"}{member && <span className="mq-tag">Level {liveLevelOf(member)}</span>}</h2>
+          <p>{member ? `@${member.username} · ${memberRoleLabel(currentRole)}` : "Thành viên mới"}</p>
+        </div>
       </div>
-      <div className="member-editor-main">
-      <label>Tên<input value={name} onChange={(event) => setName(event.target.value)} maxLength={40} autoFocus disabled={busy} placeholder="Ví dụ: Tuấn" />
-        <small className="member-editor-hint">Tên đăng nhập: <b>{username || "—"}</b></small></label>
-      <label className="member-role-field">Quyền<GlassSelect value={role} options={[{ value: "member", label: "Thành viên" }, { value: "sub-admin", label: "Sub-admin" }]} disabled={busy} onChange={(next) => setRole(next as "member" | "sub-admin")} ariaLabel="Quyền" />
-</label>
-      <label className="member-password-field">Mật khẩu<PasswordField value={password} onChange={setPassword} placeholder={`Ít nhất ${MEMBER_PASSWORD_MIN} ký tự`} /></label>
-      {error && <p className="member-editor-error" role="alert">{error}</p>}
-      <div className="editor-actions"><button type="button" className="soft-btn" onClick={onClose} disabled={busy}>Hủy bỏ</button><button type="submit" className="primary" disabled={busy}>{busy ? "Đang thêm…" : "Thêm thành viên"}</button></div>
+      <div className="mq-sec mq-fields">
+        <label className="mq-f"><span>{adding ? "Tên" : "Họ và tên"}</span><input className="mq-in" value={name} onChange={(event) => setName(event.target.value)} maxLength={40} placeholder="Ví dụ: Tuấn" disabled={busy} autoFocus={adding} /></label>
+        <div className="mq-f"><span>Quyền</span>{roleLocked
+          ? <span className="mq-in ro">{memberRoleLabel(currentRole)}<span className="end">Cố định</span></span>
+          : <GlassSelect className="mq-select" value={role} options={[{ value: "member", label: "Thành viên" }, { value: "sub-admin", label: "Sub-admin" }]} disabled={busy} onChange={(next) => setRole(next as "member" | "sub-admin")} ariaLabel="Quyền" />}</div>
+        <div className="mq-f"><span>Tên đăng nhập</span><span className="mq-in ro">{username || "—"}<span className="end">{adding ? "Tự tạo từ tên" : "Cố định"}</span></span></div>
+        <label className="mq-f mq-pass"><span>{adding ? "Mật khẩu" : "Mật khẩu mới"}</span><PasswordField value={password} onChange={setPassword} placeholder={adding ? `Ít nhất ${MEMBER_PASSWORD_MIN} ký tự` : "Để trống nếu giữ nguyên"} /></label>
+      </div>
+      <div className="mq-sec"><div className="mq-media">
+        <MemberPhotoTile kind="avatar" url={avatarUrl} initials={initials} color={color} canRemove={Boolean(photo.picked) || Boolean(savedAvatar)} error={photo.error}
+          onPick={(file) => void photo.pick(file).then((ok) => { if (ok) setAvatarRemoved(false); })}
+          onRemove={() => { photo.reset(); setAvatarRemoved(Boolean(member && memberAvatars.has(member.username))); }} />
+        <MemberPhotoTile kind="card" url={cardUrl} initials={initials} color={color} canRemove={Boolean(card.picked) || Boolean(savedCard)} error={card.error}
+          onPick={(file) => void card.pick(file).then((ok) => { if (ok) setCardRemoved(false); })}
+          onRemove={() => { card.reset(); setCardRemoved(Boolean(member && cardArtUrl(member.username))); }} />
+      </div></div>
+      <div className="mq-sec mq-foot">
+        {error && <p className="mq-error mq-form-error" role="alert">{error}</p>}
+        <div className="mq-actions">
+          {member && currentRole === "member" && <button type="button" className="mq-del" onClick={() => onDelete(member)} disabled={busy}>Xóa thành viên</button>}
+          <span className="gap" />
+          <button type="button" className="soft-btn" onClick={onBack} disabled={busy}>Hủy</button>
+          <button type="submit" className="primary" disabled={busy}>{busy ? (adding ? "Đang thêm…" : "Đang lưu…") : adding ? "Thêm thành viên" : "Lưu"}</button>
+        </div>
       </div>
     </form>
   </div>;
 }
 
-function Members({ canManage, members, onOpenMember, onAvatarUpdated, onCardArtUpdated, onRoleUpdated }: { canManage: boolean; members: Member[]; onOpenMember: (username: string) => void; onAvatarUpdated: (username: string, avatarUrl: string | null) => void; onCardArtUpdated: (username: string, cardUrl: string | null) => void; onRoleUpdated: (username: string, role: MemberRole) => void }) {
+// Removing a member takes typing their username: it signs them out of the club for good (their results stay).
+function DeleteMemberModal({ member, onCancel, onDeleted }: { member: Member; onCancel: () => void; onDeleted: () => void }) {
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const matches = typed.trim().toLowerCase() === member.username.toLowerCase();
+  const confirm = async () => {
+    if (!matches || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await adminPost("/api/member-remove", { username: member.username }, "Không thể xóa thành viên.");
+      onDeleted();
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : "Không thể xóa thành viên.");
+      setBusy(false);
+    }
+  };
+  return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={`Xóa thành viên ${member.name}`} {...backdropDismissProps(() => { if (!busy) onCancel(); })}>
+    <form className="mq-confirm" onSubmit={(event) => { event.preventDefault(); void confirm(); }}>
+      <span className="mq-confirm-icon" aria-hidden="true">!</span>
+      <h2>Xóa thành viên {member.name}?</h2>
+      <ul>
+        <li>{member.name} sẽ không đăng nhập được nữa và không còn trong danh sách thành viên, điểm danh.</li>
+        <li>Kết quả các trận đã đấu vẫn được giữ nguyên.</li>
+        <li>Muốn mở lại: thêm thành viên với đúng tên đăng nhập <b>{member.username}</b>.</li>
+      </ul>
+      <label className="mq-f"><span>Nhập <b className="mq-code">{member.username}</b> để xác nhận</span>
+        <input className={"mq-in" + (matches ? " is-match" : "")} value={typed} onChange={(event) => setTyped(event.target.value)} autoFocus autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={busy} /></label>
+      {error && <p className="mq-error" role="alert">{error}</p>}
+      <div className="mq-confirm-btns">
+        <button type="button" className="soft-btn" onClick={onCancel} disabled={busy}>Hủy</button>
+        <button type="submit" className="mq-danger-btn" disabled={!matches || busy}>{busy ? "Đang xóa…" : `Xóa ${member.name}`}</button>
+      </div>
+    </form>
+  </div>;
+}
+
+function Members({ canManage, members, onOpenMember, onEdit, onAdd, notice }: { canManage: boolean; members: Member[]; onOpenMember: (username: string) => void; onEdit: (username: string) => void; onAdd: () => void; notice: string }) {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   // The ••• menu is drawn on the page body, not inside the block, so its glass can blur what lies beneath it
   // (a block's own glass would keep it from seeing past the block). It sits under its button, or above it near the bottom.
@@ -3253,21 +3433,8 @@ function Members({ canManage, members, onOpenMember, onAvatarUpdated, onCardArtU
       window.removeEventListener("resize", close);
     };
   }, [openMenu]);
-  const [editing, setEditing] = useState<Member | null>(null);
-  const photo = useAvatarPicker();
-  const newAvatar = photo.picked;
-  const [avatarRemoved, setAvatarRemoved] = useState(false);
-  const cardPick = useCardArtPicker();
-  const newCard = cardPick.picked;
-  const [cardRemoved, setCardRemoved] = useState(false);
-  const [fullName, setFullName] = useState("");
-  const [editRole, setEditRole] = useState<"member" | "sub-admin">("member");
   const [searchTerm, setSearchTerm] = useState("");
-  const [roleNotice, setRoleNotice] = useState("");
-  const [roleSaving, setRoleSaving] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<{ title: string; message: string; action: () => Promise<void> } | null>(null);
-  const [editPassword, setEditPassword] = useState("");
-  const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState<Member | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   useEffect(() => {
     try { if (localStorage.getItem(membersViewKey) === "grid") window.queueMicrotask(() => setViewMode("grid")); } catch {}
@@ -3295,7 +3462,6 @@ function Members({ canManage, members, onOpenMember, onAvatarUpdated, onCardArtU
       pointerDownTarget = null;
       if (!(target instanceof Element)) return;
       if (!target.closest(".member-actions, .member-menu")) setOpenMenu(null);
-      if (target.closest(".modal-backdrop") && !target.closest(".member-editor, .confirm-modal")) { setEditing(null); setAdding(false); }
     };
     document.addEventListener("pointerdown", rememberPointerDown);
     document.addEventListener("click", closeOutside);
@@ -3304,113 +3470,6 @@ function Members({ canManage, members, onOpenMember, onAvatarUpdated, onCardArtU
       document.removeEventListener("click", closeOutside);
     };
   }, []);
-  const saveMemberRole = async (member: Member, nextRole: "member" | "sub-admin") => {
-    setRoleSaving(member.username);
-    setRoleNotice("");
-    try {
-      if (!supabase) throw new Error("Chưa có Supabase để lưu phân quyền.");
-      const { data: { session } } = await supabase.auth.getSession();
-      const response = await fetch("/api/member-role", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) },
-        body: JSON.stringify({ username: member.username, role: nextRole }),
-      });
-      const payload = await response.json().catch(() => ({ error: "Không thể lưu phân quyền." })) as { error?: string; role?: MemberRole };
-      if (!response.ok) throw new Error(payload.error || "Không thể lưu phân quyền.");
-      onRoleUpdated(member.username, payload.role || nextRole);
-      setRoleNotice(`Đã cập nhật ${member.name} thành ${memberRoleLabel(payload.role || nextRole)}.`);
-    } finally {
-      setRoleSaving(null);
-    }
-  };
-  const save = async () => {
-    if (!editing || !fullName.trim()) return;
-    const currentRole = effectiveRole(editing.role);
-    const roleLocked = currentRole === "admin" || editing.username === "manh";
-    const nextRole = editRole;
-    const roleChanged = !roleLocked && currentRole !== nextRole;
-    const nameChanged = fullName.trim() !== editing.name;
-    const newPassword = editPassword;
-    if (newPassword && newPassword.length < MEMBER_PASSWORD_MIN) return window.alert(`Mật khẩu mới cần ít nhất ${MEMBER_PASSWORD_MIN} ký tự.`);
-    setConfirm({ title: "Xác nhận cập nhật", message: `Lưu thông tin mới cho ${editing.name}?`, action: async () => {
-      try {
-        if (supabase) {
-          if (nameChanged) { const { error } = await supabase.rpc("admin_update_member", { p_username: editing.username, p_full_name: fullName.trim() }); if (error) throw error; }
-          if (roleChanged) await saveMemberRole(editing, nextRole);
-          if (newAvatar) {
-            const avatarUrl = await uploadAvatar(editing.username, newAvatar.blob);
-            onAvatarUpdated(editing.username, avatarUrl);
-          } else if (avatarRemoved) {
-            await adminPost("/api/member-avatar", { username: editing.username, avatarUrl: null }, "Không thể xóa ảnh đại diện.");
-            onAvatarUpdated(editing.username, null);
-          }
-          if (newCard) {
-            const cardUrl = await uploadCardArt(editing.username, newCard.blob);
-            onCardArtUpdated(editing.username, cardUrl);
-          } else if (cardRemoved) {
-            await adminPost("/api/member-card", { username: editing.username, cardUrl: null }, "Không thể xóa ảnh ăn mừng.");
-            onCardArtUpdated(editing.username, null);
-          }
-          if (newPassword) {
-            await adminPost("/api/member-password", { username: editing.username, password: newPassword }, "Không thể đổi mật khẩu.");
-            setRoleNotice(`Đã đổi mật khẩu cho ${editing.name}.`);
-          }
-        }
-        if (nameChanged) window.location.reload();
-        else closeEditor();
-      } catch (error) {
-        window.alert(error instanceof Error ? error.message : "Không thể lưu thông tin thành viên.");
-      }
-    }});
-  };
-  const openEditor = (member: Member) => {
-    setEditing(member);
-    setFullName(member.name);
-    setEditRole(effectiveRole(member.role) === "sub-admin" ? "sub-admin" : "member");
-    setEditPassword("");
-    photo.reset();
-    setAvatarRemoved(false);
-    cardPick.reset();
-    setCardRemoved(false);
-  };
-  const closeEditor = () => setEditing(null);
-  const pickAvatar = async (file?: File) => { if (await photo.pick(file)) setAvatarRemoved(false); };
-  // Direct browser -> Cloudinary upload of an avatar or a celebration picture; returns Cloudinary's address.
-  const uploadToCloudinary = async (username: string, blob: Blob, kind: "avatar" | "card") => {
-    const signed = await adminPost("/api/member-avatar/sign", { username, kind }, "Không thể tải ảnh lên.") as unknown as Record<string, string>;
-    const form = new FormData();
-    form.append("file", blob, "avatar.png");
-    form.append("api_key", signed.apiKey);
-    for (const field of ["signature", "folder", "public_id", "overwrite", "invalidate", "allowed_formats", "timestamp"]) form.append(field, String(signed[field]));
-    const response = await fetch(signed.uploadUrl, { method: "POST", body: form }).catch(() => null);
-    if (!response) throw new Error("Mất kết nối khi tải ảnh lên Cloudinary.");
-    const result = await response.json().catch(() => null) as { secure_url?: string; error?: { message?: string } } | null;
-    if (!response.ok || !result?.secure_url) throw new Error(result?.error?.message ? `Cloudinary: ${result.error.message}` : "Cloudinary từ chối ảnh.");
-    return result.secure_url;
-  };
-  // Then the profile keeps the delivery URL.
-  const uploadAvatar = async (username: string, blob: Blob) => {
-    const avatarUrl = await uploadToCloudinary(username, blob, "avatar");
-    await adminPost("/api/member-avatar", { username, avatarUrl }, "Không thể lưu ảnh đại diện.");
-    return avatarUrl;
-  };
-  const uploadCardArt = async (username: string, blob: Blob) => {
-    const uploaded = await uploadToCloudinary(username, blob, "card");
-    const saved = await adminPost("/api/member-card", { username, cardUrl: uploaded }, "Không thể lưu ảnh ăn mừng.") as { cardUrl?: string | null };
-    return saved.cardUrl ?? null;
-  };
-  const adminPost = async (path: string, body: Record<string, unknown>, fallbackError: string) => {
-    if (!supabase) throw new Error("Chưa kết nối Supabase.");
-    const { data: { session } } = await supabase.auth.getSession();
-    const response = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) },
-      body: JSON.stringify(body),
-    });
-    const payload = await response.json().catch(() => ({ error: fallbackError })) as { error?: string };
-    if (!response.ok) throw new Error(payload.error || fallbackError);
-    return payload;
-  };
   // The panel clips overflow, so menus on the bottom rows open upwards.
   const toggleMemberMenu = (member: Member, button: HTMLElement) => {
     if (openMenu === member.username) { setOpenMenu(null); return; }
@@ -3425,24 +3484,7 @@ function Members({ canManage, members, onOpenMember, onAvatarUpdated, onCardArtU
     setMenuSpot(floor - box.bottom < 110 ? { right, top: "auto", bottom: clientHeight - box.top + 6 } : { right, top: box.bottom + 6, bottom: "auto" });
     setOpenMenu(member.username);
   };
-  const memberMenu = (member: Member) => <div className="member-actions"><button className="more" aria-label={`Thao tác ${member.name}`} aria-expanded={openMenu === member.username} onClick={(event) => toggleMemberMenu(member, event.currentTarget)}>•••</button>{openMenu === member.username && createPortal(<div className="member-menu member-menu-floating" style={menuSpot}><button onClick={() => { openEditor(member); setOpenMenu(null); }}>Sửa thành viên</button>{effectiveRole(member.role) === "member" && <button className="danger-text" onClick={() => { remove(member); setOpenMenu(null); }}>Xóa thành viên</button>}</div>, document.body)}</div>;
-  const remove = (member: Member) => setConfirm({ title: "Xác nhận xóa thành viên", message: `Xóa ${member.name} khỏi danh sách hoạt động? Lịch sử thi đấu vẫn được giữ lại.`, action: async () => {
-    try {
-      if (supabase) {
-        const { data: { session } } = await supabase.auth.getSession();
-        const response = await fetch("/api/member-remove", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) },
-          body: JSON.stringify({ username: member.username }),
-        });
-        const payload = await response.json().catch(() => ({ error: "Không thể xóa thành viên." })) as { error?: string };
-        if (!response.ok) throw new Error(payload.error || "Không thể xóa thành viên.");
-      }
-      window.location.reload();
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Không thể xóa thành viên.");
-    }
-  }});
+  const memberMenu = (member: Member) => <div className="member-actions"><button className="more" aria-label={`Thao tác ${member.name}`} aria-expanded={openMenu === member.username} onClick={(event) => toggleMemberMenu(member, event.currentTarget)}>•••</button>{openMenu === member.username && createPortal(<div className="member-menu member-menu-floating" style={menuSpot}><button onClick={() => { setOpenMenu(null); onEdit(member.username); }}>Sửa thành viên</button>{effectiveRole(member.role) === "member" && <button className="danger-text" onClick={() => { setOpenMenu(null); setDeleting(member); }}>Xóa thành viên</button>}</div>, document.body)}</div>;
   return <>
     <PageHero
       eyebrow="THÀNH VIÊN CLB"
@@ -3467,10 +3509,10 @@ function Members({ canManage, members, onOpenMember, onAvatarUpdated, onCardArtU
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="4" width="5" height="5" rx="1.5" /><rect x="10" y="5.5" width="11" height="2" rx="1" /><rect x="3" y="15" width="5" height="5" rx="1.5" /><rect x="10" y="16.5" width="11" height="2" rx="1" /></svg>
             </button>
           </div>
-          {canManage && <button type="button" className="primary member-add-btn" onClick={() => setAdding(true)}><span className="plus-icon" aria-hidden="true" /><span className="member-add-full">Thêm thành viên</span><span className="member-add-short">Thêm</span></button>}
+          {canManage && <button type="button" className="primary member-add-btn" onClick={onAdd}><span className="plus-icon" aria-hidden="true" /><span className="member-add-full">Thêm thành viên</span><span className="member-add-short">Thêm</span></button>}
         </div>
       </div>
-      {roleNotice && <div className="member-role-notice">{roleNotice}</div>}
+      {notice && <div className="member-role-notice" role="status">{notice}</div>}
       {visibleMembers.length === 0 ? <div className="member-table"><div className="empty-ranking">Không tìm thấy thành viên phù hợp với “{searchTerm}”.</div></div> : viewMode === "list" ? <div className="member-table">{visibleMembers.map((member) => <div key={member.username}>
         <button type="button" className="person member-person-btn" aria-label={`Xem thông tin ${member.name}`} onClick={() => onOpenMember(member.username)}><div className={avatarClassName("avatar", member)} style={avatarStyle(member)}>{member.initials}</div><div><b>{member.name}{effectiveRole(member.role) !== "member" && <span className={"member-card-role " + effectiveRole(member.role)}>{effectiveRole(member.role) === "admin" ? "Admin" : "Sub-admin"}</span>}</b><small>{canManage ? `@${member.username}` : `Level ${liveLevelOf(member)}`}</small></div></button>
         <span className="status">● Hoạt động</span>
@@ -3494,17 +3536,7 @@ function Members({ canManage, members, onOpenMember, onAvatarUpdated, onCardArtU
         </article>;
       })}</div>}
     </section>
-    <Presence show={canManage && Boolean(editing)}>{canManage && editing && <div className="modal-backdrop" role="dialog" aria-modal="true"><section className="member-editor"><button className="modal-close" onClick={closeEditor}>×</button><div className="member-editor-head"><p className="eyebrow">CHỈNH SỬA THÀNH VIÊN</p><h2>{editing.name}</h2></div><div className="member-editor-media"><AvatarField url={newAvatar?.preview ?? (avatarRemoved ? null : avatarImageUrl(editing.username))} initials={editing.initials} canRemove={Boolean(newAvatar) || (memberAvatars.has(editing.username) && !avatarRemoved)} error={photo.error} onPick={(file) => void pickAvatar(file)} onRemove={() => { photo.reset(); setAvatarRemoved(memberAvatars.has(editing.username)); }} /><CardArtField url={newCard?.preview ?? (cardRemoved ? null : cardArtUrl(editing.username))} canRemove={Boolean(newCard) || (Boolean(cardArtUrl(editing.username)) && !cardRemoved)} error={cardPick.error} onPick={(file) => void cardPick.pick(file).then((ok) => { if (ok) setCardRemoved(false); })} onRemove={() => { cardPick.reset(); setCardRemoved(Boolean(cardArtUrl(editing.username))); }} /></div><div className="member-editor-main"><label>Họ và tên<input value={fullName} onChange={(event) => setFullName(event.target.value)} autoFocus /></label><label className="member-role-field">Quyền{effectiveRole(editing.role) === "admin" || editing.username === "manh" ? <span className="member-role-badge admin member-role-editor-badge">Admin</span> : <GlassSelect value={editRole} options={[{ value: "member", label: "Thành viên" }, { value: "sub-admin", label: "Sub-admin" }]} disabled={roleSaving === editing.username} onChange={(next) => setEditRole(next as "member" | "sub-admin")} ariaLabel="Quyền" />}</label><label className="member-password-field">Mật khẩu mới<PasswordField value={editPassword} onChange={setEditPassword} placeholder="Để trống nếu giữ nguyên" /></label><div className="editor-actions"><button className="soft-btn" onClick={closeEditor}>Hủy bỏ</button><button className="primary" onClick={() => void save()}>{roleSaving === editing.username ? "Đang lưu…" : "Lưu"}</button></div></div></section></div>}</Presence>
-    <Presence show={canManage && adding}>{canManage && adding && <AddMemberModal onClose={() => setAdding(false)} onCreate={async (values) => {
-      const { avatar, card, ...member } = values;
-      const created = await adminPost("/api/member-create", member, "Không thể thêm thành viên.") as { username?: string };
-      const createdUsername = created.username ?? usernameFromName(member.name);
-      // The member already exists at this point, so a failed photo only needs a retry from "Sửa thành viên".
-      if (avatar) await uploadAvatar(createdUsername, avatar).catch(() => window.alert("Đã thêm thành viên nhưng chưa tải được ảnh đại diện. Bạn có thể thêm ảnh ở mục Sửa thành viên."));
-      if (card) await uploadCardArt(createdUsername, card).catch(() => window.alert("Đã thêm thành viên nhưng chưa tải được ảnh ăn mừng. Bạn có thể thêm ảnh ở mục Sửa thành viên."));
-      window.location.reload();
-    }} />}</Presence>
-    <Presence show={Boolean(confirm)}>{confirm && <ConfirmActionModal title={confirm.title} message={confirm.message} onCancel={() => setConfirm(null)} onConfirm={async () => { try { await confirm.action(); } finally { setConfirm(null); } }} />}</Presence>
+    <Presence show={canManage && Boolean(deleting)}>{canManage && deleting && <DeleteMemberModal member={deleting} onCancel={() => setDeleting(null)} onDeleted={() => { window.history.replaceState(null, "", "#members"); window.location.reload(); }} />}</Presence>
   </>;
 }
 
@@ -3515,7 +3547,7 @@ function Login({ onLogin, error }: { onLogin: (username: string, password: strin
 function CheckinModal({ member, onAnswer, onSkip }: { member: Member; onAnswer: (attending: boolean) => void; onSkip: () => void }) {
   return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Điểm danh buổi chơi" {...backdropDismissProps(onSkip)}><section className="checkin-modal"><button className="modal-close" onClick={onSkip} aria-label="Đóng">×</button><p className="eyebrow">BUỔI CHƠI THỨ BẢY</p><h2>Chào {member.name}, bạn có tham gia không?</h2><p>Chưa quyết định? Bấm × để điểm danh sau ở Trang chủ.</p><div className="modal-actions"><button className="primary" onClick={() => onAnswer(true)}>Tôi tham gia</button><button className="secondary" onClick={() => onAnswer(false)}>Tôi không tham gia</button></div></section></div>;
 }
-function ConfirmActionModal({ title, message, onCancel, onConfirm, icon = "confirm", confirmLabel = "Có, xác nhận", cancelLabel = "Không" }: { title: string; message: string; onCancel: () => void; onConfirm: () => void | Promise<void>; icon?: AppIconName; confirmLabel?: string; cancelLabel?: string }) {
+function ConfirmActionModal({ title, message, onCancel, onConfirm, icon = "confirm", confirmLabel = "Có, xác nhận", cancelLabel = "Hủy" }: { title: string; message: string; onCancel: () => void; onConfirm: () => void | Promise<void>; icon?: AppIconName; confirmLabel?: string; cancelLabel?: string }) {
   const [busy, setBusy] = useState(false);
   const confirm = async () => {
     if (busy) return;

@@ -67,6 +67,7 @@ import "./badges.css";
 import "./login.css";
 import "./club-news.css";
 import "./footer.css";
+import "./member-form.css";
 
 // Lets the fixed bars reach the screen edges; they pad themselves for the notch and home indicator.
 export const viewport: Viewport = { viewportFit: "cover" };

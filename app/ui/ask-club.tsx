@@ -69,8 +69,8 @@ function ConversationRow({ item, active, onOpen, onRename, onDelete }: { item: C
         // Escape leaves the rename only, not the whole chat.
         if (event.key === "Escape") { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation(); cancel(); }
       }} />
-    <button type="button" className="ask-icon-btn" onClick={() => void save()} aria-label="Lưu tên"><Icon d={CHECK} /></button>
-    <button type="button" className="ask-icon-btn" onClick={cancel} aria-label="Huỷ"><Icon d={CLOSE} /></button>
+    <button type="button" className="ask-icon-btn" onClick={() => void save()} aria-label="Lưu"><Icon d={CHECK} /></button>
+    <button type="button" className="ask-icon-btn" onClick={cancel} aria-label="Hủy"><Icon d={CLOSE} /></button>
   </li>;
   return <li className={`ask-conv${active ? " is-active" : ""}`}>
     <button type="button" className="ask-conv-open" onClick={onOpen} aria-current={active ? "true" : undefined}>
