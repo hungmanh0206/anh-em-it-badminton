@@ -374,3 +374,43 @@
     margin: 0;
   }
 }
+
+/* The admin's edit button (in place of the old ••• menu): the same drawn pencil as Kho ảnh's rename, in the theme's
+   gold-brown. List: a soft rounded square at the row's end. Grid: a small frosted circle in the card's corner. */
+:root { --member-edit-ink: #8a5a00; }
+:root[data-theme="dark"] { --member-edit-ink: #ffd36b; }
+
+.member-actions .member-edit-btn:not(#_):not(#_) {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: var(--glass-card);
+  box-shadow: var(--glass-lift-card);
+  color: var(--member-edit-ink);
+  cursor: pointer;
+  transition: box-shadow 160ms ease, translate 160ms ease;
+}
+.member-actions .member-edit-btn:not(#_):not(#_):hover { box-shadow: var(--glass-lift); translate: 0 -1px; }
+.member-actions .member-edit-btn:not(#_):not(#_):active { translate: 0 1px; }
+.member-actions .member-edit-btn:not(#_):not(#_):focus-visible { outline: 2px solid var(--member-edit-ink); outline-offset: 2px; }
+.member-actions .member-edit-btn svg { width: 18px; height: 18px; }
+
+.member-card-tile > .member-actions .member-edit-btn:not(#_):not(#_) {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--glass-card) 70%, transparent);
+  box-shadow: 0 2px 6px rgba(40, 28, 8, 0.14);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.member-card-tile > .member-actions .member-edit-btn svg { width: 15px; height: 15px; }
+
+@media (max-width: 800px) {
+  .member-actions .member-edit-btn:not(#_):not(#_) { width: 34px; height: 34px; }
+}

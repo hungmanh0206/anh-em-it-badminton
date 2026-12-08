@@ -3419,29 +3419,13 @@ function DeleteMemberModal({ member, onCancel, onDeleted }: { member: Member; on
 }
 
 function Members({ canManage, members, onOpenMember, onEdit, onAdd, notice }: { canManage: boolean; members: Member[]; onOpenMember: (username: string) => void; onEdit: (username: string) => void; onAdd: () => void; notice: string }) {
-  const [openMenu, setOpenMenu] = useState<string | null>(null);
-  // The ••• menu is drawn on the page body, not inside the block, so its glass can blur what lies beneath it
-  // (a block's own glass would keep it from seeing past the block). It sits under its button, or above it near the bottom.
-  const [menuSpot, setMenuSpot] = useState<CSSProperties>({});
-  useEffect(() => {
-    if (!openMenu) return;
-    const close = () => setOpenMenu(null);
-    window.addEventListener("scroll", close, true);
-    window.addEventListener("resize", close);
-    return () => {
-      window.removeEventListener("scroll", close, true);
-      window.removeEventListener("resize", close);
-    };
-  }, [openMenu]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [deleting, setDeleting] = useState<Member | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   useEffect(() => {
     try { if (localStorage.getItem(membersViewKey) === "grid") window.queueMicrotask(() => setViewMode("grid")); } catch {}
   }, []);
   const chooseView = (next: "list" | "grid") => {
     setViewMode(next);
-    setOpenMenu(null);
     try { localStorage.setItem(membersViewKey, next); } catch {}
   };
   const normalizeSearch = (value: string) => value
@@ -3454,37 +3438,8 @@ function Members({ canManage, members, onOpenMember, onEdit, onAdd, notice }: { 
   const visibleMembers = normalizedSearch
     ? members.filter((member) => normalizeSearch(`${member.name} ${member.username} ${member.initials} ${memberRoleLabel(member.role)} level ${liveLevelOf(member)} l${liveLevelOf(member)}`).includes(normalizedSearch))
     : members;
-  useEffect(() => {
-    let pointerDownTarget: EventTarget | null = null;
-    const rememberPointerDown = (event: PointerEvent) => { pointerDownTarget = event.target; };
-    const closeOutside = (event: MouseEvent) => {
-      const target = pointerDownTarget ?? event.target;
-      pointerDownTarget = null;
-      if (!(target instanceof Element)) return;
-      if (!target.closest(".member-actions, .member-menu")) setOpenMenu(null);
-    };
-    document.addEventListener("pointerdown", rememberPointerDown);
-    document.addEventListener("click", closeOutside);
-    return () => {
-      document.removeEventListener("pointerdown", rememberPointerDown);
-      document.removeEventListener("click", closeOutside);
-    };
-  }, []);
-  // The panel clips overflow, so menus on the bottom rows open upwards.
-  const toggleMemberMenu = (member: Member, button: HTMLElement) => {
-    if (openMenu === member.username) { setOpenMenu(null); return; }
-    const box = button.getBoundingClientRect();
-    // The page keeps a gutter for the scrollbar, so measure from the page's own right edge rather than the window's.
-    const pageRight = document.documentElement.getBoundingClientRect().right;
-    const clientHeight = document.documentElement.clientHeight;
-    const right = Math.max(8, pageRight - box.right);
-    // On phones the tab bar sits along the bottom; a menu that would run into it opens upward instead.
-    const tabBar = document.querySelector(".topbar-nav")?.getBoundingClientRect();
-    const floor = tabBar && tabBar.top > clientHeight / 2 ? tabBar.top : clientHeight;
-    setMenuSpot(floor - box.bottom < 110 ? { right, top: "auto", bottom: clientHeight - box.top + 6 } : { right, top: box.bottom + 6, bottom: "auto" });
-    setOpenMenu(member.username);
-  };
-  const memberMenu = (member: Member) => <div className="member-actions"><button className="more" aria-label={`Thao tác ${member.name}`} aria-expanded={openMenu === member.username} onClick={(event) => toggleMemberMenu(member, event.currentTarget)}>•••</button>{openMenu === member.username && createPortal(<div className="member-menu member-menu-floating" style={menuSpot}><button onClick={() => { setOpenMenu(null); onEdit(member.username); }}>Sửa thành viên</button>{effectiveRole(member.role) === "member" && <button className="danger-text" onClick={() => { setOpenMenu(null); setDeleting(member); }}>Xóa thành viên</button>}</div>, document.body)}</div>;
+  // The admin's way into Sửa thành viên (removing a member happens there, behind a typed confirmation).
+  const editButton = (member: Member) => <div className="member-actions"><button type="button" className="member-edit-btn" onClick={() => onEdit(member.username)} title="Sửa thành viên" aria-label={`Sửa thành viên ${member.name}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4.2L19.1 9.1a2.9 2.9 0 0 0-4.2-4.2L4 15.8V20Z" /><path d="m13.4 6.4 4.2 4.2" /></svg></button></div>;
   return <>
     <PageHero
       eyebrow="THÀNH VIÊN CLB"
@@ -3500,7 +3455,7 @@ function Members({ canManage, members, onOpenMember, onEdit, onAdd, notice }: { 
       <div className="panel-head member-panel-head">
         <div><h2>Danh sách thành viên</h2><p>{canManage ? "Quản lý thông tin các thành viên CLB." : "Các thành viên đang sinh hoạt cùng CLB."}</p></div>
         <div className="member-head-actions">
-          <input className="search" placeholder={canManage ? "Tìm tên, username, quyền..." : "Tìm tên, quyền, level..."} value={searchTerm} onChange={(event) => { setSearchTerm(event.target.value); setOpenMenu(null); }} />
+          <input className="search" placeholder={canManage ? "Tìm tên, username, quyền..." : "Tìm tên, quyền, level..."} value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
           <div className="photo-view-toggle member-view-toggle" role="group" aria-label="Chế độ xem">
             <button type="button" className={viewMode === "grid" ? "active" : ""} aria-pressed={viewMode === "grid"} onClick={() => chooseView("grid")} title="Dạng lưới" aria-label="Dạng lưới">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></svg>
@@ -3516,7 +3471,7 @@ function Members({ canManage, members, onOpenMember, onEdit, onAdd, notice }: { 
       {visibleMembers.length === 0 ? <div className="member-table"><div className="empty-ranking">Không tìm thấy thành viên phù hợp với “{searchTerm}”.</div></div> : viewMode === "list" ? <div className="member-table">{visibleMembers.map((member) => <div key={member.username}>
         <button type="button" className="person member-person-btn" aria-label={`Xem thông tin ${member.name}`} onClick={() => onOpenMember(member.username)}><div className={avatarClassName("avatar", member)} style={avatarStyle(member)}>{member.initials}</div><div><b>{member.name}{effectiveRole(member.role) !== "member" && <span className={"member-card-role " + effectiveRole(member.role)}>{effectiveRole(member.role) === "admin" ? "Admin" : "Sub-admin"}</span>}</b><small>{canManage ? `@${member.username}` : `Level ${liveLevelOf(member)}`}</small></div></button>
         <span className="status">● Hoạt động</span>
-        {canManage && memberMenu(member)}
+        {canManage && editButton(member)}
       </div>)}</div> : <div className="member-cards">{visibleMembers.map((member) => {
         const art = cardArtUrl(member.username);
         const role = effectiveRole(member.role);
@@ -3532,11 +3487,10 @@ function Members({ canManage, members, onOpenMember, onEdit, onAdd, notice }: { 
               {role !== "member" && <span className={"member-card-role " + role}>{role === "admin" ? "Admin" : "Sub-admin"}</span>}
             </span>
           </button>
-          {canManage && memberMenu(member)}
+          {canManage && editButton(member)}
         </article>;
       })}</div>}
     </section>
-    <Presence show={canManage && Boolean(deleting)}>{canManage && deleting && <DeleteMemberModal member={deleting} onCancel={() => setDeleting(null)} onDeleted={() => { window.history.replaceState(null, "", "#members"); window.location.reload(); }} />}</Presence>
   </>;
 }
 
