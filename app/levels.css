@@ -1,0 +1,24 @@
+/* Level colours, one set for the whole app: Level 1 blue, Level 2 green (as the ranking, stats, draw and rules already
+   show them). `.lv-chip` is a small pill, `.lv-text` colours a "Level N" inside a line of text. */
+:root {
+  --lv1: #1560d4;
+  --lv1-bg: rgba(59, 130, 246, 0.14);
+  --lv2: #138a3d;
+  --lv2-bg: rgba(34, 197, 94, 0.14);
+}
+
+:root[data-theme="dark"] {
+  --lv1: #93c5fd;
+  --lv1-bg: rgba(96, 165, 250, 0.22);
+  --lv2: #86efac;
+  --lv2-bg: rgba(74, 222, 128, 0.18);
+}
+
+.lv-chip.lv-1:not(#_):not(#_):not(#_) { background: var(--lv1-bg) !important; color: var(--lv1) !important; }
+.lv-chip.lv-2:not(#_):not(#_):not(#_) { background: var(--lv2-bg) !important; color: var(--lv2) !important; }
+.lv-text.lv-1:not(#_):not(#_):not(#_) { color: var(--lv1) !important; font-weight: 700; }
+.lv-text.lv-2:not(#_):not(#_):not(#_) { color: var(--lv2) !important; font-weight: 700; }
+
+/* Điểm tin › Cuộc đua Level 1: the places inside the top six take Level 1's colour, those below it Level 2's. */
+.is-in .news-rank:not(#_):not(#_) { background: var(--lv1-bg); color: var(--lv1); }
+.is-out .news-rank:not(#_):not(#_) { background: var(--lv2-bg); color: var(--lv2); }

@@ -1619,7 +1619,7 @@ export default function Home() {
         <button type="button" className="topbar-brand" aria-label="Về Trang chủ" onClick={() => openScreen("home")}><span className="brand-mark" aria-hidden="true" /><div><b>ANH EM IT</b><small>BADMINTON CLUB</small></div></button>
         <ThemeToggle />
         <div className="topbar-profile">
-          <button type="button" className="topbar-profile-btn" aria-label={`Tài khoản ${currentUser.name}`} aria-haspopup="dialog" aria-expanded={showProfileCard} onClick={() => setShowProfileCard((open) => !open)}><div className={avatarClassName("avatar small", currentUser)} style={avatarStyle(currentUser)}>{currentUser.initials}</div><div className="topbar-profile-text"><b>{currentUser.name}</b><small>{memberRoleLabel(currentUser.role)} · Level {currentUser.level}</small></div><svg className="topbar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+          <button type="button" className="topbar-profile-btn" aria-label={`Tài khoản ${currentUser.name}`} aria-haspopup="dialog" aria-expanded={showProfileCard} onClick={() => setShowProfileCard((open) => !open)}><div className={avatarClassName("avatar small", currentUser)} style={avatarStyle(currentUser)}>{currentUser.initials}</div><div className="topbar-profile-text"><b>{currentUser.name}</b><small>{memberRoleLabel(currentUser.role)} · <span className={`lv-text lv-${currentUser.level === 1 ? 1 : 2}`}>Level {currentUser.level}</span></small></div><svg className="topbar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
         </div>
       </div>
       <nav ref={navRef} className="topbar-nav" aria-label="Các mục">
@@ -1731,7 +1731,7 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
       <span className={avatarClassName("profile-medal", member)} style={avatarStyle(member)} aria-hidden="true">{isTopRank ? rank : member.initials}</span>
       {detail ? <div className="profile-identity profile-identity-detail">
         <h2>{member.name}</h2>
-        <span className="profile-meta-line">{showUsername && <span className="profile-username">@{member.username}</span>}<span>{roleLabel} · Level {member.level}</span></span>
+        <span className="profile-meta-line">{showUsername && <span className="profile-username">@{member.username}</span>}<span>{roleLabel} · <span className={`lv-text lv-${member.level === 1 ? 1 : 2}`}>Level {member.level}</span></span></span>
         <span className="profile-chip-row"><span className="profile-month-chip">{hasRankingData && rank > 0 ? `${positionLabel} · ${shortMonthLabel(achievementMonth)}` : "Hồ sơ tháng hiện tại"}</span><span className="profile-elo-badge"><strong>ELO {eloDisplay}</strong><em>{eloRankDisplay}</em></span></span>
       </div> : <div className="profile-identity">
         <p>{hasRankingData && rank > 0 ? `${positionLabel} · ${shortMonthLabel(achievementMonth)}` : "Hồ sơ tháng hiện tại"}</p>
@@ -1770,7 +1770,7 @@ function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManage
   const allResponded = members.every((m) => m.responded);
   return <section className="panel checkin">{header}
     <div className="panel-head checkin-head"><div><h2>Điểm danh thành viên</h2>{attendanceLocked && <p className="match-closed-line" role="status"><span className="ranking-closed-note" title="Buổi đã có tỉ số được lưu nên không thể đổi điểm danh nữa. Liên hệ Admin nếu cần điều chỉnh.">Đã có tỉ số · không đổi điểm danh được</span></p>}{isCheckinWindowOpen && !canSchedule && !attendanceLocked && <p className="checkin-hint">{n < 5 ? "Cần tối thiểu 5 người có mặt để tạo lịch thi đấu tự động." : `Chưa có mẫu lịch phù hợp cho ${n} người (${l1} Level 1 + ${l2} Level 2).`}</p>}</div><div className="count-pill attendance-count-pill"><b>{n}</b><span>có mặt</span></div></div>
-    <div className="member-grid">{members.map((m) => <div className={"member-card readonly" + (!m.responded ? "" : m.present ? " is-attending" : " is-absent")} key={m.name}><div className={avatarClassName("avatar", m)} style={avatarStyle(m)}>{m.initials}</div><div><b>{m.name}{m.name === currentUser.name && <em>Bạn</em>}</b><small><span className="attend-level">Level {m.level}</span><span className="attend-sep"> · </span>{m.responded ? <span className={"attendance-status " + (m.present ? "present" : "absent")}>{m.present ? "Tham gia" : "Không tham gia"}</span> : <span className="attendance-status pending">Chưa phản hồi</span>}</small></div></div>)}</div>
+    <div className="member-grid">{members.map((m) => <div className={"member-card readonly" + (!m.responded ? "" : m.present ? " is-attending" : " is-absent")} key={m.name}><div className={avatarClassName("avatar", m)} style={avatarStyle(m)}>{m.initials}</div><div><b>{m.name}{m.name === currentUser.name && <em>Bạn</em>}</b><small><span className={`attend-level lv-text lv-${m.level === 1 ? 1 : 2}`}>Level {m.level}</span><span className="attend-sep"> · </span>{m.responded ? <span className={"attendance-status " + (m.present ? "present" : "absent")}>{m.present ? "Tham gia" : "Không tham gia"}</span> : <span className="attendance-status pending">Chưa phản hồi</span>}</small></div></div>)}</div>
     <div className="panel-foot checkin-actions-foot"><div className="attendance-actions"><button className="soft-btn" disabled={!isCheckinWindowOpen || attendanceLocked} title={attendanceLocked ? "Buổi đã có tỉ số nên không thể đổi điểm danh" : isCheckinWindowOpen ? undefined : "Mở vào thứ Tư"} onClick={openSelfCheckin}>{currentUser.responded ? "Cập nhật điểm danh của tôi" : "Điểm danh của tôi"}</button>{canManageSession && <button className="primary" disabled={drawOpen || !isCheckinWindowOpen || !canSchedule || !allResponded} title={drawOpen ? "Đã mở chọn số" : undefined} onClick={onContinue}>Xác nhận điểm danh & mở chọn số</button>}</div></div>
   </section>;
 }
@@ -3349,7 +3349,7 @@ function MemberFormPage({ member, onBack, onSaved, onDelete, onRoleUpdated, onAv
       <div className="mq-sec mq-who">
         {avatarUrl ? <img className="mq-ava" src={avatarUrl} alt="" /> : member ? <span className="mq-ava" style={{ background: color }}>{initials}</span> : <span className="field-empty-icon avatar-empty mq-ava mq-ava-empty" aria-hidden="true" />}
         <div className="mq-who-text">
-          <h2>{name.trim() || member?.name || "Thành viên mới"}{member && <span className="mq-tag">Level {liveLevelOf(member)}</span>}</h2>
+          <h2>{name.trim() || member?.name || "Thành viên mới"}{member && <span className={`mq-tag lv-chip lv-${liveLevelOf(member) === 1 ? 1 : 2}`}>Level {liveLevelOf(member)}</span>}</h2>
           <p>{member ? `@${member.username} · ${memberRoleLabel(currentRole)}` : username ? `@${username}` : "Nhập tên để tạo tên đăng nhập"}</p>
         </div>
       </div>
@@ -3471,7 +3471,7 @@ function Members({ canManage, members, onOpenMember, onEdit, onAdd, notice }: { 
       </div>
       {notice && <div className="member-role-notice" role="status">{notice}</div>}
       {visibleMembers.length === 0 ? <div className="member-table"><div className="empty-ranking">Không tìm thấy thành viên phù hợp với “{searchTerm}”.</div></div> : viewMode === "list" ? <div className="member-table">{visibleMembers.map((member) => <div key={member.username}>
-        <button type="button" className="person member-person-btn" aria-label={`Xem thông tin ${member.name}`} onClick={() => onOpenMember(member.username)}><div className={avatarClassName("avatar", member)} style={avatarStyle(member)}>{member.initials}</div><div><b>{member.name}{effectiveRole(member.role) !== "member" && <span className={"member-card-role " + effectiveRole(member.role)}>{effectiveRole(member.role) === "admin" ? "Admin" : "Sub-admin"}</span>}</b><small>{canManage ? `@${member.username}` : `Level ${liveLevelOf(member)}`}</small></div></button>
+        <button type="button" className="person member-person-btn" aria-label={`Xem thông tin ${member.name}`} onClick={() => onOpenMember(member.username)}><div className={avatarClassName("avatar", member)} style={avatarStyle(member)}>{member.initials}</div><div><b>{member.name}{effectiveRole(member.role) !== "member" && <span className={"member-card-role " + effectiveRole(member.role)}>{effectiveRole(member.role) === "admin" ? "Admin" : "Sub-admin"}</span>}</b><small>{canManage ? `@${member.username}` : <span className={`lv-text lv-${liveLevelOf(member) === 1 ? 1 : 2}`}>Level {liveLevelOf(member)}</span>}</small></div></button>
         <span className="status">● Hoạt động</span>
         {canManage && editButton(member)}
       </div>)}</div> : <div className="member-cards">{visibleMembers.map((member) => {

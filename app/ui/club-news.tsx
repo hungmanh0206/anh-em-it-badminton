@@ -68,7 +68,7 @@ export function ClubNews({ avatarOf, children }: { avatarOf: (username: string) 
               <em>{row.inside ? `Hơn hạng ${news.level!.size + 1}: ${row.gap} ELO` : `Kém hạng ${news.level!.size}: ${row.gap} ELO`}</em>
               <small>{row.inside ? (row.gap <= 16 ? "Mất 1 trận là có thể rơi khỏi top" : `Khoảng ${row.wins} trận thua mới rơi khỏi top`) : `Cần khoảng ${row.wins} trận thắng để vượt lên`}</small>
             </div>
-            {row.move && <span className={`news-move news-move-${row.move}`}>{row.move === "up" ? "Lên Level 1" : "Xuống Level 2"}</span>}
+            {row.move && <span className={`news-move lv-chip lv-${row.move === "up" ? 1 : 2}`}>{row.move === "up" ? "Lên Level 1" : "Xuống Level 2"}</span>}
           </div>
         </li>)}
       </ol>
