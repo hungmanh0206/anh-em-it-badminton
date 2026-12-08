@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, type CSSProperties, type Dispatch, type ReactNode, type SetStateAction, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, type CSSProperties, type Dispatch, type ReactNode, type SetStateAction, useCallback, useContext, useDeferredValue, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { backdropDismissProps, Presence } from "@/app/ui/modal";
@@ -509,6 +509,8 @@ export default function Home() {
   const [homeTab, setHomeTab] = useState<"session" | "news">(() =>
     localStorage.getItem(homeTabStorageKey) === "news" ? "news" : "session"
   );
+  // The tab's pill glides at once; the newly chosen tab's content is drawn right after, so the glide is not held up.
+  const shownHomeTab = useDeferredValue(homeTab);
   const homeTabsRef = useSlidingIndicator<HTMLDivElement>(homeTab);
   const closeCalendar = useCallback(() => setCalendarOpen(false), []);
   // Xếp hạng › Thống kê and the member pages: loaded from /api/stats while one of them is open, reloaded live.
@@ -1641,7 +1643,7 @@ export default function Home() {
           {([["session", "Buổi đấu"], ["news", "Điểm tin"]] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={homeTab === key} className={homeTab === key ? "active" : ""} onClick={() => { setHomeTab(key); localStorage.setItem(homeTabStorageKey, key); }}>{label}</button>)}
           <i className="slide-indicator" aria-hidden="true" />
         </div>
-        {homeTab === "news" ? <>
+        {shownHomeTab === "news" ? <>
           {/* The latest played session at a glance and in numbers, who is likely to be champion this month, the Level 1
               race, badges that changed hands and milestones. */}
           <WeekCard avatarOf={newsAvatar} />
