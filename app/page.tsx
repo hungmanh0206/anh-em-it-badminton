@@ -332,6 +332,8 @@ const instantCacheTtlMs = 14 * 24 * 60 * 60 * 1000;
 // The signed-in member's profile, so a reopened app shows them at once while the profile is read again.
 type ProfileCache = { profile: SupabaseProfile; storedAt?: number };
 const profileCacheKey = (username: string) => `aemit-profile-cache-v1:${username}`;
+// Thống kê's data (/api/stats), shown at once while a fresh copy loads.
+const statsCacheKey = "aemit-stats-cache-v1";
 const homeSessionCacheTtlMs = 6 * 60 * 60 * 1000;
 const homeSessionCacheKey = (sessionKey: string) => `aemit-home-session-cache-v2:${sessionKey}`;
 type TimedCachePayload = { storedAt?: number };
@@ -1204,8 +1206,17 @@ export default function Home() {
     return () => { void client.removeChannel(channel); };
   }, [activeUsername]);
   const statsOpen = screen === "stats" || screen === "member";
+  // Thống kê and the member pages show at once: the last copy is kept on the device, and a fresh one is fetched in the
+  // background soon after the app opens and whenever the results move (newsRefreshKey), open or not; while one of the
+  // pages is open, its own live updates (statsTick) refresh it too.
   useEffect(() => {
-    if (!supabase || !activeUsername || !statsOpen) return;
+    if (!activeUsername) return;
+    const cached = readBrowserCache<StatsPayload & { storedAt?: number }>(statsCacheKey, instantCacheTtlMs);
+    if (cached) window.queueMicrotask(() => setStatsData((current) => current ?? cached));
+  }, [activeUsername]);
+  const statsLoadedRef = useRef(false);
+  useEffect(() => {
+    if (!supabase || !activeUsername) { statsLoadedRef.current = false; return; }
     const client = supabase;
     let cancelled = false;
     const load = async () => {
@@ -1220,14 +1231,18 @@ export default function Home() {
         if (!response.ok) { setStatsError(payload.error || "Không tải được số liệu thống kê."); return; }
         setStatsError("");
         setStatsData(payload);
+        writeBrowserCache(statsCacheKey, { ...payload, storedAt: Date.now() });
       } catch {
         if (!cancelled) setStatsError("Không tải được số liệu thống kê. Kiểm tra mạng rồi thử lại.");
       }
     };
-    // One score save sends several live updates; wait a moment so they become a single request.
-    const timer = window.setTimeout(() => void load(), statsTick ? 400 : 0);
+    // The first copy goes shortly after the app opens (after Điểm tin's); later ones wait a moment so a burst of live
+    // updates (one score save sends several) becomes a single request.
+    const first = !statsLoadedRef.current;
+    statsLoadedRef.current = true;
+    const timer = window.setTimeout(() => void load(), first ? 900 : 600);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [activeUsername, statsOpen, statsTick]);
+  }, [activeUsername, statsTick, newsRefreshKey]);
   useEffect(() => {
     if (!supabase || !activeUsername || !statsOpen) return;
     const client = supabase;
