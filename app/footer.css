@@ -1,0 +1,56 @@
+/* The site footer (end of .content in app/page.tsx): one quiet line under every page, a hairline above it, no card.
+   Phones: three short lines (the club, the playing time, then contact · rules · year). */
+:root {
+  --footer-line: rgba(90, 70, 30, 0.12);
+  --footer-ink: #1f1a10;
+  --footer-muted: #776d5c;
+  --footer-link: #9a6414;
+}
+
+:root[data-theme="dark"] {
+  --footer-line: rgba(255, 255, 255, 0.1);
+  --footer-ink: #fffaf0;
+  --footer-muted: #cfc6b4;
+  --footer-link: #ffd66d;
+}
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  margin-top: 28px;
+  padding: 18px 0 4px;
+  background: linear-gradient(var(--footer-line), var(--footer-line)) top / 100% 1px no-repeat;
+  color: var(--footer-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.site-footer img { width: 22px; height: 22px; object-fit: contain; }
+.site-footer b { color: var(--footer-ink); font-weight: 800; }
+.site-footer i { font-style: normal; opacity: 0.5; }
+
+.site-footer button:not(#_):not(#_) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--footer-link);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.site-footer button:not(#_):not(#_):hover { text-decoration: underline; text-underline-offset: 3px; }
+.site-footer button:not(#_):not(#_):focus-visible { outline: 2px solid var(--footer-link); outline-offset: 3px; border-radius: 4px; }
+
+@media (max-width: 700px) {
+  .site-footer { gap: 4px 8px; padding-top: 16px; font-size: 12.5px; }
+  /* The first two separators become line breaks. */
+  .site-footer i:nth-of-type(1),
+  .site-footer i:nth-of-type(2) { flex-basis: 100%; height: 0; overflow: hidden; font-size: 0; opacity: 0; }
+}

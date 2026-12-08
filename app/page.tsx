@@ -1616,6 +1616,15 @@ export default function Home() {
         </SessionRulesContext.Provider>
         </>}
       </>}</div>
+      {/* The site footer: who, when they play, where to reach them, the rules. Styles: app/footer.css. */}
+      <footer className="site-footer">
+        <img src="/club-logo.png" alt="" aria-hidden="true" />
+        <b>ANH EM IT Badminton Club</b><i aria-hidden="true">·</i>
+        <span>Sáng Thứ Bảy, 07:00 – 09:00</span><i aria-hidden="true">·</i>
+        <span>Liên hệ: nhóm Zalo CLB</span><i aria-hidden="true">·</i>
+        <button type="button" onClick={() => openScreen("rules")}>Thể lệ</button><i aria-hidden="true">·</i>
+        <span>© {now.getFullYear()}</span>
+      </footer>
     </section>
     <Presence show={Boolean(showCheckin)}>{showCheckin && <CheckinModal member={activeUser} onAnswer={(attending) => { closeCheckinPopup(); if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} onSkip={dismissCheckinPopupToAttendance} />}</Presence>
     <Presence show={Boolean(confirmation)}>{confirmation && <ConfirmActionModal title={confirmation.title} message={confirmation.message} onCancel={() => setConfirmation(null)} onConfirm={async () => { await confirmation.action(); setConfirmation(null); }} />}</Presence>
