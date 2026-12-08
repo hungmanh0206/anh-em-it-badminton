@@ -1,0 +1,81 @@
+/* Text fields across the app, in the look of the sign-in screen's (app/login.css): a soft filled field that floats on
+   a gentle shadow, no border, medium-bold text, and a gold ring with a warm glow while typing. Each field keeps the
+   height its place gives it (a search box matches the buttons beside it). Score boxes keep their own design.
+   Loaded last; `:not(#_)` outranks the older per-screen field styles. */
+:root {
+  --field-bg: #ffffff;
+  --field-lift: 0 1px 2px rgba(80, 55, 0, 0.06), 0 8px 22px rgba(80, 55, 0, 0.08);
+  --field-ink: #1a1916;
+  --field-placeholder: #b3ab9c;
+  --field-focus: 0 0 0 2px #ffb700, 0 0 24px rgba(255, 183, 0, 0.22);
+}
+
+:root[data-theme="dark"] {
+  --field-bg: rgba(255, 255, 255, 0.07);
+  --field-lift: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 18px rgba(0, 0, 0, 0.22);
+  --field-ink: #ffffff;
+  --field-placeholder: rgba(245, 241, 232, 0.36);
+}
+
+:is(
+  input.search,
+  .photo-search input,
+  .photo-rename-field input,
+  .photo-field input,
+  .ask-conv.is-editing input,
+  .ask-form textarea,
+  .mq .mq-in:not(.ro),
+  .mq-confirm .mq-in,
+  .mq-pass .password-field input
+):not(#_):not(#_):not(#_):not(#_) {
+  border: 0 !important;
+  border-radius: 12px !important;
+  background-color: var(--field-bg) !important;
+  box-shadow: var(--field-lift) !important;
+  color: var(--field-ink) !important;
+  font-weight: 600;
+  outline: 0 !important;
+  transition: box-shadow 160ms ease;
+}
+
+:is(
+  input.search,
+  .photo-search input,
+  .photo-rename-field input,
+  .photo-field input,
+  .ask-conv.is-editing input,
+  .ask-form textarea,
+  .mq .mq-in:not(.ro),
+  .mq-confirm .mq-in,
+  .mq-pass .password-field input
+):not(#_):not(#_):not(#_):not(#_):focus {
+  box-shadow: var(--field-focus) !important;
+}
+
+:is(
+  input.search,
+  .photo-search input,
+  .photo-rename-field input,
+  .photo-field input,
+  .ask-conv.is-editing input,
+  .ask-form textarea,
+  .mq .mq-in:not(.ro),
+  .mq-confirm .mq-in,
+  .mq-pass .password-field input
+):not(#_):not(#_):not(#_):not(#_)::placeholder {
+  color: var(--field-placeholder);
+  font-weight: 500;
+  opacity: 1;
+}
+
+/* The typed delete confirmation keeps its red ring once the name matches. */
+.mq-confirm .mq-in.is-match:not(#_):not(#_):not(#_):not(#_):not(#_) {
+  box-shadow: 0 0 0 2px rgba(214, 69, 69, 0.45), 0 0 22px rgba(214, 69, 69, 0.18) !important;
+}
+
+/* The sign-in screen's corners on the larger fields (the member pages and the question box). */
+:is(.mq .mq-in:not(.ro), .mq-confirm .mq-in, .mq-pass .password-field input, .ask-form textarea):not(#_):not(#_):not(#_):not(#_) {
+  border-radius: 14px !important;
+}
+/* The read-only fields and the role picker beside them take the same corners. */
+:is(.mq .mq-in.ro, .mq .mq-select):not(#_):not(#_):not(#_):not(#_) { border-radius: 14px !important; }
