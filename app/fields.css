@@ -79,3 +79,24 @@
 }
 /* The read-only fields and the role picker beside them take the same corners. */
 :is(.mq .mq-in.ro, .mq .mq-select):not(#_):not(#_):not(#_):not(#_) { border-radius: 14px !important; }
+
+/* Dropdowns (app/ui/glass-select.tsx) often sit beside a text field, so they wear the same field: the same fill,
+   shadow, corners and text, and the gold ring with its glow while open or focused from the keyboard. Each keeps its
+   height; a locked (disabled) one keeps its flat, muted look from app/button-states.css. */
+.glass-select:not(:disabled, .st-side-select):not(#_):not(#_):not(#_):not(#_) {
+  border: 0 !important;
+  border-radius: 12px !important;
+  background: var(--field-bg) !important;
+  box-shadow: var(--field-lift) !important;
+  color: var(--field-ink) !important;
+  font-weight: 600 !important;
+}
+
+.glass-select:not(:disabled, .st-side-select):not(#_):not(#_):not(#_):not(#_):is([aria-expanded="true"], :focus-visible) {
+  outline: 0 !important;
+  box-shadow: var(--field-focus) !important;
+}
+
+.glass-select:not(#_):not(#_):not(#_):not(#_) > svg {
+  color: var(--bar-accent);
+}
