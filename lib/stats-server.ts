@@ -29,9 +29,24 @@ async function readAll<T>(admin: SupabaseClient, table: string, columns: string,
   }
 }
 
+// One load per request: several pieces built in one request (Điểm tin's week, news and race) share it. Each request
+// makes its own admin client (lib/supabase-admin.ts), so nothing is shared between requests.
+const loadsByClient = new WeakMap<SupabaseClient, ReturnType<typeof readStatsPayload>>();
+
 // Xếp hạng › Thống kê and the member pages: the club's scored matches, sessions and members in one compact payload.
 // The screens work the numbers out from it (lib/stats.js), so changing a filter needs no new request.
-export async function loadStatsPayload(admin: SupabaseClient) {
+export function loadStatsPayload(admin: SupabaseClient) {
+  let load = loadsByClient.get(admin);
+  if (!load) {
+    load = readStatsPayload(admin);
+    loadsByClient.set(admin, load);
+    // A failed load is not kept, so a retry in the same request reads again.
+    load.catch(() => loadsByClient.delete(admin));
+  }
+  return load;
+}
+
+async function readStatsPayload(admin: SupabaseClient) {
   const [profiles, sessions, matches, attendances, history, ratings] = await Promise.all([
     readAll<Profile>(admin, "profiles", "id, username, full_name, level, is_active, created_at, description", ["id"]),
     readAll<SessionRow>(admin, "play_sessions", "id, session_date", ["session_date", "id"]),

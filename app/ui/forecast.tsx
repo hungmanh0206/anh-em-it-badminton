@@ -2,10 +2,12 @@
 
 import { type CSSProperties, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { useNews } from "./news-store";
 import { AiReview, type AiReviewLabels } from "./ai-review";
 
-// Trang chủ, the month in progress: each member's chance to be champion (/api/month-race, worked out
-// by playing the rest of the month thousands of times) and a short AI comment, kept live for everyone.
+// Trang chủ, the month in progress: each member's chance to be champion (worked out on the server by playing the rest
+// of the month thousands of times; data from app/ui/news-store.ts) and a short AI comment, kept live for everyone.
+// The comment's buttons use /api/month-race.
 // Styles: app/predictions.css (classes start "race-").
 
 type Race = { month: string; sessionsLeft: number; runs: number; rows: { name: string; username: string; points: number; chance: number }[] };
@@ -24,27 +26,15 @@ const RACE_NOTE_LABELS: AiReviewLabels = {
 const pct = (value: number) => (value >= 99.95 ? "100%" : value > 0 && value < 1 ? "<1%" : `${value.toLocaleString("vi-VN", { maximumFractionDigits: value < 10 ? 1 : 0 })}%`);
 let raceChannelSeq = 0;
 
-/** `refreshKey` changes whenever the month's standings do, so the chances follow every saved score. */
-export function MonthRace({ refreshKey }: { refreshKey: string }) {
-  const [race, setRace] = useState<Race | null>(null);
-  const [note, setNote] = useState("");
+/** Reads its data from the Điểm tin store (app/ui/news-store.ts), which the page keeps fresh. */
+export function MonthRace() {
+  const data = useNews();
+  const race = (data?.race ?? null) as Race | null;
+  // The comment as it arrived live (or was rewritten here), for this month; otherwise the one in the data.
+  const [live, setLive] = useState<{ month: string; text: string } | null>(null);
+  const note = live && live.month === race?.month ? live.text : data?.raceNote ?? "";
+  const setNote = (text: string) => { if (race) setLive({ month: race.month, text }); };
   const [showAll, setShowAll] = useState(false);
-
-  useEffect(() => {
-    if (!supabase) return;
-    const client = supabase;
-    let cancelled = false;
-    void (async () => {
-      const { data: { session } } = await client.auth.getSession();
-      if (!session?.access_token) return;
-      const response = await fetch("/api/month-race", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` }, body: "{}" }).catch(() => null);
-      const result = await response?.json().catch(() => null) as { race?: Race | null; content?: string | null } | null;
-      if (cancelled || !result) return;
-      setRace(result.race ?? null);
-      if (typeof result.content === "string") setNote(result.content);
-    })();
-    return () => { cancelled = true; };
-  }, [refreshKey]);
 
   // The comment, live: the server writes it after the reply, and anyone may rewrite or remove it.
   const month = race?.month;
@@ -54,7 +44,7 @@ export function MonthRace({ refreshKey }: { refreshKey: string }) {
     const channel = client
       .channel(`race-note-live-${++raceChannelSeq}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "ai_notes", filter: `key=eq.race:${month}` }, (change) => {
-        setNote(change.eventType === "DELETE" ? "" : String((change.new as { content?: string }).content ?? ""));
+        setLive({ month, text: change.eventType === "DELETE" ? "" : String((change.new as { content?: string }).content ?? "") });
       })
       .subscribe();
     return () => { void client.removeChannel(channel); };

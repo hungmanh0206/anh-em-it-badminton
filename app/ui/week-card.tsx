@@ -2,10 +2,11 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { useNews } from "./news-store";
 import { AiReview, SESSION_REVIEW_LABELS } from "./ai-review";
 
 // "Tuần này" on Home: the latest played session at a glance (the upset, the thriller, the most wins, the biggest ELO
-// rise, each with its people's avatars and names) and its AI review. /api/week-highlights. Styles: app/week-card.css (classes start "week-").
+// rise, each with its people's avatars and names) and its AI review. Data: app/ui/news-store.ts (/api/news). Styles: app/week-card.css (classes start "week-").
 
 type Person = { username: string; name: string };
 type Highlight = { no: number; people: Person[]; winners: string; losers: string; score: string; margin: number; deuce: boolean; winnerChance: number | null };
@@ -20,25 +21,13 @@ type Week = {
 const dayLabel = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
 let weekChannelSeq = 0;
 
-/** `refreshKey` changes when the session's results do, so the card follows a newly finished session. */
-export function WeekCard({ refreshKey, avatarOf }: { refreshKey: string; avatarOf: (username: string) => ReactNode }) {
-  const [week, setWeek] = useState<Week | null>(null);
-  const [review, setReview] = useState("");
-  useEffect(() => {
-    if (!supabase) return;
-    const client = supabase;
-    let cancelled = false;
-    void (async () => {
-      const { data: { session } } = await client.auth.getSession();
-      if (!session?.access_token) return;
-      const response = await fetch("/api/week-highlights", { headers: { Authorization: `Bearer ${session.access_token}` } }).catch(() => null);
-      const result = await response?.json().catch(() => null) as { week?: Week | null } | null;
-      if (cancelled || !result) return;
-      setWeek(result.week ?? null);
-      setReview(result.week?.review ?? "");
-    })();
-    return () => { cancelled = true; };
-  }, [refreshKey]);
+/** Reads its data from the Điểm tin store (app/ui/news-store.ts), which the page keeps fresh. */
+export function WeekCard({ avatarOf }: { avatarOf: (username: string) => ReactNode }) {
+  const week = (useNews()?.week ?? null) as Week | null;
+  // The review as it arrived live (or was rewritten here), for this session; otherwise the one in the data.
+  const [live, setLive] = useState<{ sessionId: string; text: string } | null>(null);
+  const review = live && live.sessionId === week?.sessionId ? live.text : week?.review ?? "";
+  const setReview = (text: string) => { if (week?.sessionId) setLive({ sessionId: week.sessionId, text }); };
 
   // The review is written after the session's last score is saved; show it (or a rewrite) as soon as it lands.
   const reviewSessionId = week?.sessionId ?? null;
@@ -48,7 +37,7 @@ export function WeekCard({ refreshKey, avatarOf }: { refreshKey: string; avatarO
     const channel = client
       .channel(`week-review-live-${++weekChannelSeq}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "session_recaps", filter: `session_id=eq.${reviewSessionId}` }, (change) => {
-        setReview(change.eventType === "DELETE" ? "" : String((change.new as { content?: string }).content ?? ""));
+        setLive({ sessionId: reviewSessionId, text: change.eventType === "DELETE" ? "" : String((change.new as { content?: string }).content ?? "") });
       })
       .subscribe();
     return () => { void client.removeChannel(channel); };

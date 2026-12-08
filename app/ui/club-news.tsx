@@ -2,9 +2,10 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { useNews } from "./news-store";
 
 // Trang chủ › Điểm tin, around the title race: the latest session in numbers, then (after `children`, the title race)
-// the Level 1 race, badges that changed hands, and milestones within reach. /api/club-news, kept live.
+// the Level 1 race, badges that changed hands, and milestones within reach. Data: app/ui/news-store.ts (/api/news), kept live.
 // Styles: app/club-news.css (classes start "news-").
 
 type Person = { username: string; name: string };
@@ -24,22 +25,12 @@ const dayLabel = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
 const names = (people: Person[]) => people.map((p) => p.name).join(", ");
 let newsChannelSeq = 0;
 
-export function ClubNews({ refreshKey, avatarOf, children }: { refreshKey: string; avatarOf: (username: string) => ReactNode; children?: ReactNode }) {
-  const [news, setNews] = useState<News | null>(null);
-
-  useEffect(() => {
-    if (!supabase) return;
-    const client = supabase;
-    let cancelled = false;
-    void (async () => {
-      const { data: { session } } = await client.auth.getSession();
-      if (!session?.access_token) return;
-      const response = await fetch("/api/club-news", { headers: { Authorization: `Bearer ${session.access_token}` } }).catch(() => null);
-      const result = await response?.json().catch(() => null) as { news?: News } | null;
-      if (!cancelled && result?.news) setNews(result.news);
-    })();
-    return () => { cancelled = true; };
-  }, [refreshKey]);
+/** Reads its data from the Điểm tin store (app/ui/news-store.ts), which the page keeps fresh. */
+export function ClubNews({ avatarOf, children }: { avatarOf: (username: string) => ReactNode; children?: ReactNode }) {
+  const base = (useNews()?.news ?? null) as News | null;
+  // The AI line on the badge changes as it arrived live, for this session; otherwise the one in the data.
+  const [liveNote, setLiveNote] = useState<{ date: string; text: string } | null>(null);
+  const news = base && liveNote && liveNote.date === base.badges.date ? { ...base, badges: { ...base.badges, note: liveNote.text } } : base;
 
   // The AI line on the badge changes arrives after the first reply; show it as soon as it is written.
   const noteKey = news?.badges.date ? `news-badges:${news.badges.date}` : null;
@@ -49,8 +40,8 @@ export function ClubNews({ refreshKey, avatarOf, children }: { refreshKey: strin
     const channel = client
       .channel(`club-news-note-${++newsChannelSeq}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "ai_notes", filter: `key=eq.${noteKey}` }, (change) => {
-        const content = change.eventType === "DELETE" ? "" : String((change.new as { content?: string }).content ?? "");
-        setNews((current) => (current ? { ...current, badges: { ...current.badges, note: content } } : current));
+        const text = change.eventType === "DELETE" ? "" : String((change.new as { content?: string }).content ?? "");
+        setLiveNote({ date: noteKey.slice("news-badges:".length), text });
       })
       .subscribe();
     return () => { void client.removeChannel(channel); };

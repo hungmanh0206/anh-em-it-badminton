@@ -12,6 +12,8 @@ import { SessionCalendar } from "@/app/ui/session-calendar";
 import { AiReview, MonthSummaryCard, SESSION_REVIEW_LABELS, SessionPreviewCard } from "@/app/ui/ai-review";
 import { MonthRace } from "@/app/ui/forecast";
 import { WeekCard } from "@/app/ui/week-card";
+import { ClubNews } from "@/app/ui/club-news";
+import { refreshNews } from "@/app/ui/news-store";
 import { useSlidingIndicator } from "@/app/ui/use-sliding-indicator";
 import { unlockFireworkSound } from "@/app/ui/firework-sound";
 import { DRAW_SPIN_MS, DrawWheel } from "@/app/ui/draw-wheel";
@@ -35,16 +37,14 @@ const loadStatsScreens = () => import("@/app/ui/stats-screens");
 const loadAskClub = () => import("@/app/ui/ask-club");
 const loadChampionCelebration = () => import("@/app/ui/champion-celebration");
 const loadBadges = () => import("@/app/ui/badges");
-const loadClubNews = () => import("@/app/ui/club-news");
 const PhotoGallery = dynamic(() => loadPhotoGallery().then((m) => m.PhotoGallery), { ssr: false });
 const StatsScreen = dynamic(() => loadStatsScreens().then((m) => m.StatsScreen), { ssr: false });
 const MemberStatsPage = dynamic(() => loadStatsScreens().then((m) => m.MemberStatsPage), { ssr: false });
 const AskClub = dynamic(() => loadAskClub().then((m) => m.AskClub), { ssr: false });
 const ChampionCelebration = dynamic(() => loadChampionCelebration().then((m) => m.ChampionCelebration), { ssr: false });
 const BadgeBoard = dynamic(() => loadBadges().then((m) => m.BadgeBoard), { ssr: false });
-const ClubNews = dynamic(() => loadClubNews().then((m) => m.ClubNews), { ssr: false });
 const preloadLaterScreens = () => {
-  const run = () => { void Promise.all([loadAskClub(), loadStatsScreens(), loadBadges(), loadPhotoGallery(), loadChampionCelebration(), loadClubNews()]).catch(() => {}); };
+  const run = () => { void Promise.all([loadAskClub(), loadStatsScreens(), loadBadges(), loadPhotoGallery(), loadChampionCelebration()]).catch(() => {}); };
   if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 2500 });
   else setTimeout(run, 1200);
 };
@@ -799,6 +799,18 @@ export default function Home() {
     });
     return () => subscription.unsubscribe();
   }, []);
+  // Điểm tin's data is fetched in the background as soon as the app opens and again whenever the results move, so the
+  // tab shows at once (app/ui/news-store.ts keeps the last copy on the device as well).
+  const newsRefreshKey = activeUsername ? [historySessions.map((item) => `${item.id}:${item.matches}`).join("|"), liveRankingRows.map((row) => `${row.username ?? row.name}:${row.points}:${row.matches}`).join("|"), eloRows.map((row) => `${row.username}:${Math.round(row.eloRating)}`).join("|")].join("#") : "";
+  const newsLoadedRef = useRef(false);
+  useEffect(() => {
+    if (!activeUsername) { newsLoadedRef.current = false; return; }
+    const first = !newsLoadedRef.current;
+    newsLoadedRef.current = true;
+    // The first copy goes as soon as the app is idle; later ones wait a moment so a burst of updates becomes one request.
+    const timer = window.setTimeout(() => { void refreshNews(); }, first ? 300 : 800);
+    return () => window.clearTimeout(timer);
+  }, [activeUsername, newsRefreshKey]);
   // Signed in: the screens that load on their own are fetched in the background while the app sits idle.
   useEffect(() => { if (activeUsername) preloadLaterScreens(); }, [activeUsername]);
   useEffect(() => {
@@ -1584,9 +1596,9 @@ export default function Home() {
         {homeTab === "news" ? <>
           {/* The latest played session at a glance and in numbers, who is likely to be champion this month, the Level 1
               race, badges that changed hands and milestones. */}
-          <WeekCard refreshKey={historySessions.map((item) => `${item.id}:${item.matches}`).join("|")} avatarOf={newsAvatar} />
-          <ClubNews refreshKey={[historySessions.map((item) => `${item.id}:${item.matches}`).join("|"), eloRows.map((row) => `${row.username}:${Math.round(row.eloRating)}`).join("|")].join("#")} avatarOf={newsAvatar}>
-            <MonthRace refreshKey={liveRankingRows.map((row) => `${row.username ?? row.name}:${row.points}:${row.matches}`).join("|")} />
+          <WeekCard avatarOf={newsAvatar} />
+          <ClubNews avatarOf={newsAvatar}>
+            <MonthRace />
           </ClubNews>
         </> : <>
         <div className="home-top">
