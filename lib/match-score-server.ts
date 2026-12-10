@@ -67,5 +67,8 @@ export async function saveMatchScore(admin: SupabaseClient, body: MatchScore) {
   // review when every match has a score, the month's summary, the players' form, the title race and the badge lines.
   const refreshAi = () => refreshAiAfterScores(admin, { sessionId: body.sessionId!, match: { matchNo: body.matchNo!, teamA: teamAIds as string[], teamB: teamBIds as string[] } });
 
-  return { completed, eloUpdated, refreshAi };
+  // The score that completed the session (not one fixed in an already completed session) is worth telling the group.
+  const justCompleted = completed && playSession.status !== "completed";
+
+  return { completed, justCompleted, eloUpdated, refreshAi };
 }

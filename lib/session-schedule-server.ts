@@ -12,6 +12,7 @@ const toProfile = (profiles: ProfileJoin | ProfileJoin[] | null) => Array.isArra
 const toLevel = (level: ProfileJoin["level"]): 1 | 2 => Number(level) === 1 ? 1 : 2;
 const attendanceLevel = (attendance: AttendanceWithProfile): 1 | 2 => toLevel(attendance.level_at_time ?? toProfile(attendance.profiles)?.level);
 
+/** True when this call made the schedule (the session had none yet). */
 export async function createSessionSchedule(admin: SupabaseClient, sessionId: string) {
   const [{ data: attendances, error: attendanceError }, { data: sessionRow, error: sessionError }] = await Promise.all([
     admin
@@ -19,7 +20,7 @@ export async function createSessionSchedule(admin: SupabaseClient, sessionId: st
       .select("drawn_number, level_at_time, profiles!attendances_member_id_fkey(level, is_active)")
       .eq("session_id", sessionId)
       .eq("choice", "attending"),
-    admin.from("play_sessions").select("session_date").eq("id", sessionId).maybeSingle(),
+    admin.from("play_sessions").select("session_date, status").eq("id", sessionId).maybeSingle(),
   ]);
   if (attendanceError) throw attendanceError;
   if (sessionError) throw sessionError;
@@ -46,4 +47,5 @@ export async function createSessionSchedule(admin: SupabaseClient, sessionId: st
 
   const { error } = await admin.from("play_sessions").update({ status: "scheduled", schedule_mode: "level_based" }).eq("id", sessionId);
   if (error) throw error;
+  return !["scheduled", "completed"].includes(String(sessionRow?.status));
 }

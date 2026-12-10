@@ -1,0 +1,236 @@
+// What the bot posts in the club's Zalo group (ZALO_GROUP_ID) without being asked:
+//   • straight away, when a step of the session happens (in the app or through the bot): the draw opens, the schedule is
+//     created, the last score of the session is in, the month is closed;
+//   • the moment the last member answers the check-in: the admin can open the draw;
+//   • every morning at about 9:00 (GET /api/zalo/reminder, Vercel Cron), from Wednesday to the session day: who still has
+//     to check in or draw a number, or the admin's next step; and a closable month that is still open.
+// Announcements only go out for the session in progress (its week, up to the day after it), so trying the app's test
+// flow on another day does not post in the group. A failed post is logged and never fails the action itself.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { finalSaturdayKey, monthCloseCheck } from "@/lib/month-close-server";
+import { effectiveMemberRole } from "@/lib/supabase-admin";
+import { dateFromKey, dateKey, isCheckinWindowOpenForDate, normalizeSessionDateKey, rescheduledOriginalDateKey, sessionWeekdayLabel, targetSessionDateKey } from "@/lib/session-dates";
+import { zaloApi } from "@/lib/zalo";
+import { sessionMatches } from "@/lib/zalo-competition";
+
+const MIN_PLAYERS = 5;
+const vietnamNow = () => new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
+const dayLabel = (date: string) => `${sessionWeekdayLabel(dateFromKey(date))} ${date.slice(8, 10)}/${date.slice(5, 7)}`;
+const addDays = (date: string, days: number) => {
+  const day = dateFromKey(date);
+  day.setDate(day.getDate() + days);
+  return dateKey(day);
+};
+const cleanName = (name: unknown) => String(name || "Thành viên").replace(/\s+/g, " ").trim();
+const byName = (a: string, b: string) => a.localeCompare(b, "vi");
+const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "±0");
+
+/** Posts `text` in the club's group. False when there is no group or Zalo refused (logged). */
+export async function postToClubGroup(text: string) {
+  const chatId = process.env.ZALO_GROUP_ID?.trim();
+  if (!chatId || !process.env.ZALO_BOT_TOKEN?.trim()) return false;
+  try {
+    await zaloApi("sendMessage", { chat_id: chatId, text: text.slice(0, 2000) });
+    return true;
+  } catch (error) {
+    console.error("Zalo group post failed", error instanceof Error ? error.message : error);
+    return false;
+  }
+}
+
+/** True while `sessionDate` is the session in progress: from its check-in week up to the day after it (score fixes). */
+function isLiveSession(sessionDate: string) {
+  const today = dateKey(vietnamNow());
+  return today >= addDays(sessionDate, -4) && today <= addDays(sessionDate, 1);
+}
+
+async function sessionDate(admin: SupabaseClient, sessionId: string) {
+  const { data, error } = await admin.from("play_sessions").select("session_date").eq("id", sessionId).maybeSingle();
+  if (error) throw error;
+  return data?.session_date as string | undefined;
+}
+
+type AttendanceRow = { choice: string; drawn_number: number | null; profiles: { full_name?: string | null; is_active?: boolean | null } | { full_name?: string | null; is_active?: boolean | null }[] | null };
+
+async function attendance(admin: SupabaseClient, sessionId: string) {
+  const { data, error } = await admin.from("attendances")
+    .select("choice, drawn_number, profiles!attendances_member_id_fkey!inner(full_name, is_active)")
+    .eq("session_id", sessionId);
+  if (error) throw error;
+  return ((data ?? []) as AttendanceRow[])
+    .map((row) => ({ ...row, profile: Array.isArray(row.profiles) ? row.profiles[0] : row.profiles }))
+    .filter((row) => row.profile?.is_active)
+    .map((row) => ({ name: cleanName(row.profile?.full_name), choice: row.choice, number: typeof row.drawn_number === "number" ? row.drawn_number : null }));
+}
+
+const names = (list: { name: string }[]) => list.map(({ name }) => name).sort(byName).join(", ");
+
+async function adminNames(admin: SupabaseClient) {
+  const { data, error } = await admin.from("profiles").select("full_name, role, description").eq("is_active", true);
+  if (error) throw error;
+  return (data ?? []).filter((row) => effectiveMemberRole(row.role, row.description) === "admin").map((row) => cleanName(row.full_name));
+}
+
+/** A member answered the check-in: when nobody active is left to answer, the admin can open the draw. */
+export async function announceCheckinComplete(admin: SupabaseClient, sessionId: string) {
+  const { data: session, error } = await admin.from("play_sessions").select("session_date, status").eq("id", sessionId).maybeSingle();
+  if (error) throw error;
+  if (!session || session.status !== "draft" || !isLiveSession(session.session_date)) return;
+  const rows = await attendance(admin, sessionId);
+  if (!rows.length || rows.some(({ choice }) => choice === "pending")) return;
+  const going = rows.filter(({ choice }) => choice === "attending");
+  const absent = rows.filter(({ choice }) => choice === "absent");
+  const admins = (await adminNames(admin)).join(", ") || "Admin";
+  await postToClubGroup([
+    `Cả ${rows.length} thành viên đã điểm danh buổi ${dayLabel(session.session_date)}: ${going.length} người đi${absent.length ? `, ${absent.length} người vắng (${names(absent)})` : ""}.`,
+    going.length >= MIN_PLAYERS
+      ? `${admins} ơi, mở chọn số được rồi: bấm «Xác nhận điểm danh & mở chọn số» trong app, hoặc nhắc bot «mở chọn số».`
+      : `Mới có ${going.length} người đi, cần ít nhất ${MIN_PLAYERS} người mới mở chọn số được.`,
+  ].join("\n"));
+}
+
+/** «Xác nhận điểm danh & mở chọn số» went through. */
+export async function announceDrawOpened(admin: SupabaseClient, sessionId: string) {
+  const date = await sessionDate(admin, sessionId);
+  if (!date || !isLiveSession(date)) return;
+  const going = (await attendance(admin, sessionId)).filter(({ choice }) => choice === "attending");
+  await postToClubGroup([
+    `Đã mở chọn số buổi ${dayLabel(date)} · ${going.length} người đi: ${names(going)}.`,
+    "Mọi người vào app chọn số, hoặc nhắc bot «bốc số» để bot bốc giúp.",
+  ].join("\n"));
+}
+
+/** «Tạo lịch thi đấu» went through: the schedule, match by match. */
+export async function announceSchedule(admin: SupabaseClient, sessionId: string) {
+  const date = await sessionDate(admin, sessionId);
+  if (!date || !isLiveSession(date)) return;
+  const { matches } = await sessionMatches(admin, date);
+  if (!matches) return;
+  await postToClubGroup([
+    `Đã có lịch thi đấu buổi ${dayLabel(date)} (${matches.length} trận, đội trước – đội sau):`,
+    ...matches.map((match) => `Trận ${match.no}: ${match.a.join(" + ")} gặp ${match.b.join(" + ")}`),
+    "Hỏi bot «tôi đánh trận nào» để xem trận của mình.",
+  ].join("\n"));
+}
+
+type ScoredMatch = { id: string; team_a: string[] | null; team_b: string[] | null; score_a: number | null; score_b: number | null };
+
+/** The last score of the session is in: each player's wins and losses that day, and the ELO it moved. */
+export async function announceSessionResults(admin: SupabaseClient, sessionId: string) {
+  const date = await sessionDate(admin, sessionId);
+  if (!date || !isLiveSession(date)) return;
+  const { data: rows, error } = await admin.from("matches").select("id, team_a, team_b, score_a, score_b").eq("session_id", sessionId);
+  if (error) throw error;
+  const matches = ((rows ?? []) as ScoredMatch[]).filter((match) => match.team_a?.length === 2 && match.team_b?.length === 2
+    && typeof match.score_a === "number" && typeof match.score_b === "number" && match.score_a !== match.score_b);
+  if (!matches.length) return;
+
+  const record = new Map<string, { wins: number; losses: number; elo: number }>();
+  const entry = (id: string) => record.get(id) ?? record.set(id, { wins: 0, losses: 0, elo: 0 }).get(id)!;
+  for (const match of matches) {
+    const aWon = match.score_a! > match.score_b!;
+    for (const id of match.team_a!) entry(id)[aWon ? "wins" : "losses"] += 1;
+    for (const id of match.team_b!) entry(id)[aWon ? "losses" : "wins"] += 1;
+  }
+  const ids = [...record.keys()];
+  const [{ data: history }, { data: profiles, error: profileError }] = await Promise.all([
+    admin.from("elo_history").select("member_id, elo_change").in("match_id", matches.map(({ id }) => id)),
+    admin.from("profiles").select("id, full_name").in("id", ids),
+  ]);
+  if (profileError) throw profileError;
+  for (const row of (history ?? []) as { member_id: string; elo_change: number | string }[]) {
+    const player = record.get(row.member_id);
+    if (player) player.elo += Number(row.elo_change) || 0;
+  }
+  const nameOf = new Map((profiles ?? []).map((row) => [row.id as string, cleanName(row.full_name)]));
+  const withElo = Boolean(history?.length);
+  const standings = ids.map((id) => ({ name: nameOf.get(id) ?? "Thành viên", ...record.get(id)!, elo: Math.round(record.get(id)!.elo) }))
+    .sort((a, b) => b.wins - a.wins || a.losses - b.losses || b.elo - a.elo || byName(a.name, b.name));
+  const best = standings.filter((player) => player.wins === standings[0].wins && player.losses === standings[0].losses);
+
+  await postToClubGroup([
+    `Buổi ${dayLabel(date)} đã nhập xong điểm ${matches.length} trận.`,
+    `Thắng nhiều nhất: ${best.map(({ name }) => name).join(", ")} (${best[0].wins} thắng – ${best[0].losses} thua).`,
+    withElo ? "Thắng – thua · ELO cả buổi:" : "Thắng – thua cả buổi:",
+    ...standings.map((player, index) => `${index + 1}. ${player.name} ${player.wins}–${player.losses}${withElo ? ` · ${signed(player.elo)}` : ""}`),
+    "Nhận xét buổi chơi có trong app (mục Thi đấu) sau ít phút.",
+  ].join("\n"));
+}
+
+/** The admin closed `month`: the champion and the podium. */
+export async function announceMonthClosed(admin: SupabaseClient, month: string) {
+  const { data, error } = await admin.from("monthly_results")
+    .select("total_points, point_diff, points_for, matches_played, profiles!monthly_results_member_id_fkey!inner(full_name, is_active)")
+    .eq("month", month).gt("matches_played", 0);
+  if (error) throw error;
+  const rows = (data ?? []).map((row) => {
+    const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+    return { ...row, active: profile?.is_active !== false, name: cleanName(profile?.full_name) };
+  }).filter(({ active }) => active)
+    .sort((a, b) => b.total_points - a.total_points || b.point_diff - a.point_diff || b.points_for - a.points_for
+      || a.matches_played - b.matches_played || byName(a.name, b.name));
+  if (!rows.length) return;
+  const [year, monthNo] = month.split("-").map(Number);
+  await postToClubGroup([
+    `Đã chốt BXH tháng ${monthNo}/${year}. Vô địch: ${rows[0].name} (${rows[0].total_points} điểm)!`,
+    ...rows.slice(0, 3).map((row, index) => `${index + 1}. ${row.name} · ${row.total_points} điểm`),
+    "Level tháng sau đã xếp lại theo ELO. Chúc mừng các anh em!",
+  ].join("\n"));
+}
+
+/** The morning reminder: what the session in progress is waiting for, and a closable month still open. Returns what it posted. */
+export async function dailyReminder(admin: SupabaseClient) {
+  const now = vietnamNow();
+  const today = dateKey(now);
+  const posted: string[] = [];
+  const post = async (key: string, text: string) => {
+    if (await postToClubGroup(text)) posted.push(key);
+  };
+
+  // The coming session, every day check-in is open for it (Wednesday to the session day).
+  const date = normalizeSessionDateKey(targetSessionDateKey(now));
+  if (isCheckinWindowOpenForDate(now) && today <= date) {
+    const originalDate = rescheduledOriginalDateKey(date);
+    const { data: sessions, error } = await admin.from("play_sessions").select("id, session_date, status")
+      .in("session_date", originalDate ? [date, originalDate] : [date]);
+    if (error) throw error;
+    const session = sessions?.find((row) => row.session_date === date) ?? sessions?.[0];
+    const label = dayLabel(date);
+    if (!session) {
+      await post("checkin", `Điểm danh buổi ${label} đã mở. Vào app điểm danh, hoặc nhắc bot «điểm danh» / «không đi được».`);
+    } else if (session.status === "draft") {
+      const rows = await attendance(admin, session.id);
+      const pending = rows.filter(({ choice }) => choice === "pending");
+      const going = rows.filter(({ choice }) => choice === "attending");
+      if (pending.length) {
+        await post("checkin", [
+          `Buổi ${label}: còn ${pending.length} người chưa điểm danh: ${names(pending)}.`,
+          `Đã có ${going.length} người đi. Vào app điểm danh, hoặc nhắc bot «điểm danh» / «không đi được».`,
+        ].join("\n"));
+      } else if (going.length >= MIN_PLAYERS) {
+        await post("open_draw", `Buổi ${label}: mọi người đã điểm danh, ${going.length} người đi. Admin / Sub-admin mở chọn số được rồi (trong app, hoặc nhắc bot «mở chọn số»).`);
+      } else {
+        await post("checkin", `Buổi ${label}: mọi người đã điểm danh nhưng mới có ${going.length} người đi, cần ít nhất ${MIN_PLAYERS} người để mở chọn số.`);
+      }
+    } else if (session.status === "checked_in" || session.status === "drawn") {
+      const going = (await attendance(admin, session.id)).filter(({ choice }) => choice === "attending");
+      const waiting = going.filter(({ number }) => number === null);
+      await post("draw", waiting.length
+        ? `Buổi ${label}: còn ${waiting.length}/${going.length} người chưa chọn số: ${names(waiting)}. Vào app chọn số, hoặc nhắc bot «bốc số».`
+        : `Buổi ${label}: cả ${going.length} người đã chọn số. Admin / Sub-admin tạo lịch thi đấu được rồi (trong app, hoặc nhắc bot «tạo lịch»).`);
+    }
+  }
+
+  // The month whose last session is in, for the first three days after that session's score-fix day.
+  const { data: latest, error: monthError } = await admin.from("monthly_results").select("month").order("month", { ascending: false }).limit(1).maybeSingle();
+  if (monthError) throw monthError;
+  const month = latest?.month as string | undefined;
+  if (month) {
+    const finalSaturday = finalSaturdayKey(month);
+    if (today >= addDays(finalSaturday, 2) && today <= addDays(finalSaturday, 4) && (await monthCloseCheck(admin, month)).eligible) {
+      const [year, monthNo] = month.split("-").map(Number);
+      await post("close_month", `Buổi cuối tháng ${monthNo}/${year} đã nhập xong điểm. Admin chốt BXH tháng ${monthNo} được rồi (trong app, hoặc nhắc bot «chốt BXH»).`);
+    }
+  }
+  return posted;
+}

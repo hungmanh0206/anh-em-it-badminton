@@ -5,6 +5,7 @@ import { refreshAiAfterScores } from "@/lib/ai-refresh";
 import { clearSessionRecap } from "@/lib/session-recap";
 import { jsonError, requireScoreManager } from "@/lib/supabase-admin";
 import { after } from "next/server";
+import { announceSessionResults } from "@/lib/zalo-announce";
 
 // The AI comments that follow the results are brought up to date after the reply (lib/ai-refresh.ts), which can take a
 // while when several of them changed.
@@ -16,7 +17,8 @@ export async function POST(request: Request) {
   try {
     const { admin } = await requireScoreManager(request);
     const body = await request.json() as Body;
-    const { completed, eloUpdated, refreshAi } = await saveMatchScore(admin, body);
+    const { completed, justCompleted, eloUpdated, refreshAi } = await saveMatchScore(admin, body);
+    if (justCompleted) after(() => announceSessionResults(admin, body.sessionId!).catch((error) => console.error("Zalo: results announcement failed", error)));
     after(refreshAi);
     return Response.json({ ok: true, completed, eloUpdated });
   } catch (error) {

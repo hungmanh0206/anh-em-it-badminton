@@ -14,6 +14,7 @@ import { clearSessionRecap } from "@/lib/session-recap";
 import { refreshAiAfterScores } from "@/lib/ai-refresh";
 import { createSessionSchedule } from "@/lib/session-schedule-server";
 import { openSessionDraw } from "@/lib/session-draw-open-server";
+import { announceCheckinComplete, announceDrawOpened, announceMonthClosed, announceSchedule, announceSessionResults } from "@/lib/zalo-announce";
 import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, parseZaloReadIntent, pickByName } from "@/lib/zalo-command";
 import { drawMemberSlot } from "@/lib/draw-slot-server";
 import { saveCheckin } from "@/lib/checkin-server";
@@ -479,6 +480,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
         const result = await saveMatchScore(admin, { ...target.save, scoreA: pending.score_a, scoreB: pending.score_b });
         await reply(`Đã lưu ${target.label}: ${target.teams} ${pending.score_a}–${pending.score_b} ${target.rivals}. ${result.eloUpdated === false
           ? "BXH đã cập nhật nhưng ELO chưa cập nhật được, bạn lưu lại trận này trong app để thử lại." : "BXH và ELO đã cập nhật."}`);
+        if (result.justCompleted) await announceSessionResults(admin, target.sessionId).catch((error) => console.error("Zalo: results announcement failed", error));
         await result.refreshAi().catch(() => console.error("AI refresh after Zalo score failed"));
         return;
       }
@@ -499,10 +501,12 @@ async function handleMessage(message: { text: string; date?: number; displayName
       }
       const day = String(session.session_date).split("-").reverse().join("/");
       if (kind === "open_draw") {
-        const status = await openSessionDraw(admin, session.id);
-        await reply(session.status === "draft" && status === "checked_in"
-          ? `Đã xác nhận điểm danh và mở chọn số buổi ${day}. Mọi người nhắc bot và gõ «quay số» nhé.`
+        const { opened } = await openSessionDraw(admin, session.id);
+        await reply(opened
+          ? `Đã xác nhận điểm danh và mở chọn số buổi ${day}.${privateChat ? " Mình đã báo trong nhóm." : " Mọi người nhắc bot và gõ «bốc số» nhé."}`
           : `Buổi ${day} đã mở chọn số từ trước rồi.`);
+        // Asked in a private chat: the group hears it too (in the group, the reply above already says it).
+        if (opened && privateChat) await announceDrawOpened(admin, session.id).catch((error) => console.error("Zalo: draw announcement failed", error));
         return;
       }
       if (session.status === "scheduled" || session.status === "completed") {
@@ -513,8 +517,9 @@ async function handleMessage(message: { text: string; date?: number; displayName
         await reply("Cần xác nhận điểm danh và mở chọn số trước. Nhắc bot và gõ «mở chọn số».");
         return;
       }
-      await createSessionSchedule(admin, session.id);
+      const created = await createSessionSchedule(admin, session.id);
       await reply(`Đã tạo lịch thi đấu! ${await zaloWeekScheduleText(admin)}`);
+      if (created && privateChat) await announceSchedule(admin, session.id).catch((error) => console.error("Zalo: schedule announcement failed", error));
       return;
     }
     // Taking a saved score back out, in two messages: the request (read back), then «xác nhận xóa trận N».
@@ -588,6 +593,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
       const [nextYear, nextMonthNumber] = result.nextMonth.split("-").map(Number);
       await reply(result.alreadyClosed ? `BXH ${label} đã được chốt trước đó.`
         : `Đã chốt BXH ${label}!${rows[0] ? ` Vô địch: ${rows[0].name} (${rows[0].total_points} điểm).` : ""} Đã mở BXH tháng ${nextMonthNumber}/${nextYear} cho ${result.memberCount} thành viên, Level mới xếp theo ELO.`);
+      if (!result.alreadyClosed && privateChat) await announceMonthClosed(admin, month).catch((error) => console.error("Zalo: month announcement failed", error));
       if (!result.alreadyClosed) await result.recap();
       return;
     }
@@ -742,6 +748,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
         const name = profile.full_name || "Bạn";
         await reply((attending ? `Đã ghi nhận ${name} có mặt buổi ${date}. Hiện có ${confirmed} người xác nhận.`
           : `Đã ghi nhận ${name} báo vắng buổi ${date}. Nếu đổi ý, nhắc tên bot và gõ «điểm danh» nhé.`));
+        if (result.mayCompleteCheckin) await announceCheckinComplete(admin, result.sessionId).catch((error) => console.error("Zalo: check-in announcement failed", error));
       }
     } else if (kind === "checkin" || kind === "checkout") {
       await reply("Mình chưa nhận ra bạn trong app CLB qua tên Zalo. Nhắn riêng cho mình chữ «liên kết» rồi nhập mã trong app (bấm avatar → Zalo) nhé.");

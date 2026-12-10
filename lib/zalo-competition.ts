@@ -132,7 +132,11 @@ export async function zaloMatchReply(admin: SupabaseClient, matchNo: number, pre
 /** The matches of this week's schedule, with their players and any saved score. Null when there is no schedule yet. */
 async function weekMatches(admin: SupabaseClient) {
   const date = zaloSessionDay();
-  if (!date) return null;
+  return date ? sessionMatches(admin, date) : null;
+}
+
+/** A session's schedule by match, with the names and any saved score; `matches` is null before the schedule exists. */
+export async function sessionMatches(admin: SupabaseClient, date: string) {
   const lineup = await sessionLineup(admin, date);
   if (!lineup.session || !lineup.scenario) return { date, matches: null };
   const { data: saved, error } = await admin.from("matches").select("match_no, score_a, score_b").eq("session_id", lineup.session.id);

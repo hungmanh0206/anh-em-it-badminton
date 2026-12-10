@@ -286,7 +286,7 @@ export async function saveCheckin(admin: SupabaseClient, memberId: string, level
   const { data: updated, error: updateError } = await update.select("member_id");
   if (updateError) throw updateError;
   if (body.messageDate && !updated?.length) {
-    return { ...await loadSessionPayload(admin, session), drawsReassigned: false, scheduleCleared: false, needsReset: false, superseded: true };
+    return { ...await loadSessionPayload(admin, session), drawsReassigned: false, scheduleCleared: false, needsReset: false, superseded: true, mayCompleteCheckin: false };
   }
 
   const resync = workflowNeedsResync
@@ -294,5 +294,7 @@ export async function saveCheckin(admin: SupabaseClient, memberId: string, level
     : { drawsReassigned: false, scheduleCleared: false, needsReset: false };
 
   const payload = await loadSessionPayload(admin, session);
-  return { ...payload, ...resync };
+  // A first answer before the draw opens may be the last one the admin waits for (lib/zalo-announce.ts checks).
+  const mayCompleteCheckin = session.status === "draft" && previousChoice === "pending";
+  return { ...payload, ...resync, mayCompleteCheckin };
 }
