@@ -528,7 +528,6 @@ async function handleMessage(message: { text: string; date?: number; displayName
       await reply(`${identification} ${member.full_name} trong app CLB.\n${fields.join(" · ")}`);
       return;
     }
-    const displayName = message.displayName;
     const selfName = profile?.is_active ? profile.full_name
       : guessedName;
     let context = readContext(kind, subject, matchNo, period);
