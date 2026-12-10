@@ -204,3 +204,11 @@ test("who has not drawn a number is not the same as who has not checked in", () 
   for (const phrase of ["ai đã chọn số", "danh sách số", "mọi người bốc được số mấy"]) assert.equal(parseZaloCommand(phrase).kind, "draw_list", phrase);
   assert.equal(parseZaloCommand("còn ai chưa điểm danh").kind, "pending");
 });
+
+test("someone's matches keep the name, and the sender's own matches have none", () => {
+  assert.deepEqual([parseZaloCommand("tôi đánh trận nào").kind, parseZaloCommand("tôi đánh trận nào").subject], ["my_matches", undefined]);
+  assert.equal(parseZaloCommand("Quý đánh trận mấy").subject, "quy");
+  assert.equal(parseZaloCommand("trận của Hùng là trận mấy").subject, "hung");
+  assert.equal(parseZaloCommand("ai đánh trận 3").kind, "match_lookup");
+  assert.equal(parseZaloCommand("ai nghỉ tuần này").kind, "absent");
+});

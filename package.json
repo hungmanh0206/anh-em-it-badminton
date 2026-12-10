@@ -25,7 +25,7 @@
     "test:member-recap": "node --test tests/member-recap.test.mjs",
     "test:month-race": "node --test tests/month-race.test.mjs",
     "test:club-news": "node --test tests/club-news.test.mjs",
-    "test:zalo-command": "node --test tests/zalo-command.test.mjs",
+    "test:zalo-command": "node --test tests/zalo-command.test.mjs tests/zalo-corpus.test.mjs",
     "elo:backfill": "node scripts/elo-backfill.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate"

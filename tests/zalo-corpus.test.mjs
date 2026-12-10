@@ -1,0 +1,58 @@
+// Every common way members ask the Zalo bot something, with the command(s) it may be read as. "question" means no fixed
+// command: the AI answers from the club's data. A phrase read as the wrong command (e.g. «ai chưa chọn số» answered as
+// «ai chưa điểm danh») fails here. Add the phrase whenever the bot misreads one in the group.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { parseZaloCommand } from "../lib/zalo-command.js";
+
+const corpus = [
+  // check-in / absence
+  ["điểm danh", ["checkin"]], ["tuần này mình đi", ["checkin"]], ["có mình nhé", ["checkin","question"]], ["t tham gia", ["checkin"]], ["cho mình 1 slot", ["question"]],
+  ["báo vắng", ["checkout"]], ["tuần này t bận", ["checkout"]], ["mình nghỉ nhé", ["checkout"]], ["hủy điểm danh", ["checkout"]], ["em xin nghỉ buổi này", ["checkout"]],
+  ["tôi điểm danh chưa?", ["question"]], ["mình đã điểm danh chưa", ["question"]], ["tôi có trong danh sách không", ["question"]],
+  ["điểm danh cho Quý", ["question"]], ["Quý nghỉ à", ["question"]],
+  // attendance lists
+  ["ai đã điểm danh", ["attending"]], ["danh sách có mặt", ["attending"]], ["tuần này những ai đi", ["attending","question"]], ["ai đi tuần này", ["attending","question"]],
+  ["còn ai chưa điểm danh", ["pending"]], ["ai chưa phản hồi", ["pending","question"]], ["ai quên điểm danh", ["pending"]],
+  ["ai nghỉ tuần này", ["absent","question"]], ["ai báo vắng", ["absent","question"]], ["những ai vắng", ["absent","question"]],
+  ["bao nhiêu người điểm danh rồi", ["attendance_count"]], ["tuần này mấy người đi", ["attendance_count","question"]], ["đủ người chưa", ["question","attendance_count"]],
+  // draw
+  ["chọn số", ["draw"]], ["bốc số giúp mình", ["draw"]], ["quay số nhé", ["draw"]], ["quay số giúp a Quý", ["draw_other"]], ["bốc số cho Thành", ["draw_other"]],
+  ["số của t là số bao nhiêu", ["drawn_number"]], ["tôi số mấy", ["drawn_number"]], ["Quý bốc được số mấy", ["drawn_number"]], ["số của Thành là gì", ["drawn_number"]],
+  ["còn ai chưa chọn số ko?", ["undrawn"]], ["ai chưa bốc số", ["undrawn"]], ["danh sách số", ["draw_list"]], ["ai đã chọn số", ["draw_list"]], ["số mấy còn trống", ["question"]],
+  ["mình chọn số 5 được không", ["question"]], ["đổi số cho mình", ["question"]],
+  // schedule / my match
+  ["lịch thi đấu hôm nay", ["question","date"]], ["tôi đánh trận nào", ["my_matches","question"]], ["mình đánh với ai", ["my_matches","question"]], ["trận của tôi là trận mấy", ["my_matches","question"]],
+  ["Quý đánh trận mấy", ["my_matches","question"]], ["có lịch chưa", ["question"]], ["đã chốt lịch chưa", ["question"]],
+  ["trận 3 ai đánh", ["match_lookup"]], ["trận 2 đội nào", ["match_lookup"]], ["kết quả trận 1", ["match_lookup"]], ["tỉ số trận 4", ["match_lookup"]], ["trận 5 tuần trước", ["match_lookup","followup_period","question"]],
+  ["dự đoán trận 3", ["match_prediction"]], ["trận 2 ai thắng", ["match_prediction","match_lookup"]], ["trận 3 cửa nào trên", ["match_prediction"]],
+  // date
+  ["lịch chơi", ["date"]], ["tuần này đánh ngày nào", ["date"]], ["khi nào đánh", ["date","question"]], ["mấy giờ đánh", ["question"]], ["đánh ở sân nào", ["question"]],
+  // score entry
+  ["trận 3 21-15", ["score_entry"]], ["nhập tỉ số trận 2: 21 18", ["score_entry"]], ["trận 1 tỉ số 21-19", ["score_entry"]], ["sửa trận 3 thành 21-17", ["score_entry","question"]],
+  ["đúng", ["confirm"]], ["ok", ["confirm"]], ["hủy", ["cancel"]],
+  // ranking / elo
+  ["bxh", ["ranking"]], ["xem bảng xếp hạng", ["ranking"]], ["ai đang dẫn đầu", ["ranking"]], ["bxh tháng trước", ["ranking"]],
+  ["tôi xếp hạng mấy", ["member_ranking"]], ["Quý đứng thứ mấy", ["member_ranking"]], ["hạng của Thành là bao nhiêu", ["member_ranking"]],
+  ["elo của Quý bao nhiêu", ["member_elo"]], ["elo tôi bao nhiêu", ["member_elo"]], ["Thành elo mấy", ["member_elo"]], ["bxh elo", ["elo_ranking"]], ["ai elo cao nhất", ["elo_ranking","question"]],
+  ["ai có khả năng vô địch tháng này", ["title_race"]], ["ai sáng cửa vô địch", ["title_race"]],
+  ["tôi level mấy", ["question","member_identity"]], ["tôi là ai", ["member_identity"]], ["bạn là ai", ["identity"]], ["thể lệ", ["rules"]], ["luật chơi", ["rules"]], ["cách tính elo", ["question","rules"]],
+  // deep
+  ["Quý với Thành ai hơn", ["question"]], ["tháng này ai thắng nhiều nhất", ["question"]], ["cặp nào mạnh nhất", ["question"]], ["buổi trước kết quả thế nào", ["question"]],
+  ["phong độ của tôi dạo này", ["question"]], ["tôi thắng bao nhiêu trận rồi", ["question"]],
+  // followups
+  ["thế còn Quý", ["followup_subject"]], ["tháng trước thì sao", ["followup_period"]],
+  // feedback / chit-chat
+  ["sai rồi", ["reported_wrong"]], ["bot ngu quá", ["reported_wrong"]], ["cảm ơn bot", ["question"]], ["chào bot", ["question"]], ["liên kết", ["link"]],
+];
+
+test("every common phrasing is read as the right command, with or without the bot's mention", () => {
+  const wrong = [];
+  for (const [phrase, allowed] of corpus) {
+    for (const text of [phrase, `@Bot Anh Em IT ${phrase}`, `${phrase} @Bot Anh Em IT`]) {
+      const { kind } = parseZaloCommand(text);
+      if (!allowed.includes(kind)) wrong.push(`${text} → ${kind} (expected ${allowed.join(" / ")})`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});

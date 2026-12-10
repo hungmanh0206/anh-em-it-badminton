@@ -5,7 +5,7 @@ import { aiEnabled, chatWithAI, type ChatTurn } from "@/lib/ai-writer";
 import { askClub } from "@/lib/club-ask";
 import { routeZaloMessage } from "@/lib/zalo-ai";
 import { CLUB_RULES } from "@/lib/club-rules";
-import { zaloEloReply, zaloMatchReply, zaloScoreTarget, zaloSessionDay, zaloToday, type ZaloPeriod } from "@/lib/zalo-competition";
+import { zaloEloReply, zaloMatchReply, zaloMemberMatches, zaloScoreTarget, zaloSessionDay, zaloToday, zaloWeekScheduleText, type ZaloPeriod } from "@/lib/zalo-competition";
 import { saveMatchScore } from "@/lib/match-score-server";
 import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, parseZaloReadIntent, pickByName } from "@/lib/zalo-command";
 import { drawMemberSlot } from "@/lib/draw-slot-server";
@@ -540,6 +540,16 @@ async function handleMessage(message: { text: string; date?: number; displayName
       await reply("Mình chỉ bốc số cho chính người nhắn thôi. Người cần bốc số tự nhắc tên bot và gõ «chọn số» nhé (cần kết nối Zalo trong app trước).");
       return;
     }
+    if (kind === "my_matches") {
+      await reply(await zaloMemberMatches(admin, subject ? clubNameFromZaloAlias(subject) ?? subject : profile?.is_active ? profile.full_name : selfName));
+      return;
+    }
+    if (kind === "absent") {
+      const { date, members } = await currentAttendance(admin);
+      const names = members.filter(({ choice }) => choice === "absent").map(({ name }) => name);
+      await reply(names.length ? `Buổi ${date}: ${names.length} người báo vắng:\n${names.map((name) => `• ${name}`).join("\n")}` : `Buổi ${date} chưa có ai báo vắng.`);
+      return;
+    }
     if (kind === "undrawn" || kind === "draw_list") {
       await reply(await drawStatusReply(admin, kind === "undrawn"));
       return;
@@ -605,13 +615,19 @@ async function handleMessage(message: { text: string; date?: number; displayName
       // Anything else: answered from the club's data in the club's voice, in the group as in a private chat.
       let answer: string;
       try {
-        const live = await currentAttendance(admin);
+        const [live, numbers, schedule] = await Promise.all([
+          currentAttendance(admin),
+          drawStatusReply(admin, false).catch(() => ""),
+          zaloWeekScheduleText(admin),
+        ]);
         const namesFor = (choice: string) => live.members.filter((member) => member.choice === choice).map(({ name }) => name).join(", ") || "không có";
         const context = [
           `Buổi chơi tuần này: ${live.date}. Trạng thái: ${live.status ?? "chưa tạo buổi"}.`,
           `Xác nhận có mặt: ${namesFor("attending")}.`,
           `Báo vắng: ${namesFor("absent")}.`,
           `Chưa phản hồi: ${namesFor("pending")}.`,
+          numbers,
+          schedule,
           privateChat ? "" : "Đây là tin nhắn trong nhóm Zalo của CLB: trả lời ngắn gọn (tối đa khoảng 6 dòng), thân thiện.",
           "Bot làm được: điểm danh / báo vắng / bốc số cho chính người nhắn (cần kết nối Zalo trong app), tra BXH, ELO, kết quả và dự đoán trận, ai đã / chưa điểm danh, thể lệ. Không làm hộ người khác và chưa nhập tỉ số qua Zalo.",
           "Nếu người hỏi chưa liên kết, không suy đoán họ là thành viên nào.",

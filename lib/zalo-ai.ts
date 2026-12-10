@@ -8,7 +8,7 @@ import { normalizeZaloText } from "@/lib/zalo-command";
 
 export const ZALO_INTENTS = [
   "checkin", "checkout", "draw", "draw_other", "drawn_number", "undrawn", "draw_list",
-  "attending", "pending", "attendance_count",
+  "attending", "pending", "absent", "attendance_count", "my_matches",
   "ranking", "member_ranking", "elo_ranking", "member_elo", "title_race",
   "match_lookup", "match_prediction", "score_entry", "date", "rules", "member_identity", "identity", "link", "question",
 ] as const;
@@ -26,7 +26,8 @@ Các lệnh:
 - draw_other: nhờ bốc số cho NGƯỜI KHÁC.
 - drawn_number: hỏi số đã bốc của mình hoặc của ai đó ("số của t là mấy", "Quý số mấy").
 - undrawn: hỏi ai CHƯA BỐC / CHƯA CHỌN SỐ. draw_list: hỏi danh sách số đã bốc, ai giữ số mấy.
-- attending: hỏi danh sách ai đã xác nhận đi. pending: hỏi ai CHƯA ĐIỂM DANH / chưa phản hồi tham gia (không phải chọn số). attendance_count: hỏi bao nhiêu người đi.
+- attending: hỏi danh sách ai đã xác nhận đi. pending: hỏi ai CHƯA ĐIỂM DANH / chưa phản hồi tham gia (không phải chọn số, không phải người nghỉ). absent: hỏi ai NGHỈ / BÁO VẮNG. attendance_count: hỏi bao nhiêu người đi.
+- my_matches: hỏi một người (mình hoặc ai đó) đánh trận nào / với ai / gặp ai trong lịch tuần này.
 - ranking: xem bảng xếp hạng tháng. member_ranking: hỏi một người đứng hạng mấy. title_race: hỏi ai có khả năng vô địch tháng.
 - elo_ranking: xem bảng ELO. member_elo: hỏi ELO của một người.
 - match_lookup: hỏi kết quả / đội hình trận số N. match_prediction: hỏi dự đoán trận số N.
@@ -40,6 +41,7 @@ Quy tắc:
 - "match": số trận (1–99) nếu có.
 - Người nhắn chỉ được điểm danh / bốc số cho chính mình. Nhờ làm cho người khác: bốc số thì draw_other; điểm danh hộ người khác thì question.
 - Câu hỏi tiếp nối thì dựa vào HỘI THOẠI GẦN ĐÂY: "thế còn Quý?" sau khi hỏi ELO của ai đó nghĩa là member_elo với subject Quý.
+- Chỉ chọn một lệnh khi câu hỏi hỏi ĐÚNG điều lệnh đó trả lời. Gần giống nhưng khác ý (chọn số ≠ điểm danh, nghỉ ≠ chưa phản hồi, lịch thi đấu ≠ ngày chơi, giờ / sân / tiền sân) thì chọn question: phần trả lời tự do có đủ dữ liệu buổi này.
 - Không chắc thì chọn question.
 
 Chỉ trả về một dòng JSON, ví dụ: {"command":"member_elo","subject":"Quý"} hoặc {"command":"checkout"}.`;
