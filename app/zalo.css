@@ -1,0 +1,219 @@
+/* Kết nối Zalo (app/ui/zalo-link-dialog.tsx) and the Zalo row on the profile card. One card in the app's modal
+   glass, its parts split by hairlines; a status pill on each part; fields and buttons at the system's sizes. */
+:root {
+  --zc-ink: #1f1a10;
+  --zc-muted: #776d5c;
+  --zc-line: rgba(90, 70, 30, 0.1);
+  --zc-accent: #9a6414;
+  --zc-accent-bg: rgba(255, 183, 0, 0.16);
+  --zc-on: #15803d;
+  --zc-on-bg: rgba(34, 197, 94, 0.14);
+  --zc-off-bg: rgba(60, 48, 28, 0.07);
+  --zc-danger: #c23b3b;
+}
+
+:root[data-theme="dark"] {
+  --zc-ink: #fffaf0;
+  --zc-muted: #b9b09e;
+  --zc-line: rgba(255, 255, 255, 0.08);
+  --zc-accent: #ffd66d;
+  --zc-accent-bg: rgba(255, 200, 61, 0.14);
+  --zc-on: #86efac;
+  --zc-on-bg: rgba(74, 222, 128, 0.14);
+  --zc-off-bg: rgba(255, 255, 255, 0.07);
+  --zc-danger: #f19a9a;
+}
+
+.zc {
+  position: relative;
+  width: min(480px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  border-radius: 24px;
+  background: var(--glass-modal, var(--glass-block));
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.32);
+  color: var(--zc-ink);
+  -webkit-backdrop-filter: var(--glass-modal-blur, blur(26px));
+  backdrop-filter: var(--glass-modal-blur, blur(26px));
+}
+
+/* Head: icon, title and line, the close button. */
+.zc-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 22px 64px 18px 24px;
+}
+
+.zc-head > div { min-width: 0; }
+
+.zc-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--zc-accent-bg);
+  color: var(--zc-accent);
+}
+
+.zc-icon svg { width: 24px; height: 24px; }
+.zc-head h2:not(#_) { margin: 0; color: var(--zc-ink); font-size: 20px; font-weight: 900; letter-spacing: -0.01em; }
+.zc-head p:not(#_) { margin: 3px 0 0; color: var(--zc-muted); font-size: 13.5px; line-height: 1.45; }
+/* The close button sits in the card's corner, outside the head's grid, so it never wraps on a narrow screen. */
+.zc-close:not(#_):not(#_) {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--zc-off-bg);
+  box-shadow: none;
+  color: var(--zc-muted);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.zc-close:not(#_):not(#_):hover { background: var(--zc-accent-bg); color: var(--zc-ink); }
+.zc-close:not(#_):not(#_):focus-visible { outline: 2px solid var(--zc-accent); outline-offset: 2px; }
+.zc-close svg { width: 16px; height: 16px; }
+
+/* Parts, a hairline above each. */
+.zc-sec {
+  display: grid;
+  gap: 12px;
+  padding: 18px 24px;
+  background: linear-gradient(var(--zc-line), var(--zc-line)) 24px 0 / calc(100% - 48px) 1px no-repeat;
+}
+
+.zc-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.zc-sec-head h3:not(#_) { margin: 0; color: var(--zc-ink); font-size: 15px; font-weight: 800; }
+.zc-text:not(#_) { margin: 0; color: var(--zc-muted); font-size: 14px; line-height: 1.55; }
+.zc-text b { color: var(--zc-ink); font-weight: 800; }
+.zc-muted:not(#_) { margin: 0; color: var(--zc-muted); font-size: 13.5px; }
+
+/* Status: green dot when on, muted when off. */
+.zc-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--zc-off-bg);
+  color: var(--zc-muted);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.zc-pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: 0.7; }
+.zc-pill.is-on { background: var(--zc-on-bg); color: var(--zc-on); }
+.zc-pill.is-on i { opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent); }
+
+/* The two steps to connect. */
+.zc-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.zc-steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: start; gap: 10px; }
+.zc-steps span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--zc-accent-bg); color: var(--zc-accent); font-size: 12px; font-weight: 900; }
+.zc-steps p:not(#_) { margin: 2px 0 0; color: var(--zc-muted); font-size: 14px; line-height: 1.5; }
+.zc-steps b { color: var(--zc-ink); font-weight: 800; }
+
+/* Code and its button on one row, the same height. */
+.zc-code { display: flex; gap: 10px; }
+
+.zc .zc-code-input:not(#_):not(#_):not(#_):not(#_) {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: var(--field-bg) !important;
+  box-shadow: var(--field-lift) !important;
+  color: var(--field-ink) !important;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  outline: 0;
+}
+
+.zc .zc-code-input:not(#_):not(#_):not(#_):not(#_):focus { box-shadow: var(--field-focus) !important; }
+.zc .zc-code-input:not(#_):not(#_):not(#_):not(#_)::placeholder { color: var(--field-placeholder); font-family: inherit; font-weight: 500; letter-spacing: 0; }
+
+/* Buttons at the system's size: 46 beside the code field, 40 elsewhere. */
+.zc :is(.primary, .soft-btn, .zc-danger):not(#_):not(#_):not(#_):not(#_) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px !important;
+  min-height: 40px !important;
+  margin: 0;
+  padding: 0 18px !important;
+  border-radius: 12px !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  white-space: nowrap;
+}
+
+.zc .zc-code .primary:not(#_):not(#_):not(#_):not(#_) { height: 46px !important; min-height: 46px !important; border-radius: 14px !important; padding: 0 22px !important; }
+
+.zc-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.zc-actions .zc-muted { flex: 1 1 100%; text-align: right; }
+
+.zc-danger:not(#_):not(#_):not(#_):not(#_) { border: 0; background: linear-gradient(180deg, #e25555, #c23b3b) !important; box-shadow: 0 4px 12px rgba(194, 59, 59, 0.22) !important; color: #fff !important; cursor: pointer; }
+.zc-link-danger:not(#_):not(#_) { margin: 0; padding: 8px 4px; border: 0; background: none; box-shadow: none; color: var(--zc-danger); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+
+.zc-feedback:not(#_) { margin: 0; padding: 0 24px 20px; color: var(--zc-on); font-size: 13.5px; font-weight: 700; }
+.zc-feedback.is-error:not(#_) { color: var(--zc-danger); }
+
+@media (max-width: 560px) {
+  .zc { border-radius: 20px; }
+  .zc-head { padding: 18px 56px 14px 18px; gap: 12px; }
+  .zc-close:not(#_):not(#_) { top: 14px; right: 14px; }
+  .zc-icon { width: 40px; height: 40px; border-radius: 12px; }
+  .zc-head h2:not(#_) { font-size: 18px; }
+  .zc-sec { padding: 16px 18px; background-position: 18px 0; background-size: calc(100% - 36px) 1px; }
+  .zc-feedback:not(#_) { padding: 0 18px 16px; }
+}
+
+/* ---------- The Zalo row on the profile card ---------- */
+.member-profile-popover:not(#_) > .profile-zalo {
+  width: calc(100% - 2 * var(--profile-inset));
+  margin: 0 var(--profile-inset) var(--card-gap) !important;
+}
+
+.profile-zalo:not(#_):not(#_) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--glass-card);
+  box-shadow: var(--glass-lift-card);
+  color: var(--zc-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 160ms ease, translate 160ms ease;
+}
+
+.profile-zalo:not(#_):not(#_):hover { box-shadow: var(--glass-lift); translate: 0 -1px; }
+.profile-zalo:not(#_):not(#_):focus-visible { outline: 2px solid var(--zc-accent); outline-offset: 2px; }
+
+.profile-zalo-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--zc-accent-bg); color: var(--zc-accent); }
+.profile-zalo-icon svg { width: 19px; height: 19px; }
+.profile-zalo-text { display: grid; min-width: 0; }
+.profile-zalo-text b { font-size: 14px; font-weight: 800; }
+.profile-zalo-text small { overflow: hidden; color: var(--zc-muted); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }

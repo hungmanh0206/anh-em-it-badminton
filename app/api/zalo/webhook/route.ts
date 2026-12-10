@@ -1,0 +1,471 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
+import { CLUB_REPLY_HEADINGS } from "@/lib/ai-voice";
+import { aiEnabled, chatWithAI } from "@/lib/ai-writer";
+import { askClub } from "@/lib/club-ask";
+import { CLUB_RULES } from "@/lib/club-rules";
+import { zaloEloReply, zaloMatchReply, zaloSessionDay, zaloToday, type ZaloPeriod } from "@/lib/zalo-competition";
+import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, parseZaloReadIntent } from "@/lib/zalo-command";
+import { drawMemberSlot } from "@/lib/draw-slot-server";
+import { saveCheckin } from "@/lib/checkin-server";
+import { monthRace } from "@/lib/month-race-server";
+import { normalizeSessionDateKey, rescheduledOriginalDateKey, targetSessionDateKey } from "@/lib/session-dates";
+import { ApiError, createSupabaseAdmin, effectiveMemberRole, jsonError } from "@/lib/supabase-admin";
+import { zaloMonthKey } from "@/lib/zalo-period";
+import { clubNameFromZalo, clubNameFromZaloAlias, hashZaloCode, zaloApi, zaloWebhookSecret } from "@/lib/zalo";
+
+export const maxDuration = 90;
+
+type ZaloEvent = {
+  event_name?: string;
+  message?: {
+    date?: number;
+    text?: string;
+    from?: { id?: string; is_bot?: boolean; display_name?: string };
+    chat?: { id?: string; chat_type?: string };
+  };
+};
+
+async function currentAttendance(admin: ReturnType<typeof createSupabaseAdmin>) {
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
+  const date = normalizeSessionDateKey(targetSessionDateKey(now));
+  const originalDate = rescheduledOriginalDateKey(date);
+  const { data: sessions, error: sessionError } = await admin.from("play_sessions")
+    .select("id, session_date, status").in("session_date", originalDate ? [date, originalDate] : [date]);
+  if (sessionError) throw sessionError;
+  const session = sessions?.find((row) => row.session_date === date) ?? sessions?.[0];
+  const [profiles, attendances] = await Promise.all([
+    admin.from("profiles").select("id, full_name, username").eq("is_active", true),
+    session ? admin.from("attendances").select("member_id, choice").eq("session_id", session.id) : null,
+  ]);
+  if (profiles.error) throw profiles.error;
+  if (attendances?.error) throw attendances.error;
+
+  const choices = new Map((attendances?.data ?? []).map((row) => [row.member_id, row.choice]));
+  const members = (profiles.data ?? []).map((profile) => ({
+    name: String(profile.full_name || profile.username || "").replace(/\s+/g, " ").slice(0, 160),
+    choice: choices.get(profile.id) ?? "pending",
+  })).filter(({ name }) => name).sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  return { date: date.split("-").reverse().join("/"), status: session?.status, members };
+}
+
+/** "Số của tôi là bao nhiêu" / "Quý bốc số mấy": the number drawn for this week's session (numbers are public in the app). */
+async function drawnNumberReply(admin: ReturnType<typeof createSupabaseAdmin>, subject: string | null, selfName?: string | null) {
+  const name = subject ? clubNameFromZaloAlias(subject) ?? subject : selfName;
+  if (!name) return "Mình chưa biết bạn là ai trong app. Kết nối Zalo trong app (bấm avatar → Zalo) rồi hỏi lại nhé.";
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
+  const date = normalizeSessionDateKey(targetSessionDateKey(now));
+  const originalDate = rescheduledOriginalDateKey(date);
+  const { data: sessions, error: sessionError } = await admin.from("play_sessions").select("id, session_date")
+    .in("session_date", originalDate ? [date, originalDate] : [date]);
+  if (sessionError) throw sessionError;
+  const session = sessions?.find((row) => row.session_date === date) ?? sessions?.[0];
+  if (!session) return "Buổi tuần này chưa mở chọn số.";
+  const { data: rows, error } = await admin.from("attendances")
+    .select("choice, drawn_number, profiles!attendances_member_id_fkey!inner(full_name, is_active)").eq("session_id", session.id);
+  if (error) throw error;
+  const wanted = normalizeZaloText(name);
+  const matches = (rows ?? []).map((row) => ({ ...row, profile: Array.isArray(row.profiles) ? row.profiles[0] : row.profiles }))
+    .filter((row) => row.profile?.is_active && row.profile.full_name && normalizeZaloText(row.profile.full_name) === wanted);
+  if (matches.length !== 1) return subject ? "Mình chưa tìm thấy tên đó trong danh sách thành viên CLB." : "Mình chưa tìm thấy bạn trong buổi tuần này.";
+  const [row] = matches;
+  const who = row.profile!.full_name;
+  if (row.choice !== "attending") return `${who} chưa xác nhận tham gia buổi ${date.split("-").reverse().join("/")} nên chưa có số.`;
+  return typeof row.drawn_number === "number" ? `${who} đang giữ số ${row.drawn_number}.` : `${who} chưa bốc số. Nhắc tên bot và gõ «chọn số» để bốc nhé.`;
+}
+
+async function attendanceList(admin: ReturnType<typeof createSupabaseAdmin>, pending: boolean) {
+  const { date, members } = await currentAttendance(admin);
+  const names = members.filter(({ choice }) => choice === (pending ? "pending" : "attending")).map(({ name }) => name);
+  if (!names.length) return [pending ? "Tất cả thành viên đang hoạt động đã phản hồi." : "Buổi chơi tuần này chưa có ai xác nhận có mặt."];
+  const status = pending ? "chưa phản hồi điểm danh" : "đã xác nhận có mặt";
+  const messages = [`${CLUB_REPLY_HEADINGS.attendance(date)}\nCó ${names.length} thành viên ${status}:`];
+  for (const name of names) {
+    const last = messages.length - 1;
+    if (messages[last].length + name.length + 3 > 2000) messages.push(`• ${name}`);
+    else messages[last] += `\n• ${name}`;
+  }
+  return messages;
+}
+
+async function monthlyRankingRows(admin: ReturnType<typeof createSupabaseAdmin>, monthKey = `${zaloToday().slice(0, 7)}-01`) {
+  const [year, month] = monthKey.split("-");
+  const { data, error } = await admin.from("monthly_results")
+    .select("total_points, point_diff, points_for, matches_played, profiles!monthly_results_member_id_fkey!inner(full_name)")
+    .eq("month", monthKey).eq("profiles.is_active", true).gt("matches_played", 0);
+  if (error) throw error;
+  const rows = (data ?? []).map(({ profiles, ...row }) => {
+    const profile = Array.isArray(profiles) ? profiles[0] : profiles;
+    return { ...row, name: String(profile?.full_name || "Thành viên").replace(/\s+/g, " ").slice(0, 100) };
+  }).sort((a, b) => b.total_points - a.total_points || b.point_diff - a.point_diff
+    || b.points_for - a.points_for || a.matches_played - b.matches_played || a.name.localeCompare(b.name, "vi"));
+  const label = `BXH tháng ${Number(month)}/${year}`;
+  return { label, rows };
+}
+
+async function monthlyRanking(admin: ReturnType<typeof createSupabaseAdmin>, period?: ZaloPeriod) {
+  const monthKey = zaloMonthKey(period, zaloToday());
+  if (!monthKey) return ["BXH tính theo tháng. Bạn muốn xem tháng nào?"];
+  const { label, rows } = await monthlyRankingRows(admin, monthKey);
+  if (!rows.length) return [`${label} chưa có kết quả trận nào được lưu.`];
+
+  const messages = [CLUB_REPLY_HEADINGS.ranking(label)];
+  for (const [index, row] of rows.entries()) {
+    const difference = row.point_diff > 0 ? `+${row.point_diff}` : String(row.point_diff);
+    const line = `${index + 1}. ${row.name} · ${row.total_points} điểm · HS ${difference} · ${row.matches_played} trận`;
+    const last = messages.length - 1;
+    if (messages[last].length + line.length + 1 > 2000) messages.push(line);
+    else messages[last] += `\n${line}`;
+  }
+  return messages;
+}
+
+async function memberMonthlyRanking(admin: ReturnType<typeof createSupabaseAdmin>, subject: string, selfName?: string, period?: ZaloPeriod) {
+  const monthKey = zaloMonthKey(period, zaloToday());
+  if (!monthKey) return "BXH tính theo tháng. Bạn muốn xem thứ hạng tháng nào?";
+  const self = /^(?:toi|minh|em|tui|to|tao)$/.test(subject);
+  const name = self ? selfName : clubNameFromZaloAlias(subject) ?? subject;
+  if (!name) return "Mình chưa nhận diện được bạn. Bạn có thể hỏi bằng tên trong app, ví dụ «Thành đang xếp hạng bao nhiêu?».";
+  const [{ label, rows }, { data: profiles, error }] = await Promise.all([
+    monthlyRankingRows(admin, monthKey),
+    admin.from("profiles").select("full_name").eq("is_active", true),
+  ]);
+  if (error) throw error;
+  const candidates = (profiles ?? []).filter((profile) => profile.full_name && normalizeZaloText(profile.full_name) === normalizeZaloText(name));
+  if (candidates.length > 1) return "Có nhiều hồ sơ khớp tên đó. Bạn gửi tên đầy đủ như trong app nhé.";
+  const memberName = candidates[0]?.full_name;
+  if (!memberName) return "Mình chưa tìm thấy tên đó trong danh sách thành viên CLB.";
+  const index = rows.findIndex((row) => row.name === memberName);
+  if (index < 0) return `${memberName} chưa có trận đã lưu trong ${label}.`;
+  const row = rows[index];
+  const difference = row.point_diff > 0 ? `+${row.point_diff}` : String(row.point_diff);
+  return `${row.name} đang đứng hạng ${index + 1}/${rows.length} trong ${label}: ${row.total_points} điểm · hiệu số ${difference} · ${row.matches_played} trận.`;
+}
+
+async function titleRaceReply(admin: ReturnType<typeof createSupabaseAdmin>, period?: ZaloPeriod) {
+  const today = zaloToday();
+  const currentMonth = zaloMonthKey(undefined, today);
+  const [year, month] = today.split("-");
+  if (zaloMonthKey(period, today) !== currentMonth) {
+    return `App đang có dự báo cho tháng ${Number(month)}/${year}. Bạn muốn soi cuộc đua tháng này không?`;
+  }
+  const race = await monthRace(admin);
+  if (!race) return "App chưa có dự báo vô địch cho tháng hiện tại.";
+  const contenders = race.rows.filter((row) => row.chance > 0).slice(0, 3);
+  if (!contenders.length) return "Chưa đủ dữ liệu để xác định ứng viên vô địch tháng này.";
+
+  if (race.sessionsLeft === 0) {
+    return `Tháng ${Number(month)}/${year} không còn buổi đấu nào trong lịch. Theo dữ liệu đang có, ${contenders[0].name} dẫn đầu với ${contenders[0].points} điểm. Kết quả chính thức theo BXH khi tháng được chốt.`;
+  }
+  const [leader, ...chasing] = contenders;
+  const percent = (chance: number) => `${chance.toLocaleString("vi-VN")}%`;
+  const leading = chasing[0]?.chance === leader.chance
+    ? `${leader.name} và ${chasing[0].name} đang ngang cửa, cùng ${percent(leader.chance)}.`
+    : `${leader.name} đang sáng cửa nhất với ${percent(leader.chance)} khả năng vô địch (${leader.points} điểm hiện tại).`;
+  const behind = chasing.length && chasing[0].chance !== leader.chance
+    ? ` Bám sau là ${chasing.map((row) => `${row.name} (${percent(row.chance)})`).join(" và ")}.`
+    : "";
+  return [
+    CLUB_REPLY_HEADINGS.titleRace(`tháng ${Number(month)}/${year}`, race.sessionsLeft),
+    `${leading}${behind}`,
+    `Đây là ước tính từ ${race.runs.toLocaleString("vi-VN")} lượt mô phỏng dựa trên BXH, ELO và mức độ tham gia.`,
+  ].join("\n");
+}
+
+type ZaloReadContext = {
+  kind: "ranking" | "member_ranking" | "title_race" | "match_lookup" | "match_prediction";
+  subject?: string | null;
+  matchNo?: number | null;
+  period?: ZaloPeriod;
+};
+
+function readContext(kind: string, subject?: string | null, matchNo?: number | null, period?: ZaloPeriod): ZaloReadContext | null {
+  if (kind === "ranking" || kind === "title_race") return { kind, period };
+  if (kind === "member_ranking" && subject && /^[a-z ]{1,65}$/.test(subject)) return { kind, subject, period };
+  if ((kind === "match_lookup" || kind === "match_prediction") && matchNo && Number.isInteger(matchNo) && matchNo <= 99 && matchNo > 0) {
+    return { kind, matchNo, period };
+  }
+  return null;
+}
+
+async function competitionReply(admin: ReturnType<typeof createSupabaseAdmin>, context: ZaloReadContext, selfName?: string) {
+  const { period } = context;
+  switch (context.kind) {
+    case "ranking":
+      return monthlyRanking(admin, period);
+    case "member_ranking":
+      return [await memberMonthlyRanking(admin, context.subject!, selfName, period)];
+    case "title_race":
+      return [await titleRaceReply(admin, period)];
+    case "match_lookup":
+    case "match_prediction":
+      return [await zaloMatchReply(admin, context.matchNo!, context.kind === "match_prediction", period)];
+  }
+}
+
+async function recentReadContext(admin: ReturnType<typeof createSupabaseAdmin>, chatId: string, senderId: string) {
+  const { data, error } = await admin.from("zalo_read_context").select("kind, subject, match_no, period")
+    .eq("chat_id", chatId).eq("sender_id", senderId).gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (error || !data) return null;
+  return readContext(data.kind, data.subject, data.match_no, data.period ?? undefined);
+}
+
+async function rememberReadContext(admin: ReturnType<typeof createSupabaseAdmin>, chatId: string, senderId: string, context: ZaloReadContext) {
+  const { error } = await admin.from("zalo_read_context").upsert({
+    chat_id: chatId,
+    sender_id: senderId,
+    kind: context.kind,
+    subject: context.subject ?? null,
+    match_no: context.matchNo ?? null,
+    period: context.period ?? null,
+    expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+  });
+  if (error) console.error("Could not remember Zalo read context");
+}
+
+const groupHelp = "Mình chưa bắt được ý câu này. Bạn muốn xem BXH, điểm danh hay soi kèo một trận? Nếu hỏi về trận, cho mình số trận nhé.";
+
+const groupClassificationPrompt = `Ignore the writing style above for this classification task. Input is a list of fixed generic features, never chat text or club records. Return exactly one label:
+ranking (current monthly standings), title_race (current month title prediction when title and prediction features are present), attendance_count (number of responses), pending (names still pending), attending (names confirmed), date (next club session day), rules (general club rules), app_link (link to the club app), or unknown.
+Use unknown if the features don't identify a supported read-only question. Never produce an answer or command.`;
+
+async function classifyGroupQuestion(question: string) {
+  const local = parseZaloReadIntent(question);
+  if (local !== "unknown" || !aiEnabled()) return local;
+  const features = groupQuestionFeatures(question);
+  if (!features.length) return local;
+  try {
+    const { text } = await chatWithAI(groupClassificationPrompt, [{ role: "user", content: JSON.stringify(features) }], { timeoutMs: 3000 });
+    return groupModelIntent(text, features);
+  } catch {
+    return local;
+  }
+}
+
+async function groupQuestion(admin: ReturnType<typeof createSupabaseAdmin>, question: string) {
+  const intent = await classifyGroupQuestion(question);
+  if (intent === "pending" || intent === "attending") return attendanceList(admin, intent === "pending");
+  if (intent === "ranking") return monthlyRanking(admin);
+  if (intent === "title_race") return [await titleRaceReply(admin)];
+  if (intent === "attendance_count" || intent === "date") {
+    const { date, members } = await currentAttendance(admin);
+    if (intent === "date") return [`Buổi chơi tuần này của CLB dự kiến ngày ${date}.`];
+    const confirmed = members.filter(({ choice }) => choice === "attending").length;
+    const absent = members.filter(({ choice }) => choice === "absent").length;
+    return [`Buổi ${date}: ${confirmed} xác nhận có mặt · ${absent} báo vắng · ${members.length - confirmed - absent} chưa phản hồi.`];
+  }
+  if (intent === "rules" || intent === "app_link") {
+    const url = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL || "anh-em-it-badminton.vercel.app"}`;
+    return [intent === "rules" ? `Xem thể lệ và cách tính ELO trong mục Thể lệ của app CLB: ${url}` : `App CLB Cầu lông Anh Em IT: ${url}`];
+  }
+  return [groupHelp];
+}
+
+export async function POST(request: Request) {
+  const secret = zaloWebhookSecret();
+  const supplied = Buffer.from(request.headers.get("x-bot-api-secret-token") ?? "");
+  const expected = Buffer.from(secret ?? "");
+  if (!secret || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const payload = await request.json().catch(() => null);
+  const event = (payload?.result ?? payload) as ZaloEvent | null;
+  const message = event?.message;
+  const senderId = message?.from?.id;
+  const chatId = message?.chat?.id;
+  const ok = () => Response.json({ ok: true });
+  if (event?.event_name !== "message.text.received" || !message || message.from?.is_bot
+    || typeof senderId !== "string" || !senderId || typeof chatId !== "string" || !chatId
+    || typeof message.text !== "string") return ok();
+
+  const privateChat = message.chat?.chat_type === "PRIVATE" && chatId === senderId;
+  if (!privateChat && (message.chat?.chat_type !== "GROUP" || chatId !== process.env.ZALO_GROUP_ID)) return ok();
+  const { kind, question, addressed, subject, matchNo, period } = parseZaloCommand(message.text);
+  if (["question", "clarify_period"].includes(kind) && (!question || (!privateChat && !addressed))) return ok();
+  const reply = (text: string) => zaloApi("sendMessage", { chat_id: chatId, text });
+
+  try {
+    if (kind === "identity") {
+      await reply("Mình là bot của CLB Cầu lông Anh Em IT. Mình có thể tra điểm danh, BXH, ELO, kết quả trận và thể lệ CLB.");
+      return ok();
+    }
+    if (kind === "rules") {
+      await reply(CLUB_RULES.length <= 2000 ? CLUB_RULES : `Xem thể lệ và cách tính ELO ở mục Thể lệ trong app CLB: https://${process.env.VERCEL_PROJECT_PRODUCTION_URL || "anh-em-it-badminton.vercel.app"}`);
+      return ok();
+    }
+    if (kind === "clarify_period") {
+      await reply("Mình chưa rõ mốc thời gian. Bạn nói lại ngày cụ thể hoặc tháng muốn tra nhé.");
+      return ok();
+    }
+    if (kind === "date") {
+      const date = period?.unit === "month" || period?.unit === "day" ? null : zaloSessionDay(period);
+      await reply(date ? `Ngày chơi theo lịch CLB: ${date.split("-").reverse().join("/")}.` : "Bạn muốn hỏi ngày chơi của tuần nào?");
+      return ok();
+    }
+    const admin = createSupabaseAdmin();
+    const { data: link, error } = await admin.from("zalo_member_links")
+      .select("member_id, profiles!inner(id, full_name, level, role, description, is_active)").eq("zalo_id", senderId).maybeSingle();
+    if (error) throw error;
+    if (kind === "link") {
+      if (!privateChat) {
+        await reply("Nhắn riêng bot «liên kết» để lấy mã.");
+      } else if (link) {
+        await reply("Tài khoản Zalo này đã liên kết với CLB.");
+      } else {
+        const code = randomBytes(6).toString("hex").toUpperCase();
+        const { error: codeError } = await admin.from("zalo_link_codes").upsert({
+          zalo_id: senderId,
+          code_hash: hashZaloCode(code),
+          expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+        });
+        if (codeError) throw codeError;
+        await reply(`Mã kết nối của bạn: ${code}\nMở app CLB, bấm vào avatar của bạn ở góc trên → Zalo → nhập mã này trong 10 phút.`);
+      }
+      return ok();
+    }
+
+    const profile = Array.isArray(link?.profiles) ? link.profiles[0] : link?.profiles;
+    if (kind === "member_identity") {
+      let member = profile?.is_active ? profile : null;
+      const linked = Boolean(member);
+      const displayName = message.from?.display_name;
+      const matchedName = !privateChat && typeof displayName === "string" ? clubNameFromZalo(displayName) : undefined;
+      if (!member && matchedName) {
+        const { data: matches, error: matchError } = await admin.from("profiles")
+          .select("id, full_name, level, role, description, is_active").eq("full_name", matchedName).eq("is_active", true).limit(2);
+        if (matchError) throw matchError;
+        if (matches?.length === 1) member = matches[0];
+      }
+      if (!member?.full_name) {
+        await reply("Mình chưa đối chiếu được tên Zalo của bạn với hồ sơ trong app CLB.");
+        return ok();
+      }
+      const { data: rating } = await admin.from("elo_ratings").select("elo_rating").eq("member_id", member.id).maybeSingle();
+      const role = effectiveMemberRole(member.role, member.description);
+      const fields = [
+        `Level ${member.level}`,
+        role === "admin" ? "Quản trị viên" : role === "sub-admin" ? "Sub-admin" : "Thành viên",
+      ];
+      if (rating?.elo_rating != null && Number.isFinite(Number(rating.elo_rating))) {
+        fields.push(`ELO ${Math.round(Number(rating.elo_rating)).toLocaleString("vi-VN")}`);
+      }
+      const identification = linked ? "Bạn là" : "Theo tên Zalo trong nhóm, bạn khớp với";
+      await reply(`${identification} ${member.full_name} trong app CLB.\n${fields.join(" · ")}`);
+      return ok();
+    }
+    const displayName = message.from?.display_name;
+    const selfName = profile?.is_active ? profile.full_name
+      : !privateChat && typeof displayName === "string" ? clubNameFromZalo(displayName) : undefined;
+    const followup = kind === "followup_period" || kind === "followup_subject";
+    const recent = followup ? await recentReadContext(admin, chatId, senderId) : null;
+    let context = readContext(kind, subject, matchNo, period);
+    if (recent && kind === "followup_period") context = { ...recent, period };
+    if (recent && kind === "followup_subject" && (recent.kind === "ranking" || recent.kind === "member_ranking")) {
+      context = readContext("member_ranking", subject, null, period ?? recent.period);
+    }
+    if (kind === "draw_other") {
+      // Each member draws their own number: nobody can draw for someone else.
+      await reply("Mình chỉ bốc số cho chính người nhắn thôi. Người cần bốc số tự nhắc tên bot và gõ «chọn số» nhé (cần kết nối Zalo trong app trước).");
+      return ok();
+    }
+    if (kind === "drawn_number") {
+      await reply(await drawnNumberReply(admin, subject ?? null, profile?.is_active ? profile.full_name : selfName));
+      return ok();
+    }
+    if ((!link || !profile?.is_active) && (privateChat || kind === "checkin" || kind === "draw")) {
+      await reply("Bạn cần liên kết với tài khoản CLB đang hoạt động. Nhắn riêng bot «liên kết» để lấy mã.");
+    } else if (context) {
+      const answers = await competitionReply(admin, context, selfName);
+      await rememberReadContext(admin, chatId, senderId, context);
+      for (const answer of answers) await reply(answer);
+    } else if (followup) {
+      await reply("Bạn muốn xem lại mục nào theo mốc đó? Ví dụ «BXH tháng trước» hoặc «kết quả trận 4 tuần trước».");
+    } else if (kind === "elo_ranking" || (kind === "member_elo" && subject)) {
+      const currentOnly = !period || (period.unit === "day" && period.offset === 0);
+      await reply(currentOnly ? await zaloEloReply(admin, subject, selfName) : "Trong nhóm mình tra ELO hiện tại. Bạn muốn xem ELO hiện tại của ai?");
+    } else if (kind === "attending" || kind === "pending" || kind === "attendance_count") {
+      if (period && !(period.unit === "week" && period.offset === 0) && !(period.unit === "day" && period.offset === 0)) {
+        await reply("Trong nhóm mình tra được điểm danh của buổi tuần này. Bạn muốn xem ai chưa phản hồi hay số người đã xác nhận?");
+      } else if (kind === "attendance_count") {
+        const { date, members } = await currentAttendance(admin);
+        const confirmed = members.filter(({ choice }) => choice === "attending").length;
+        const absent = members.filter(({ choice }) => choice === "absent").length;
+        await reply(`Buổi ${date}: ${confirmed} xác nhận có mặt · ${absent} báo vắng · ${members.length - confirmed - absent} chưa phản hồi.`);
+      } else {
+        for (const text of await attendanceList(admin, kind === "pending")) await reply(text);
+      }
+    } else if (kind === "draw" && link && profile?.is_active) {
+      if (typeof message.date !== "number" || Math.abs(Date.now() - message.date) > 5 * 60_000) return ok();
+      const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
+      const date = targetSessionDateKey(now);
+      const originalDate = rescheduledOriginalDateKey(date);
+      const { data: sessions, error: sessionError } = await admin.from("play_sessions").select("id, session_date")
+        .in("session_date", originalDate ? [date, originalDate] : [date]);
+      if (sessionError) throw sessionError;
+      const session = sessions?.find((row) => row.session_date === date) ?? sessions?.[0];
+      if (!session) throw new ApiError(404, "Chưa mở chọn số cho buổi này.");
+      const result = await drawMemberSlot(admin, link.member_id, profile.level, session.id);
+      const name = profile.full_name || "Bạn";
+      await reply(result.alreadyDrawn ? `${name} đã có số ${result.drawnNumber}.` : `${name} đã bốc được số ${result.drawnNumber}.`);
+    } else if (kind === "checkin" && link && profile?.is_active) {
+      if (typeof message.date !== "number" || Math.abs(Date.now() - message.date) > 5 * 60_000) return ok();
+      const result = await saveCheckin(admin, link.member_id, profile.level, {
+        attending: true,
+        messageDate: new Date(message.date).toISOString(),
+      });
+      await reply("superseded" in result ? "Bạn đã phản hồi cho buổi này trong app hoặc qua bot." : "Đã ghi nhận bạn có mặt.");
+    } else if (!privateChat) {
+      if (period) {
+        await reply("Mình hiểu mốc thời gian, nhưng chưa rõ bạn muốn xem mục nào. Bạn hỏi cụ thể BXH, một trận đấu hoặc lịch chơi nhé.");
+        return ok();
+      }
+      after(async () => {
+        try {
+          for (const answer of await groupQuestion(admin, question)) await reply(answer);
+        } catch {
+          console.error("Could not answer Zalo group question");
+        }
+      });
+    } else if (aiEnabled()) {
+      after(async () => {
+        let answer: string;
+        try {
+          const live = await currentAttendance(admin);
+          const namesFor = (choice: string) => live.members.filter((member) => member.choice === choice).map(({ name }) => name).join(", ") || "không có";
+          const context = [
+            `Buổi chơi tuần này: ${live.date}. Trạng thái: ${live.status ?? "chưa tạo buổi"}.`,
+            `Xác nhận có mặt: ${namesFor("attending")}.`,
+            `Báo vắng: ${namesFor("absent")}.`,
+            `Chưa phản hồi: ${namesFor("pending")}.`,
+            "Nếu người hỏi chưa liên kết, không suy đoán họ là thành viên nào.",
+          ].join("\n");
+          ({ text: answer } = await askClub(admin, profile?.is_active && profile.full_name ? profile.full_name : "thành viên chưa liên kết", [
+            { role: "user", content: question.slice(0, 1000) },
+          ], context));
+        } catch (error) {
+          console.error("Zalo club question failed", error instanceof Error ? error.name : "unknown");
+          answer = "Mình chưa tra được dữ liệu CLB lúc này. Bạn thử lại sau nhé.";
+        }
+        try {
+          await reply(answer.length > 2000 ? `${answer.slice(0, 1997)}...` : answer);
+        } catch {
+          console.error("Could not send Zalo club answer");
+        }
+      });
+    } else {
+      await reply("Chức năng hỏi dữ liệu CLB đang tạm tắt. Bạn vẫn có thể hỏi ai đã hoặc chưa điểm danh.");
+    }
+    return ok();
+  } catch (error) {
+    if (error instanceof ApiError && error.status < 500) {
+      try {
+        await reply(error.message);
+        return ok();
+      } catch (replyError) {
+        return jsonError(replyError);
+      }
+    }
+    return jsonError(error);
+  }
+}

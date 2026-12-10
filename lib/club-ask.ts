@@ -72,7 +72,7 @@ Cách trả lời:
 - "Tôi", "mình", "em" là người đang hỏi, có tên ở dòng NGƯỜI HỎI.`;
 
 /** Answers a member's question, given the conversation so far (last turn = the question). */
-export async function askClub(admin: SupabaseClient, asker: string, turns: ChatTurn[]) {
+export async function askClub(admin: SupabaseClient, asker: string, turns: ChatTurn[], liveContext?: string) {
   const [data, months] = await Promise.all([
     loadStatsPayload(admin),
     admin.from("monthly_results").select("month, member_id, rank, total_points, points_for, points_against, point_diff, matches_played").then(({ data: rows, error }) => {
@@ -81,7 +81,7 @@ export async function askClub(admin: SupabaseClient, asker: string, turns: ChatT
     }),
   ]);
   const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
-  const system = `${SYSTEM_PROMPT}\n\nNGƯỜI HỎI: ${asker}\n\n${CLUB_RULES}\n\nDỮ LIỆU CLB:\n${clubData(data, months, today)}`;
+  const system = `${SYSTEM_PROMPT}\n\nNGƯỜI HỎI: ${asker}\n\n${CLUB_RULES}\n\nDỮ LIỆU CLB:\n${clubData(data, months, today)}${liveContext ? `\n\nĐIỂM DANH HIỆN TẠI:\n${liveContext}` : ""}`;
   // A long context: each try gets 16 s (the route allows 90 s).
   return chatWithAI(system, turns, { timeoutMs: 16_000 });
 }

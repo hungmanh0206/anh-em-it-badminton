@@ -3,7 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 import { reorderMatchesForRest, summarizeMatchRestBalance } from "../lib/schedule-reorder.js";
 
-const pageSource = fs.readFileSync("app/page.tsx", "utf8");
+const scheduleSource = fs.readFileSync("lib/schedule-scenarios.ts", "utf8");
 // Current scenarios: Level 2 draws from 7. Legacy ones (sessions before LEVEL_RULES_FROM) pass LEGACY_FIRST_SLOT: from 5.
 const scenarioRegex = /makeScheduleScenario\((\d+),\s*(\d+),\s*schedule\((\[\[[^\n]*?\]\])(,\s*LEGACY_FIRST_SLOT)?\)/g;
 
@@ -27,7 +27,7 @@ const canonicalMultiset = (matches) => matches.map(canonicalMatch).sort();
 const readScheduleScenarios = () => {
   const scenarios = [];
   let match;
-  while ((match = scenarioRegex.exec(pageSource))) {
+  while ((match = scenarioRegex.exec(scheduleSource))) {
     const participantCount = Number(match[1]);
     const level1Count = Number(match[2]);
     const legacy = Boolean(match[4]);

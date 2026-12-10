@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { backdropDismissProps, Presence } from "@/app/ui/modal";
 import { PageHero } from "@/app/ui/page-hero";
+import { loadZaloStatus, ZaloLinkDialog, ZaloStatusPill, type ZaloStatus } from "@/app/ui/zalo-link-dialog";
 import { cardArtImage, roundAvatarImage } from "@/app/ui/avatar-image";
 import { useCollapsingTopbar } from "@/app/ui/use-collapsing-topbar";
 import { useModalScrollLock } from "@/app/ui/use-modal-scroll-lock";
@@ -24,7 +25,7 @@ import { Toast, useToast } from "@/app/ui/toast";
 import { setRememberLogin, supabase } from "@/lib/supabase";
 import { LoginRestoring, LoginScreen } from "./ui/login-screen";
 import { homeSessionDateKey, isCheckinWindowOpenForDate, scoreGraceSessionDateKey, sessionDatesOfMonth, sessionStateForDate, sessionWeekdayLabel, sessionWeekInMonth } from "@/lib/session-dates";
-import { reorderMatchesForRest } from "@/lib/schedule-reorder";
+import { findScheduleScenario, scheduleParticipants, scheduleScenarios, slotLevel, type ParticipantCount, type ScheduleMatch, type ScheduleScenario } from "@/lib/schedule-scenarios";
 import { drawSlotsForLevel, isDrawSlotValid, LEVEL_RULES_FROM, LEVEL_TWO_FIRST_SLOT, levelTwoFirstSlotFor } from "@/lib/draw-reassign";
 import { ELO_LEVEL_ONE_SIZE, ELO_SCALE } from "@/lib/elo/constants";
 import { MEMBER_PASSWORD_MIN, usernameFromName } from "@/lib/member-username";
@@ -108,11 +109,6 @@ const effectiveRole = (role?: string | null, description?: string | null): Membe
 };
 const memberRoleLabel = (role?: MemberRole | string | null) => role === "admin" ? "Quản trị viên" : role === "sub-admin" ? "Sub-admin" : "Thành viên";
 const isScoreManagerRole = (role?: MemberRole | string | null) => role === "admin" || role === "sub-admin";
-const scheduleParticipants = [5, 6, 7, 8, 9, 10, 11, 12] as const;
-type ParticipantCount = typeof scheduleParticipants[number];
-type MatchPattern = readonly [number, number, number, number, string?];
-type ScheduleMatch = { teamA: readonly [number, number]; teamB: readonly [number, number]; type: string };
-type ScheduleScenario = { id: string; participantCount: ParticipantCount; level1Count: number; level2Count: number; title: string; subtitle: string; badge: string; note: string; matches: ScheduleMatch[]; relaxedReason?: string };
 const matchCountFromHistoryRows = (matches: HistoryMatchSummary[] | null | undefined) => {
   const rows = matches || [];
   if (rows.length === 1 && typeof rows[0].count === "number" && !rows[0].team_a && !rows[0].team_b) return rows[0].count || 0;
@@ -181,10 +177,6 @@ const screenFromLocation = () => {
   const savedScreen = localStorage.getItem("aemit-current-screen");
   return isScreenKey(savedScreen) ? savedScreen : "home";
 };
-// Level 1 draws 1, 2, 3 … and Level 2 draws from the first Level 2 number on; which number that is depends on
-// the session's date (lib/draw-reassign.js levelRulesFor): 5 before LEVEL_RULES_FROM, 7 from then on.
-const LEGACY_FIRST_SLOT = levelTwoFirstSlotFor("2000-01-01");
-const slotLevel = (no: number, levelTwoFirstSlot = LEVEL_TWO_FIRST_SLOT): 1 | 2 => no < levelTwoFirstSlot ? 1 : 2;
 // The date of the session the home screen shows; its draw numbers and schedule follow that date's rules.
 // Outside it (the schedule library) the current rules apply.
 const SessionRulesContext = createContext<string | undefined>(undefined);
@@ -195,108 +187,6 @@ const drawSlotRangeLabel = (level: 1 | 2, level1Count: number, level2Count: numb
   return slots.length === 1 ? `số ${slots[0]}` : `số ${slots[0]}–${slots[slots.length - 1]}`;
 };
 const drawNumberClass = (slot: number, participantCount: number, levelTwoFirstSlot: number) => participantCount === 5 ? "level-open" : `level-${slotLevel(slot, levelTwoFirstSlot)}`;
-const matchTypeLabel = (team: readonly [number, number], levelTwoFirstSlot: number) => team.every((no) => slotLevel(no, levelTwoFirstSlot) === 1) ? "L1 + L1" : team.every((no) => slotLevel(no, levelTwoFirstSlot) === 2) ? "L2 + L2" : "L1 + L2";
-const schedule = (patterns: MatchPattern[], levelTwoFirstSlot = LEVEL_TWO_FIRST_SLOT) => patterns.map(([a1, a2, b1, b2, type]) => {
-  const teamA = [a1, a2] as const;
-  const teamB = [b1, b2] as const;
-  const teamALabel = matchTypeLabel(teamA, levelTwoFirstSlot);
-  const teamBLabel = matchTypeLabel(teamB, levelTwoFirstSlot);
-  return { teamA, teamB, type: type ?? (teamALabel === teamBLabel ? teamALabel : "LINH HOẠT") };
-});
-const relaxedOneLevel1 = "Lịch linh hoạt: chỉ có 1 thành viên Level 1 nên các trận của người này không áp dụng rule cân Level; vẫn giữ mỗi người 4 trận và không lặp đồng đội.";
-const relaxedOneLevel2 = "Lịch linh hoạt: chỉ có 1 thành viên Level 2 nên các trận của người này không áp dụng rule cân Level; vẫn giữ mỗi người 4 trận và không lặp đồng đội.";
-const relaxedThreeThree = "Lịch linh hoạt: 3 Level 1 + 3 Level 2 ưu tiên không lặp đồng đội; 4 trận cho cặp Level 1 + Level 1 hoặc Level 2 + Level 2 gặp cặp Level 1 + Level 2, không có trận Level 1 + Level 1 gặp Level 2 + Level 2.";
-const makeScheduleScenario = (participantCount: ParticipantCount, level1Count: number, matches: ScheduleMatch[], relaxedReason?: string): ScheduleScenario => {
-  const level2Count = participantCount - level1Count;
-  const isOpenFive = participantCount === 5;
-  return {
-    id: isOpenFive ? "5-players-open" : `${participantCount}-players-${level1Count}-l1-${level2Count}-l2`,
-    participantCount,
-    level1Count,
-    level2Count,
-    title: isOpenFive ? "5 người · không phân Level" : `${participantCount} người · ${level1Count} Level 1 + ${level2Count} Level 2`,
-    subtitle: `${matches.length} trận`,
-    badge: isOpenFive ? "1–5" : `${level1Count}L1 + ${level2Count}L2`,
-    note: isOpenFive ? "Áp dụng khi buổi chơi có đúng 5 thành viên tham gia; tất cả chọn số 1–5, không phân Level." : relaxedReason ?? `Áp dụng khi buổi chơi có ${level1Count} thành viên Level 1 và ${level2Count} thành viên Level 2.`,
-    matches: reorderMatchesForRest(matches),
-    relaxedReason,
-  };
-};
-// Sessions from LEVEL_RULES_FROM on, and the schedule library: top 6 ELO = Level 1, Level 2 draws from 7.
-const scheduleScenarios: ScheduleScenario[] = [
-  makeScheduleScenario(5, 0, schedule([[2, 3, 4, 5, "MỞ"], [1, 4, 3, 5, "MỞ"], [1, 5, 2, 4, "MỞ"], [1, 3, 2, 5, "MỞ"], [1, 2, 3, 4, "MỞ"]])),
-  makeScheduleScenario(6, 2, schedule([[7, 8, 9, 10], [1, 7, 2, 8], [1, 9, 2, 10], [7, 9, 8, 10], [2, 7, 1, 8], [2, 9, 1, 10]])),
-  makeScheduleScenario(6, 3, schedule([[7, 8, 1, 9], [7, 9, 2, 8], [1, 7, 3, 8], [2, 7, 3, 9], [1, 8, 2, 3], [2, 9, 1, 3]]), relaxedThreeThree),
-  makeScheduleScenario(6, 4, schedule([[1, 7, 2, 8], [3, 7, 4, 8], [1, 2, 3, 4], [2, 7, 1, 8], [4, 7, 3, 8], [1, 3, 2, 4]])),
-  makeScheduleScenario(6, 5, schedule([[1, 7, 2, 3], [2, 7, 4, 5], [1, 4, 3, 5], [4, 7, 1, 3], [3, 7, 2, 5], [1, 5, 2, 4]]), relaxedOneLevel2),
-  makeScheduleScenario(6, 6, schedule([[1, 2, 3, 4], [1, 3, 5, 6], [1, 5, 2, 4], [3, 6, 4, 5], [1, 6, 2, 3], [2, 5, 4, 6]])),
-  makeScheduleScenario(7, 3, schedule([[7, 8, 9, 10], [1, 7, 2, 8], [1, 9, 3, 10], [2, 7, 3, 8], [3, 7, 1, 10], [1, 8, 2, 9], [3, 9, 2, 10]])),
-  makeScheduleScenario(7, 4, schedule([[1, 7, 2, 8], [3, 7, 4, 9], [1, 8, 2, 9], [2, 7, 3, 9], [4, 7, 3, 8], [4, 8, 1, 9], [1, 2, 3, 4]])),
-  makeScheduleScenario(7, 5, schedule([[1, 7, 2, 8], [1, 3, 4, 5], [2, 7, 3, 8], [4, 7, 5, 8], [1, 2, 3, 4], [5, 7, 1, 8], [2, 4, 3, 5]])),
-  makeScheduleScenario(7, 6, schedule([[1, 7, 2, 3], [2, 7, 4, 5], [1, 3, 5, 6], [4, 7, 1, 6], [2, 5, 4, 6], [3, 7, 2, 4], [1, 5, 3, 6]]), relaxedOneLevel2),
-  makeScheduleScenario(8, 4, schedule([[7, 8, 9, 10], [7, 9, 8, 10], [1, 7, 2, 8], [2, 7, 4, 9], [1, 8, 3, 10], [3, 9, 4, 10], [1, 2, 3, 4], [1, 3, 2, 4]])),
-  makeScheduleScenario(8, 5, schedule([[2, 7, 5, 8], [3, 7, 4, 9], [4, 8, 5, 9], [1, 2, 3, 4], [4, 7, 1, 8], [5, 7, 2, 9], [3, 8, 1, 9], [1, 3, 2, 5]])),
-  makeScheduleScenario(8, 6, schedule([[1, 7, 2, 8], [4, 7, 5, 8], [3, 7, 6, 8], [5, 7, 4, 8], [1, 2, 3, 6], [1, 3, 2, 6], [1, 6, 4, 5], [2, 4, 3, 5]])),
-  makeScheduleScenario(9, 5, schedule([[7, 8, 9, 10], [7, 9, 8, 10], [2, 7, 5, 8], [1, 7, 2, 9], [3, 8, 4, 10], [4, 9, 5, 10], [1, 2, 3, 4], [1, 3, 2, 5], [1, 4, 3, 5]])),
-  makeScheduleScenario(9, 6, schedule([[2, 7, 6, 8], [3, 7, 4, 9], [4, 8, 6, 9], [1, 2, 3, 4], [6, 7, 5, 9], [1, 7, 2, 8], [1, 3, 5, 6], [5, 8, 3, 9], [1, 5, 2, 4]])),
-  makeScheduleScenario(10, 6, schedule([[7, 9, 8, 10], [7, 10, 8, 9], [1, 7, 4, 9], [4, 8, 5, 9], [2, 8, 3, 10], [3, 7, 6, 10], [1, 4, 2, 5], [2, 3, 5, 6], [1, 6, 4, 5], [1, 2, 3, 6]])),
-  // Only reachable once the club has 11 members (6 Level 1 + 5 Level 2). The first four are the legacy schedules of the
-  // same Level mix, with the Level 2 numbers moved up by 2; 10 people 5 + 5 and 11 people 6 + 5 are new.
-  makeScheduleScenario(6, 1, schedule([[1,  7,  8,  9],  [1,  8,  10,  11],  [7,  10,  9,  11],  [1,  10,  7,  9],  [1,  9,  8,  11],  [7,  11,  8,  10]]), relaxedOneLevel1),
-  makeScheduleScenario(7, 2, schedule([[1,  7,  2,  8],  [7,  9,  10,  11],  [1,  8,  2,  9],  [1,  10,  2,  11],  [7,  8,  9,  10],  [1,  11,  2,  7],  [8,  10,  9,  11]])),
-  makeScheduleScenario(8, 3, schedule([[1,  8,  2,  11],  [1,  9,  3,  10],  [2,  10,  3,  11],  [7,  8,  9,  10],  [1,  10,  2,  7],  [1,  11,  3,  8],  [2,  9,  3,  7],  [7,  9,  8,  11]])),
-  makeScheduleScenario(9, 4, schedule([[1,  2,  3,  4],  [1,  3,  2,  4],  [1,  8,  2,  11],  [1,  7,  3,  8],  [2,  9,  4,  10],  [3,  10,  4,  11],  [7,  8,  9,  10],  [7,  9,  8,  11],  [7,  10,  9,  11]])),
-  // 10 people 5 + 5 with nobody on two matches in a row is only possible with every match Level 1 + Level 2 against
-  // Level 1 + Level 2 (a Level 1 + Level 1 match leaves only one Level 1 free for the next match).
-  makeScheduleScenario(10, 5, schedule([[1,  8,  2,  9],  [3,  7,  4,  10],  [1,  9,  5,  11],  [2,  8,  3,  10],  [1,  11,  5,  7],  [2,  10,  4,  9],  [1,  7,  3,  11],  [4,  8,  5,  10],  [2,  7,  3,  9],  [4,  11,  5,  8]])),
-  makeScheduleScenario(11, 6, schedule([[3,  11,  5,  9],  [1,  9,  3,  8],  [2,  9,  6,  7],  [4,  9,  6,  8],  [1,  4,  3,  6],  [2,  8,  4,  11],  [2,  7,  3,  10],  [1,  7,  5,  10],  [1,  2,  5,  6],  [4,  10,  5,  11],  [7,  10,  8,  11]])),
-  // Only reachable once the club has 12 members (6 Level 1 + 6 Level 2): legacy schedules moved up as above, and new
-  // ones for 11 people 5 + 6 and 12 people 6 + 6.
-  makeScheduleScenario(6, 0, schedule([[7,  8,  9,  10],  [7,  9,  11,  12],  [7,  11,  8,  10],  [9,  12,  10,  11],  [7,  12,  8,  9],  [8,  11,  10,  12]])),
-  makeScheduleScenario(7, 1, schedule([[1,  7,  8,  9],  [1,  8,  10,  11],  [7,  9,  11,  12],  [1,  10,  7,  12],  [8,  11,  10,  12],  [1,  9,  8,  10],  [7,  11,  9,  12]]), relaxedOneLevel1),
-  makeScheduleScenario(8, 2, schedule([[1,  7,  2,  8],  [1,  10,  2,  11],  [1,  9,  2,  12],  [1,  11,  2,  10],  [7,  8,  9,  12],  [7,  9,  8,  12],  [7,  12,  10,  11],  [8,  10,  9,  11]])),
-  makeScheduleScenario(9, 3, schedule([[1,  8,  2,  12],  [1,  9,  3,  10],  [2,  10,  3,  12],  [7,  8,  9,  10],  [1,  12,  3,  11],  [1,  7,  2,  8],  [7,  9,  11,  12],  [2,  11,  3,  9],  [7,  11,  8,  10]])),
-  makeScheduleScenario(10, 4, schedule([[1,  3,  2,  4],  [1,  4,  2,  3],  [1,  7,  3,  10],  [2,  10,  3,  11],  [2,  8,  4,  9],  [1,  9,  4,  12],  [7,  10,  8,  11],  [8,  9,  11,  12],  [7,  12,  10,  11],  [7,  8,  9,  12]])),
-  makeScheduleScenario(11, 5, schedule([[3,  9,  4,  12],  [1,  9,  3,  7],  [3,  12,  4,  8],  [7,  8,  9,  11],  [8,  10,  11,  12],  [1,  12,  3,  11],  [1,  11,  2,  9],  [1,  4,  2,  5],  [2,  7,  5,  10],  [2,  10,  5,  8],  [4,  10,  5,  7]])),
-  makeScheduleScenario(12, 6, schedule([[1,  8,  6,  7],  [7,  9,  10,  11],  [2,  12,  3,  7],  [4,  11,  6,  10],  [1,  12,  2,  10],  [5,  7,  6,  12],  [3,  12,  5,  9],  [4,  8,  6,  9],  [1,  3,  2,  4],  [3,  11,  5,  8],  [8,  11,  9,  10],  [1,  2,  4,  5]])),
-];
-// Sessions before LEVEL_RULES_FROM (top 4 ELO = Level 1, Level 2 draws from 5), kept exactly as they were played.
-const legacyScheduleScenarios: ScheduleScenario[] = [
-  makeScheduleScenario(5, 0, schedule([[2, 3, 4, 5, "MỞ"], [1, 4, 3, 5, "MỞ"], [1, 5, 2, 4, "MỞ"], [1, 3, 2, 5, "MỞ"], [1, 2, 3, 4, "MỞ"]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(6, 0, schedule([[5, 6, 7, 8], [5, 7, 9, 10], [5, 9, 6, 8], [7, 10, 8, 9], [5, 10, 6, 7], [6, 9, 8, 10]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(6, 1, schedule([[1, 5, 6, 7], [1, 6, 8, 9], [5, 8, 7, 9], [1, 8, 5, 7], [1, 7, 6, 9], [5, 9, 6, 8]], LEGACY_FIRST_SLOT), relaxedOneLevel1),
-  makeScheduleScenario(6, 2, schedule([[1, 5, 2, 6], [1, 7, 2, 8], [5, 6, 7, 8], [1, 6, 2, 5], [1, 8, 2, 7], [5, 7, 6, 8]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(6, 3, schedule([[1, 2, 3, 5], [1, 3, 2, 6], [1, 5, 2, 7], [1, 6, 3, 7], [2, 5, 6, 7], [3, 6, 5, 7]], LEGACY_FIRST_SLOT), relaxedThreeThree),
-  makeScheduleScenario(6, 4, schedule([[1, 2, 3, 4], [1, 5, 2, 6], [3, 5, 4, 6], [1, 3, 2, 4], [1, 6, 2, 5], [3, 6, 4, 5]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(7, 1, schedule([[1, 5, 6, 7], [1, 6, 8, 9], [5, 7, 9, 10], [1, 8, 5, 10], [6, 9, 8, 10], [1, 7, 6, 8], [5, 9, 7, 10]], LEGACY_FIRST_SLOT), relaxedOneLevel1),
-  makeScheduleScenario(7, 2, schedule([[1, 5, 2, 6], [5, 7, 8, 9], [1, 6, 2, 7], [1, 8, 2, 9], [5, 6, 7, 8], [1, 9, 2, 5], [6, 8, 7, 9]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(7, 3, schedule([[1, 5, 2, 6], [1, 7, 3, 8], [2, 5, 3, 6], [1, 6, 3, 7], [1, 8, 2, 7], [2, 8, 3, 5], [5, 6, 7, 8]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(7, 4, schedule([[1, 2, 3, 4], [1, 5, 2, 6], [3, 5, 4, 7], [1, 6, 2, 7], [1, 7, 4, 5], [2, 5, 3, 6], [3, 7, 4, 6]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(8, 2, schedule([[1, 5, 2, 6], [1, 8, 2, 9], [1, 7, 2, 10], [1, 9, 2, 8], [5, 6, 7, 10], [5, 7, 6, 10], [5, 10, 8, 9], [6, 8, 7, 9]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(8, 3, schedule([[1, 6, 2, 9], [1, 7, 3, 8], [2, 8, 3, 9], [5, 6, 7, 8], [1, 8, 2, 5], [1, 9, 3, 6], [2, 7, 3, 5], [5, 7, 6, 9]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(8, 4, schedule([[1, 2, 3, 4], [1, 3, 2, 4], [1, 5, 2, 6], [1, 6, 3, 8], [2, 5, 4, 7], [3, 7, 4, 8], [5, 6, 7, 8], [5, 7, 6, 8]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(9, 3, schedule([[1, 6, 2, 10], [1, 7, 3, 8], [2, 8, 3, 10], [5, 6, 7, 8], [1, 10, 3, 9], [1, 5, 2, 6], [5, 7, 9, 10], [2, 9, 3, 7], [5, 9, 6, 8]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(9, 4, schedule([[1, 2, 3, 4], [1, 3, 2, 4], [1, 6, 2, 9], [1, 5, 3, 6], [2, 7, 4, 8], [3, 8, 4, 9], [5, 6, 7, 8], [5, 7, 6, 9], [5, 8, 7, 9]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(10, 4, schedule([[1, 3, 2, 4], [1, 4, 2, 3], [1, 5, 3, 8], [2, 8, 3, 9], [2, 6, 4, 7], [1, 7, 4, 10], [5, 8, 6, 9], [6, 7, 9, 10], [5, 10, 8, 9], [5, 6, 7, 10]], LEGACY_FIRST_SLOT)),
-  // Only reachable once the club has 11 members (4 Level 1 + 7 Level 2).
-  makeScheduleScenario(7, 0, schedule([[5, 6, 9, 10], [7, 8, 5, 11], [9, 11, 8, 10], [6, 7, 5, 9], [10, 11, 6, 9], [7, 10, 8, 11], [6, 8, 5, 7]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(8, 1, schedule([[1, 11, 6, 8], [1, 7, 5, 10], [1, 9, 8, 11], [1, 6, 5, 9], [7, 10, 9, 11], [5, 8, 6, 10], [5, 7, 10, 11], [8, 9, 6, 7]], LEGACY_FIRST_SLOT), relaxedOneLevel1),
-  makeScheduleScenario(9, 2, schedule([[1, 5, 2, 9], [1, 11, 2, 8], [1, 10, 2, 7], [1, 6, 2, 11], [7, 9, 6, 10], [5, 8, 6, 9], [5, 7, 8, 11], [10, 11, 5, 9], [7, 10, 6, 8]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(10, 3, schedule([[1, 10, 2, 8], [1, 9, 3, 11], [2, 7, 3, 6], [1, 5, 2, 11], [1, 8, 3, 9], [2, 6, 3, 5], [7, 10, 9, 11], [5, 7, 6, 10], [6, 8, 9, 10], [5, 8, 7, 11]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(11, 4, schedule([[1, 3, 2, 4], [1, 4, 2, 3], [1, 6, 3, 5], [1, 11, 4, 9], [2, 10, 3, 8], [2, 7, 4, 8], [5, 9, 7, 11], [6, 10, 8, 9], [5, 6, 10, 11], [6, 7, 5, 8], [7, 10, 9, 11]], LEGACY_FIRST_SLOT)),
-  // Only reachable once the club has 12 members (4 Level 1 + 8 Level 2).
-  makeScheduleScenario(8, 0, schedule([[7, 9, 8, 11], [5, 6, 10, 12], [8, 10, 5, 9], [7, 12, 6, 11], [9, 10, 6, 7], [8, 12, 5, 11], [7, 11, 5, 10], [8, 9, 6, 12]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(9, 1, schedule([[1, 5, 6, 8], [1, 12, 9, 10], [1, 11, 5, 7], [1, 8, 6, 7], [9, 11, 10, 12], [5, 11, 9, 12], [6, 10, 7, 8], [10, 11, 8, 9], [7, 12, 5, 6]], LEGACY_FIRST_SLOT), relaxedOneLevel1),
-  makeScheduleScenario(10, 2, schedule([[1, 5, 2, 12], [1, 11, 2, 6], [1, 8, 2, 9], [1, 7, 2, 10], [5, 9, 8, 10], [11, 12, 6, 7], [5, 11, 8, 12], [7, 10, 6, 9], [8, 9, 6, 12], [5, 10, 7, 11]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(11, 3, schedule([[1, 11, 2, 10], [1, 9, 3, 7], [2, 12, 3, 6], [1, 8, 2, 5], [1, 10, 3, 12], [2, 11, 3, 8], [6, 9, 5, 7], [6, 10, 5, 8], [7, 12, 5, 11], [9, 10, 6, 12], [8, 11, 7, 9]], LEGACY_FIRST_SLOT)),
-  makeScheduleScenario(12, 4, schedule([[1, 3, 2, 4], [1, 4, 2, 3], [1, 5, 3, 12], [1, 7, 4, 9], [2, 11, 3, 8], [2, 6, 4, 10], [5, 12, 8, 11], [6, 9, 7, 10], [6, 8, 9, 12], [7, 11, 5, 10], [6, 12, 9, 11], [8, 10, 5, 7]], LEGACY_FIRST_SLOT)),
-];
-const findScheduleScenario = (participantCount: number, level1Count: number, sessionDate?: string) => {
-  const scenarios = levelTwoFirstSlotFor(sessionDate) === LEGACY_FIRST_SLOT ? legacyScheduleScenarios : scheduleScenarios;
-  if (participantCount === 5) return scenarios.find((item) => item.participantCount === 5) ?? null;
-  const scenario = scenarios.find((item) => item.participantCount === participantCount && item.level1Count === level1Count);
-  return scenario ?? null;
-};
 const localDateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const monthStartFromKey = (key: string) => {
   const [year, month] = key.split("-").map(Number);
@@ -1531,7 +1421,7 @@ export default function Home() {
       pointerDownTarget = null;
       if (!(target instanceof Element)) return;
       if (!target.closest(".topbar-profile, .member-profile-popover")) setShowProfileCard(false);
-      if (target.closest(".modal-backdrop") && !target.closest(".checkin-modal, .confirm-modal, .history-detail, .member-editor, .mq-confirm, .member-detail-modal, .elo-guide-modal, .photo-sheet, .photo-preview, .photo-confirm-backdrop, .match-modal, .cal-modal, .ask-modal")) {
+      if (target.closest(".modal-backdrop") && !target.closest(".checkin-modal, .confirm-modal, .history-detail, .member-editor, .mq-confirm, .zc, .member-detail-modal, .elo-guide-modal, .photo-sheet, .photo-preview, .photo-confirm-backdrop, .match-modal, .cal-modal, .ask-modal")) {
         (document.querySelector(".presence:not(.presence-leaving) .modal-backdrop .modal-close") as HTMLButtonElement | null)?.click();
       }
     };
@@ -1547,6 +1437,9 @@ export default function Home() {
   const [editMemberUsername, setEditMemberUsername] = useState<string | null>(() => { try { return typeof window === "undefined" ? null : localStorage.getItem("aemit-edit-member"); } catch { return null; } });
   const editMember = members.find((member) => member.username === editMemberUsername) ?? null;
   const [deletingMember, setDeletingMember] = useState<Member | null>(null);
+  // Zalo: this member's connection to the club bot, read when the profile card opens (app/ui/zalo-link-dialog.tsx).
+  const [zaloStatus, setZaloStatus] = useState<ZaloStatus | null>(null);
+  const [zaloOpen, setZaloOpen] = useState(false);
   const [memberNotice, setMemberNotice] = useState("");
   const showMemberNotice = (notice: string) => setMemberNotice(notice);
   // Only an admin edits or adds members; anyone else who lands on those pages goes to the list.
@@ -1554,6 +1447,12 @@ export default function Home() {
     if (!activeUser || (screen !== "memberEdit" && screen !== "memberAdd") || effectiveRole(activeUser.role) === "admin") return;
     window.queueMicrotask(() => setScreen("members"));
   }, [activeUser, screen]);
+  useEffect(() => {
+    if (!showProfileCard || !supabase) return;
+    let cancelled = false;
+    void loadZaloStatus().then((next) => { if (!cancelled && next) setZaloStatus(next); });
+    return () => { cancelled = true; };
+  }, [showProfileCard]);
   useEffect(() => {
     if (!memberNotice) return;
     const timer = window.setTimeout(() => setMemberNotice(""), 6000);
@@ -1692,7 +1591,8 @@ export default function Home() {
     <Presence show={Boolean(showCheckin)}>{showCheckin && <CheckinModal member={activeUser} onAnswer={(attending) => { closeCheckinPopup(); if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} onSkip={dismissCheckinPopupToAttendance} />}</Presence>
     <Presence show={Boolean(confirmation)}>{confirmation && <ConfirmActionModal title={confirmation.title} message={confirmation.message} onCancel={() => setConfirmation(null)} onConfirm={async () => { await confirmation.action(); setConfirmation(null); }} />}</Presence>
     <Presence show={celebrating && Boolean(champion)}>{champion && <ChampionCelebration name={champion.name} crown={<AppIcon name="crown" />} avatar={<div className={avatarClassName("avatar", champion)} style={avatarStyle(champion)}>{champion.initials}</div>} runnersUp={championRankingRows.slice(1, 3).map((row, index) => ({ rank: index + 2, name: row.name, avatar: <div className={avatarClassName("avatar", row)} style={avatarStyle(row)}>{row.initials}</div> }))} onClose={closeCelebration} />}</Presence>
-    <Presence show={Boolean(showProfileCard)}>{showProfileCard && <><div className="modal-backdrop profile-backdrop" /><ProfilePopover member={currentUser} rank={profileRank} achievement={profileAchievement} achievementMonth={profileAchievementMonth} rankClass={profileRankClass} hasRankingData={profileHasRankingData} elo={profileElo} form={formByUsername[currentUser.username]} onClose={() => setShowProfileCard(false)} onLogout={() => { setShowProfileCard(false); setLogoutConfirmOpen(true); }} /></>}</Presence>
+    <Presence show={Boolean(showProfileCard)}>{showProfileCard && <><div className="modal-backdrop profile-backdrop" /><ProfilePopover member={currentUser} rank={profileRank} achievement={profileAchievement} achievementMonth={profileAchievementMonth} rankClass={profileRankClass} hasRankingData={profileHasRankingData} elo={profileElo} form={formByUsername[currentUser.username]} onClose={() => setShowProfileCard(false)} onLogout={() => { setShowProfileCard(false); setLogoutConfirmOpen(true); }} zalo={supabase ? { status: zaloStatus, onOpen: () => { setShowProfileCard(false); setZaloOpen(true); } } : undefined} /></>}</Presence>
+    <Presence show={zaloOpen && Boolean(activeUser)}>{zaloOpen && activeUser && <ZaloLinkDialog memberName={currentUser.name} status={zaloStatus} onClose={() => setZaloOpen(false)} onChanged={setZaloStatus} />}</Presence>
   </main>;
 }
 
@@ -1710,7 +1610,7 @@ function FormBadges({ form, className = "" }: { form?: FormResult[]; className?:
 // "Tháng 11, 2026" as "11/2026", where space is short.
 const shortMonthLabel = (label: string) => label.replace(/^Tháng (\d{1,2}), (\d{4})$/, "$1/$2");
 
-function ProfilePopover({ detail = false, showUsername = false, member, rank, achievement, achievementMonth, rankClass, hasRankingData, elo, form, onClose, onLogout }: { detail?: boolean; showUsername?: boolean; member: Member; rank: number; achievement: RankingRow | null; achievementMonth: string; rankClass: string; hasRankingData: boolean; elo: EloRankingRow | null; form?: FormResult[]; onClose: () => void; onLogout?: () => void }) {
+function ProfilePopover({ detail = false, showUsername = false, member, rank, achievement, achievementMonth, rankClass, hasRankingData, elo, form, onClose, onLogout, zalo }: { zalo?: { status: ZaloStatus | null; onOpen: () => void }; detail?: boolean; showUsername?: boolean; member: Member; rank: number; achievement: RankingRow | null; achievementMonth: string; rankClass: string; hasRankingData: boolean; elo: EloRankingRow | null; form?: FormResult[]; onClose: () => void; onLogout?: () => void }) {
   const isTopRank = hasRankingData && rank > 0 && rank <= 3;
   const pointDiff = achievement?.pointDiff;
   const pointDiffLabel = typeof pointDiff === "number" ? `${pointDiff > 0 ? "+" : ""}${pointDiff}` : "0";
@@ -1736,7 +1636,7 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
       </div> : <div className="profile-identity">
         <p>{hasRankingData && rank > 0 ? `${positionLabel} · ${shortMonthLabel(achievementMonth)}` : "Hồ sơ tháng hiện tại"}</p>
         <h2>{member.name}</h2>
-        <span className="profile-role-line">{roleLabel} · Level {member.level}</span>
+        <span className="profile-role-line">{roleLabel} · <span className={`lv-text lv-${member.level === 1 ? 1 : 2}`}>Level {member.level}</span></span>
         <span className="profile-elo-badge"><strong>ELO {eloDisplay}</strong><em>{eloRankDisplay}</em></span>
       </div>}
     </div>
@@ -1759,6 +1659,11 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
       <div className={`profile-stat ${typeof pointDiff === "number" ? pointDiff >= 0 ? "positive" : "negative" : ""}`}><span>Hiệu số</span><b>{pointDiffLabel}</b></div>
       <div className="profile-stat"><span>Số trận</span><b>{matches}</b></div>
     </div>
+    {zalo && <button type="button" className="profile-zalo" onClick={zalo.onOpen}>
+      <span className="profile-zalo-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 20l1.6-4.4A7.5 7.5 0 1 1 20 11.5Z" /><path d="M9 11.5h.01M12.5 11.5h.01M16 11.5h.01" strokeWidth="2.6" /></svg></span>
+      <span className="profile-zalo-text"><b>Zalo</b><small>{zalo.status?.linked ? "Điểm danh, tra cứu ngay trong nhóm" : "Kết nối để dùng bot trong nhóm"}</small></span>
+      {zalo.status && <ZaloStatusPill on={zalo.status.linked} />}
+    </button>}
     {onLogout && <button type="button" className="profile-logout" onClick={onLogout}><AppIcon name="logout" />Đăng xuất</button>}
   </aside>;
 }

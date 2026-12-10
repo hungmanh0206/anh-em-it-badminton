@@ -33,7 +33,7 @@ const sameTeam = (team: string[], ids: string[]) => team.length === 2 && ids.eve
 export type InsightRequest = { sessionId: string; a: [string, string]; b: [string, string]; matchNo?: number };
 
 /** The match's facts; null when a player is not a club member. */
-async function insightFacts(admin: SupabaseClient, { sessionId, a, b, matchNo }: InsightRequest) {
+export async function matchInsightFacts(admin: SupabaseClient, { sessionId, a, b, matchNo }: InsightRequest) {
   const [data, session] = await Promise.all([
     loadStatsPayload(admin),
     admin.from("play_sessions").select("session_date").eq("id", sessionId).maybeSingle().then(({ data: row, error }) => {
@@ -98,7 +98,7 @@ async function storedNote(admin: SupabaseClient, key: string) {
  * words (rewritten when the score changes); otherwise only stored texts are returned.
  */
 export async function matchInsight(admin: SupabaseClient, request: InsightRequest, { mode = "none" }: { mode?: "none" | "predict" | "result" } = {}) {
-  const facts = await insightFacts(admin, request);
+  const facts = await matchInsightFacts(admin, request);
   if (!facts) return null;
   let prediction = await storedNote(admin, noteKey(request));
   let afterMatch = facts.result ? await storedNote(admin, resultKey(request)) : null;

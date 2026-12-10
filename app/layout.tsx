@@ -71,6 +71,7 @@ import "./member-form.css";
 import "./fields.css";
 import "./switches.css";
 import "./levels.css";
+import "./zalo.css";
 
 // Lets the fixed bars reach the screen edges; they pad themselves for the notch and home indicator.
 export const viewport: Viewport = { viewportFit: "cover" };

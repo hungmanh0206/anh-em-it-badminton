@@ -9,3 +9,179 @@
   min-width: 156px;
   font-size: 14px;
 }
+
+.member-zalo-dialog {
+  width: min(640px, calc(100% - 28px));
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: var(--club-radius-lg, 22px);
+  background: var(--glass-modal);
+  color: var(--mq-ink);
+  box-shadow: var(--glass-lift);
+  backdrop-filter: var(--glass-modal-blur);
+}
+
+.member-zalo-dialog::backdrop {
+  background: var(--modal-scrim);
+  backdrop-filter: var(--modal-scrim-blur);
+}
+
+.member-zalo-dialog .member-zalo {
+  display: grid;
+  gap: 0;
+}
+
+.member-zalo-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 20px 62px 20px 24px;
+  border-bottom: 1px solid var(--mq-line);
+}
+
+.member-zalo-header h2 {
+  margin: 0;
+  outline: 0;
+  color: inherit;
+  font-size: clamp(20px, 4vw, 25px);
+  line-height: 1.2;
+}
+
+.member-zalo-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--mq-ro);
+}
+
+.member-zalo-icon .app-icon {
+  width: 27px;
+  height: 27px;
+}
+
+.member-zalo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  padding: 22px 24px;
+}
+
+.member-zalo-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding-right: 22px;
+}
+
+.member-zalo-webhook {
+  padding: 0 0 0 22px;
+  border-left: 1px solid var(--mq-line);
+}
+
+.member-zalo-section h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.member-zalo-section p {
+  margin: 0;
+  color: var(--mq-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.member-zalo-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.member-zalo-form .primary {
+  min-height: 46px !important;
+  white-space: nowrap;
+}
+
+.member-zalo-webhook .secondary {
+  align-self: start;
+  min-height: 46px !important;
+}
+
+.member-zalo-unlink {
+  align-self: start;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--mq-danger);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.member-zalo-unlink:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.member-zalo-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 24px 22px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--mq-ro);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.member-zalo-feedback.is-error {
+  color: var(--mq-danger);
+}
+
+@media (max-width: 540px) {
+  .member-zalo-header {
+    padding: 16px 60px 16px 18px;
+  }
+
+  .member-zalo-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 18px;
+  }
+
+  .member-zalo-section {
+    padding-right: 0;
+  }
+
+  .member-zalo-webhook {
+    padding: 18px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--mq-line);
+  }
+
+  .member-zalo-feedback {
+    margin: 0 18px 18px;
+  }
+}
+
+@media (max-width: 800px) {
+  .member-zalo-toggle {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: start;
+  }
+}
