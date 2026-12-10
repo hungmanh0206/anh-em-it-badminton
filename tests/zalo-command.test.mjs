@@ -184,3 +184,17 @@ test("members can be named by their given name when only one person has it", () 
   assert.deepEqual(pickByName(people, "thanh"), []);
   assert.deepEqual(pickByName(people, "van"), []);
 });
+
+test("an admin's score, the answers to the bot and 'that is wrong' are recognised", () => {
+  for (const [phrase, matchNo, scores] of [["@Bot Anh Em IT trận 3 21-15", 3, [21, 15]], ["nhập tỉ số trận 12: 15 21", 12, [15, 21]], ["trận 4 tỉ số 21–19", 4, [21, 19]], ["tran 2 22:20.", 2, [22, 20]]]) {
+    const parsed = parseZaloCommand(phrase);
+    assert.equal(parsed.kind, "score_entry", phrase);
+    assert.equal(parsed.matchNo, matchNo);
+    assert.deepEqual(parsed.scores, scores);
+  }
+  assert.notEqual(parseZaloCommand("tỉ số trận 3 bao nhiêu").kind, "score_entry");
+  assert.equal(parseZaloCommand("@Bot Anh Em IT đúng rồi").kind, "confirm");
+  assert.equal(parseZaloCommand("Hủy").kind, "cancel");
+  for (const phrase of ["sai rồi", "bot trả lời sai rồi", "không đúng", "hiểu sai rồi"]) assert.equal(parseZaloCommand(phrase).kind, "reported_wrong", phrase);
+  assert.equal(parseZaloCommand("hủy điểm danh").kind, "checkout");
+});

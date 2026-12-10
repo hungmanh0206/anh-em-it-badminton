@@ -10,11 +10,11 @@ export const ZALO_INTENTS = [
   "checkin", "checkout", "draw", "draw_other", "drawn_number",
   "attending", "pending", "attendance_count",
   "ranking", "member_ranking", "elo_ranking", "member_elo", "title_race",
-  "match_lookup", "match_prediction", "date", "rules", "member_identity", "identity", "link", "question",
+  "match_lookup", "match_prediction", "score_entry", "date", "rules", "member_identity", "identity", "link", "question",
 ] as const;
 
 export type ZaloIntent = typeof ZALO_INTENTS[number];
-export type ZaloRoute = { kind: ZaloIntent; subject?: string; matchNo?: number };
+export type ZaloRoute = { kind: ZaloIntent; subject?: string; matchNo?: number; scores?: [number, number] };
 
 const SYSTEM = `NHIỆM VỤ PHÂN LOẠI (bỏ qua giọng văn ở trên, chỉ trả về JSON).
 Bạn đọc một tin nhắn gửi cho bot Zalo của CLB cầu lông "Anh Em IT" và chọn ĐÚNG MỘT lệnh mà người nhắn muốn.
@@ -29,6 +29,7 @@ Các lệnh:
 - ranking: xem bảng xếp hạng tháng. member_ranking: hỏi một người đứng hạng mấy. title_race: hỏi ai có khả năng vô địch tháng.
 - elo_ranking: xem bảng ELO. member_elo: hỏi ELO của một người.
 - match_lookup: hỏi kết quả / đội hình trận số N. match_prediction: hỏi dự đoán trận số N.
+- score_entry: muốn NHẬP / LƯU / SỬA tỉ số trận số N (ví dụ "lưu giúp trận 3 là 21 15"): ghi "match" và "score": [điểm đội đầu, điểm đội sau] theo đúng thứ tự người nhắn viết.
 - date: hỏi ngày / lịch chơi. rules: hỏi thể lệ, luật, cách tính ELO. identity: hỏi bot là ai. member_identity: hỏi "tôi là ai".
 - link: muốn liên kết / kết nối Zalo với app.
 - question: mọi câu khác (hỏi tự do về CLB, so sánh, nhận xét, chào hỏi, trò chuyện).
@@ -60,7 +61,7 @@ export async function routeZaloMessage(text: string, { members, sender, sessionD
   }
   const json = output.match(/\{[\s\S]*?\}/)?.[0];
   if (!json) return null;
-  let parsed: { command?: unknown; subject?: unknown; match?: unknown };
+  let parsed: { command?: unknown; subject?: unknown; match?: unknown; score?: unknown };
   try {
     parsed = JSON.parse(json);
   } catch {
@@ -81,6 +82,11 @@ export async function routeZaloMessage(text: string, { members, sender, sessionD
   }
   const match = Number(parsed.match);
   if (Number.isInteger(match) && match >= 1 && match <= 99) route.matchNo = match;
-  if ((kind === "match_lookup" || kind === "match_prediction") && !route.matchNo) return { kind: "question" };
+  if ((kind === "match_lookup" || kind === "match_prediction" || kind === "score_entry") && !route.matchNo) return { kind: "question" };
+  if (kind === "score_entry") {
+    const score = Array.isArray(parsed.score) ? parsed.score.map(Number) : [];
+    if (score.length !== 2 || !score.every((n) => Number.isInteger(n) && n >= 0 && n <= 99)) return { kind: "question" };
+    route.scores = [score[0], score[1]];
+  }
   return route;
 }

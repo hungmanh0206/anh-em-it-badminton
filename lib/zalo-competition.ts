@@ -50,44 +50,71 @@ export function zaloSessionDay(period?: ZaloPeriod) {
   return homeSessionDateKey(now);
 }
 
-export async function zaloMatchReply(admin: SupabaseClient, matchNo: number, predict: boolean, period?: ZaloPeriod) {
-  const date = zaloSessionDay(period);
-  if (!date) return "Bạn cho mình ngày hoặc tuần của trận đó nhé, ví dụ «trận 4 tuần trước».";
+/** This day's session, its schedule (the same one the app shows) and who holds each number. */
+async function sessionLineup(admin: SupabaseClient, date: string) {
   const original = rescheduledOriginalDateKey(date);
   const { data: sessions, error: sessionError } = await admin.from("play_sessions").select("id, session_date, status")
     .in("session_date", original ? [date, original] : [date]);
   if (sessionError) throw sessionError;
   const session = sessions?.find((row) => row.session_date === date) ?? sessions?.[0];
-  const label = `Trận ${matchNo} ngày ${date.split("-").reverse().join("/")}`;
-  if (!session || !["scheduled", "completed"].includes(session.status)) {
-    return `${label}: app chưa mở lịch thi đấu cho buổi này.`;
-  }
-
-  const [{ data: saved, error: scoreError }, stats] = await Promise.all([
-    admin.from("matches").select("team_a, team_b, score_a, score_b").eq("session_id", session.id).eq("match_no", matchNo).maybeSingle(),
+  if (!session || !["scheduled", "completed"].includes(session.status)) return { session: null } as const;
+  const [{ data: attendances, error: attendanceError }, stats] = await Promise.all([
+    admin.from("attendances")
+      .select("member_id, drawn_number, level_at_time, profiles!attendances_member_id_fkey!inner(level)")
+      .eq("session_id", session.id).eq("choice", "attending").eq("profiles.is_active", true),
     loadStatsPayload(admin),
   ]);
-  if (scoreError) throw scoreError;
-  const byId = new Map(stats.members.map((member) => [member.id, member]));
-  if (saved && saved.score_a != null && saved.score_b != null) {
-    const teamName = (ids: string[]) => ids.map((id) => byId.get(id)?.name ?? "Thành viên").join(" + ");
-    return `${label}: ${teamName(saved.team_a)} ${saved.score_a}–${saved.score_b} ${teamName(saved.team_b)} (kết quả đã lưu).`;
-  }
-
-  const { data: attendances, error: attendanceError } = await admin.from("attendances")
-    .select("member_id, drawn_number, level_at_time, profiles!attendances_member_id_fkey!inner(level)")
-    .eq("session_id", session.id).eq("choice", "attending").eq("profiles.is_active", true);
   if (attendanceError) throw attendanceError;
+  const byId = new Map(stats.members.map((member) => [member.id, member]));
   const players = (attendances ?? []).map((row) => {
     const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
     return { id: row.member_id, slot: row.drawn_number, level: Number(row.level_at_time ?? profile?.level) === 1 ? 1 as const : 2 as const };
   });
   const level1 = players.filter(({ level }) => level === 1).length;
   const scenario = findScheduleScenario(players.length, level1, date);
-  const match = scenario?.matches[matchNo - 1];
-  if (!match) return scenario ? `${label}: buổi này có ${scenario.matches.length} trận.` : `${label}: chưa đủ dữ liệu để xác định đội hình.`;
   const bySlot = new Map(players.flatMap(({ id, slot, level }) =>
     typeof slot === "number" && isDrawSlotValid(level, slot, level1, players.length - level1, players.length, date) ? [[slot, byId.get(id)] as const] : []));
+  return { session, scenario, bySlot, byId };
+}
+
+/** The players of match `matchNo` on this day, for a score an admin sent: everything the save needs, or why not. */
+export async function zaloScoreTarget(admin: SupabaseClient, matchNo: number, when?: ZaloPeriod | string) {
+  const date = typeof when === "string" ? when : zaloSessionDay(when);
+  if (!date) return { error: "Bạn cho mình ngày của trận đó nhé." } as const;
+  const label = `Trận ${matchNo} ngày ${date.split("-").reverse().join("/")}`;
+  const lineup = await sessionLineup(admin, date);
+  if (!lineup.session) return { error: `${label}: lịch thi đấu buổi này chưa được tạo nên chưa nhập được điểm.` } as const;
+  const match = lineup.scenario?.matches[matchNo - 1];
+  if (!lineup.scenario || !match) return { error: lineup.scenario ? `${label}: buổi này chỉ có ${lineup.scenario.matches.length} trận.` : `${label}: chưa xác định được đội hình.` } as const;
+  const people = [...match.teamA, ...match.teamB].map((slot) => lineup.bySlot.get(slot));
+  if (people.some((person) => !person)) return { error: `${label}: chưa đủ người bốc số cho trận này.` } as const;
+  const [a1, a2, b1, b2] = people.map((person) => person!.name);
+  return {
+    label,
+    sessionId: lineup.session.id as string,
+    teams: `${a1} + ${a2}`,
+    rivals: `${b1} + ${b2}`,
+    save: { sessionId: lineup.session.id as string, matchNo, matchType: match.type, teamA: [...match.teamA] as number[], teamB: [...match.teamB] as number[], totalMatches: lineup.scenario.matches.length },
+  } as const;
+}
+
+export async function zaloMatchReply(admin: SupabaseClient, matchNo: number, predict: boolean, period?: ZaloPeriod) {
+  const date = zaloSessionDay(period);
+  if (!date) return "Bạn cho mình ngày hoặc tuần của trận đó nhé, ví dụ «trận 4 tuần trước».";
+  const label = `Trận ${matchNo} ngày ${date.split("-").reverse().join("/")}`;
+  const lineup = await sessionLineup(admin, date);
+  if (!lineup.session) return `${label}: app chưa mở lịch thi đấu cho buổi này.`;
+  const { session, scenario, bySlot, byId } = lineup;
+
+  const { data: saved, error: scoreError } = await admin.from("matches").select("team_a, team_b, score_a, score_b").eq("session_id", session.id).eq("match_no", matchNo).maybeSingle();
+  if (scoreError) throw scoreError;
+  if (saved && saved.score_a != null && saved.score_b != null) {
+    const teamName = (ids: string[]) => ids.map((id) => byId.get(id)?.name ?? "Thành viên").join(" + ");
+    return `${label}: ${teamName(saved.team_a)} ${saved.score_a}–${saved.score_b} ${teamName(saved.team_b)} (kết quả đã lưu).`;
+  }
+
+  const match = scenario?.matches[matchNo - 1];
+  if (!match) return scenario ? `${label}: buổi này có ${scenario.matches.length} trận.` : `${label}: chưa đủ dữ liệu để xác định đội hình.`;
   const [a1, a2, b1, b2] = [...match.teamA, ...match.teamB].map((slot) => bySlot.get(slot));
   if (!a1 || !a2 || !b1 || !b2) return `${label}: chưa đủ dữ liệu để xác định đội hình.`;
   if (!predict) return `${label}: ${a1.name} + ${a2.name} gặp ${b1.name} + ${b2.name}. App chưa có tỷ số đã lưu.`;

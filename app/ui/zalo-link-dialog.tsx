@@ -114,13 +114,66 @@ export function ZaloLinkDialog({ memberName, status, onClose, onChanged }: {
 
       {bot && <div className="zc-sec">
         <div className="zc-sec-head"><h3>Bot của CLB</h3><ZaloStatusPill on={bot.active} onLabel="Đang hoạt động" offLabel={bot.configured ? "Chưa kích hoạt" : "Chưa cấu hình"} /></div>
-        <p className="zc-text">{bot.active ? "Bot đang nhận tin nhắn từ Zalo. Kích hoạt lại nếu bot không phản hồi." : bot.configured ? "Kích hoạt để bot bắt đầu nhận tin nhắn từ Zalo." : "Cần thêm ZALO_BOT_TOKEN và ZALO_WEBHOOK_SECRET trên Vercel."}</p>
+        <p className="zc-text">{bot.active ? <>Bot đang nhận tin nhắn từ Zalo. Admin và Sub-admin nhập tỉ số bằng cách nhắc bot rồi gõ <b>trận 3 21-15</b>, sau đó trả lời <b>đúng</b>. Kích hoạt lại nếu bot không phản hồi.</> : bot.configured ? "Kích hoạt để bot bắt đầu nhận tin nhắn từ Zalo." : "Cần thêm ZALO_BOT_TOKEN và ZALO_WEBHOOK_SECRET trên Vercel."}</p>
         {bot.configured && <div className="zc-actions">
           <button type="button" className="soft-btn" onClick={() => void run("setup")} disabled={Boolean(busy)}>{busy === "setup" ? "Đang kích hoạt…" : bot.active ? "Kích hoạt lại" : "Kích hoạt"}</button>
         </div>}
       </div>}
 
+      {bot && <UnansweredSection />}
+
       {feedback && <p className={`zc-feedback${feedback.error ? " is-error" : ""}`} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
     </section>
+  </div>;
+}
+
+type Unanswered = { id: number; question: string; reason: "not_understood" | "no_data" | "reported_wrong"; answer: string | null; created_at: string };
+const when = (iso: string) => {
+  const date = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)} · ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+const REASONS: Record<Unanswered["reason"], string> = { not_understood: "Không hiểu", no_data: "Thiếu dữ liệu", reported_wrong: "Bị báo sai" };
+
+// Admins: the latest questions the bot could not answer, or that a member told it were wrong (who asked is not kept).
+function UnansweredSection() {
+  const [items, setItems] = useState<Unanswered[] | null>(null);
+  const [ready, setReady] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    authed("/api/zalo/unanswered").then((payload) => {
+      if (!live) return;
+      setItems(Array.isArray(payload.items) ? payload.items as Unanswered[] : []);
+      setReady(payload.ready !== false);
+    }).catch(() => { if (live) setItems([]); });
+    return () => { live = false; };
+  }, []);
+
+  const remove = async (id?: number) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await authed("/api/zalo/unanswered", { method: "DELETE", body: JSON.stringify(id === undefined ? {} : { id }) });
+      setItems((current) => (id === undefined ? [] : (current ?? []).filter((item) => item.id !== id)));
+    } catch {
+      // Left as it was; the admin can try again.
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <div className="zc-sec">
+    <div className="zc-sec-head"><h3>Câu bot chưa trả lời tốt</h3>{items && items.length > 0 && <button type="button" className="zc-link-danger" onClick={() => void remove()} disabled={busy}>Xóa hết</button>}</div>
+    {!items ? <p className="zc-muted">Đang tải…</p> : !ready ? <p className="zc-text">Chạy migration 025 trong Supabase để bật mục này.</p> : !items.length ? <p className="zc-text">Chưa có câu nào. Khi bot không hiểu, thiếu dữ liệu hoặc bị báo «sai rồi», câu hỏi sẽ hiện ở đây (không lưu ai hỏi, giữ 30 ngày).</p> : <ul className="zc-qs">
+      {items.map((item) => <li key={item.id}>
+        <div>
+          <p className="zc-q">{item.question}</p>
+          <p className="zc-q-meta"><span className={`zc-q-tag is-${item.reason}`}>{REASONS[item.reason]}</span>{when(item.created_at)}</p>
+        </div>
+        <button type="button" className="zc-q-remove" onClick={() => void remove(item.id)} disabled={busy} aria-label="Xóa câu này"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg></button>
+      </li>)}
+    </ul>}
   </div>;
 }

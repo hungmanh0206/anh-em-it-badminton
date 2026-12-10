@@ -173,6 +173,17 @@
 .zc-danger:not(#_):not(#_):not(#_):not(#_) { border: 0; background: linear-gradient(180deg, #e25555, #c23b3b) !important; box-shadow: 0 4px 12px rgba(194, 59, 59, 0.22) !important; color: #fff !important; cursor: pointer; }
 .zc-link-danger:not(#_):not(#_) { margin: 0; padding: 8px 4px; border: 0; background: none; box-shadow: none; color: var(--zc-danger); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
 
+/* Admins: questions the bot did not answer well, newest first, in a short scrolling list. */
+.zc-qs { display: grid; gap: 8px; max-height: 260px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.zc-qs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--zc-off-bg); }
+.zc-q:not(#_) { margin: 0; color: var(--zc-ink); font-size: 14px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.zc-q-meta:not(#_) { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; color: var(--zc-muted); font-size: 12px; }
+.zc-q-tag { padding: 2px 8px; border-radius: 999px; background: var(--zc-accent-bg); color: var(--zc-accent); font-weight: 800; }
+.zc-q-tag.is-reported_wrong { background: color-mix(in srgb, var(--zc-danger) 14%, transparent); color: var(--zc-danger); }
+.zc-q-remove:not(#_):not(#_) { display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; color: var(--zc-muted); cursor: pointer; }
+.zc-q-remove:not(#_):not(#_):hover { background: var(--zc-off-bg); color: var(--zc-ink); }
+.zc-q-remove svg { width: 14px; height: 14px; }
+
 .zc-feedback:not(#_) { margin: 0; padding: 0 24px 20px; color: var(--zc-on); font-size: 13.5px; font-weight: 700; }
 .zc-feedback.is-error:not(#_) { color: var(--zc-danger); }
 

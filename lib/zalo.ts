@@ -22,6 +22,9 @@ export function clubNameFromZalo(displayName: string | undefined) {
   return displayName && clubZaloNames.get(displayName.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("vi"));
 }
 
+/** The confirmed Zalo names, as [zalo name, name in the app]. */
+export const clubZaloAliases = () => [...clubZaloNames.entries()];
+
 export function clubNameFromZaloAlias(subject: string) {
   for (const [alias, name] of clubZaloNames) {
     if (normalizeZaloText(alias) === subject) return name;

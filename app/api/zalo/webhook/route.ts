@@ -5,7 +5,8 @@ import { aiEnabled, chatWithAI, type ChatTurn } from "@/lib/ai-writer";
 import { askClub } from "@/lib/club-ask";
 import { routeZaloMessage } from "@/lib/zalo-ai";
 import { CLUB_RULES } from "@/lib/club-rules";
-import { zaloEloReply, zaloMatchReply, zaloSessionDay, zaloToday, type ZaloPeriod } from "@/lib/zalo-competition";
+import { zaloEloReply, zaloMatchReply, zaloScoreTarget, zaloSessionDay, zaloToday, type ZaloPeriod } from "@/lib/zalo-competition";
+import { saveMatchScore } from "@/lib/match-score-server";
 import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, parseZaloReadIntent, pickByName } from "@/lib/zalo-command";
 import { drawMemberSlot } from "@/lib/draw-slot-server";
 import { saveCheckin } from "@/lib/checkin-server";
@@ -13,9 +14,10 @@ import { monthRace } from "@/lib/month-race-server";
 import { normalizeSessionDateKey, rescheduledOriginalDateKey, targetSessionDateKey } from "@/lib/session-dates";
 import { ApiError, createSupabaseAdmin, effectiveMemberRole } from "@/lib/supabase-admin";
 import { zaloMonthKey } from "@/lib/zalo-period";
-import { clubNameFromZalo, clubNameFromZaloAlias, hashZaloCode, zaloApi, zaloWebhookSecret } from "@/lib/zalo";
+import { clubNameFromZalo, clubNameFromZaloAlias, clubZaloAliases, hashZaloCode, zaloApi, zaloWebhookSecret } from "@/lib/zalo";
 
-export const maxDuration = 90;
+// A saved score brings the AI comments up to date afterwards, which can take a while (as in /api/match-result).
+export const maxDuration = 300;
 
 type ZaloEvent = {
   event_name?: string;
@@ -296,8 +298,7 @@ export async function POST(request: Request) {
 type ParsedCommand = ReturnType<typeof parseZaloCommand>;
 
 async function handleMessage(message: { text: string; date?: number; displayName?: string }, chatId: string, senderId: string, privateChat: boolean, parsed: ParsedCommand) {
-  const { question, period } = parsed;
-  let { kind, subject, matchNo } = parsed;
+  let { kind, subject, matchNo, question, period, scores } = parsed;
   // Everything the bot says to this message, kept with the question as the conversation's next turn.
   const sent: string[] = [];
   const reply = (text: string) => {
@@ -312,6 +313,16 @@ async function handleMessage(message: { text: string; date?: number; displayName
       .select("member_id, profiles!inner(id, full_name, level, role, description, is_active)").eq("zalo_id", senderId).maybeSingle();
     if (error) throw error;
     const profile = Array.isArray(link?.profiles) ? link.profiles[0] : link?.profiles;
+
+    if (!privateChat) {
+      // Remember the Zalo name this member uses, so others can tag them («@Tên Zalo»). Fine to fail before migration 025.
+      if (link && message.displayName) await admin.from("zalo_member_links").update({ display_name: message.displayName.slice(0, 100) }).eq("zalo_id", senderId).then(() => {}, () => {});
+      // «ELO của @Tên Zalo»: tagged members become their names in the app, then the message is read again.
+      if (question.includes("@")) {
+        const resolved = await resolveTags(admin, question);
+        if (resolved !== question) ({ kind, subject, matchNo, question, period, scores } = parseZaloCommand(resolved));
+      }
+    }
 
     // "Thế còn tháng trước?" with nothing recent to refer to in the fixed lookups: read it with the conversation instead.
     const followup = kind === "followup_period" || kind === "followup_subject";
@@ -336,6 +347,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
         kind = routed.kind;
         subject = routed.subject;
         matchNo = routed.matchNo;
+        scores = routed.scores;
         // "Mine" questions: the commands below read the sender's own record when there is no name.
         if (subject === "toi" && kind === "drawn_number") subject = undefined;
         if (kind === "member_elo" && !subject) subject = "toi";
@@ -343,8 +355,83 @@ async function handleMessage(message: { text: string; date?: number; displayName
       }
     }
 
+    // Scores from Zalo: an admin sends «trận 3 21-15», the bot reads it back with the players, «đúng» saves it.
+    const manager = Boolean(link && profile?.is_active && ["admin", "sub-admin"].includes(effectiveMemberRole(profile.role, profile.description)));
+    if (kind === "score_entry") {
+      if (!manager) {
+        await reply("Chỉ Admin hoặc Sub-admin (đã kết nối Zalo trong app) được nhập tỉ số qua bot.");
+        return;
+      }
+      const [scoreA, scoreB] = scores ?? [];
+      if (!matchNo || !Number.isInteger(scoreA) || !Number.isInteger(scoreB)) {
+        await reply("Bạn gửi tỉ số theo dạng «trận 3 21-15» nhé.");
+        return;
+      }
+      if (scoreA === scoreB) {
+        await reply("Kết quả không được hòa.");
+        return;
+      }
+      const target = await zaloScoreTarget(admin, matchNo, period);
+      if ("error" in target) {
+        await reply(target.error!);
+        return;
+      }
+      const { data: saved } = await admin.from("matches").select("score_a, score_b").eq("session_id", target.sessionId).eq("match_no", matchNo).maybeSingle();
+      const { error: pendingError } = await admin.from("zalo_pending_scores").upsert({
+        chat_id: chatId, sender_id: senderId, session_id: target.sessionId, match_no: matchNo, score_a: scoreA, score_b: scoreB,
+        expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+      });
+      if (pendingError) {
+        await reply("Bot chưa sẵn sàng nhập tỉ số. Admin cần chạy migration 025 trong Supabase trước.");
+        return;
+      }
+      await reply([
+        `${target.label}: ${target.teams} ${scoreA}–${scoreB} ${target.rivals}`,
+        `(${scoreA} là điểm của ${target.teams})`,
+        saved?.score_a != null ? `Sẽ thay tỉ số đã lưu ${saved.score_a}–${saved.score_b}.` : "",
+        "Nhắc bot và gõ «đúng» để lưu, «hủy» để bỏ (trong 10 phút).",
+      ].filter(Boolean).join("\n"));
+      return;
+    }
+    if (kind === "confirm" || kind === "cancel") {
+      const { data: pending } = await admin.from("zalo_pending_scores").select("session_id, match_no, score_a, score_b")
+        .eq("chat_id", chatId).eq("sender_id", senderId).gt("expires_at", new Date().toISOString()).maybeSingle();
+      if (pending) {
+        // Taken off first, so a second «đúng» cannot save twice.
+        await admin.from("zalo_pending_scores").delete().eq("chat_id", chatId).eq("sender_id", senderId);
+        if (kind === "cancel") {
+          await reply("Đã hủy, chưa lưu tỉ số nào.");
+          return;
+        }
+        if (!manager) {
+          await reply("Chỉ Admin hoặc Sub-admin được lưu tỉ số.");
+          return;
+        }
+        const { data: session } = await admin.from("play_sessions").select("session_date").eq("id", pending.session_id).maybeSingle();
+        const target = session ? await zaloScoreTarget(admin, pending.match_no, session.session_date) : { error: "Không tìm thấy buổi chơi." };
+        if ("error" in target || target.sessionId !== pending.session_id) {
+          await reply("error" in target ? target.error! : "Lịch thi đấu đã thay đổi. Bạn gửi lại tỉ số nhé.");
+          return;
+        }
+        const result = await saveMatchScore(admin, { ...target.save, scoreA: pending.score_a, scoreB: pending.score_b });
+        await reply(`Đã lưu ${target.label}: ${target.teams} ${pending.score_a}–${pending.score_b} ${target.rivals}. ${result.eloUpdated === false
+          ? "BXH đã cập nhật nhưng ELO chưa cập nhật được, bạn lưu lại trận này trong app để thử lại." : "BXH và ELO đã cập nhật."}`);
+        await result.refreshAi().catch(() => console.error("AI refresh after Zalo score failed"));
+        return;
+      }
+      // Nothing waiting: «hủy» right after an answer means it was wrong; «đúng» / «ok» is just conversation.
+      kind = kind === "cancel" && history.length ? "reported_wrong" : "question";
+    }
+    if (kind === "reported_wrong") {
+      const lastQuestion = history.findLast((turn) => turn.role === "user");
+      const lastAnswer = history.findLast((turn) => turn.role === "assistant");
+      if (lastQuestion) await logUnanswered(admin, lastQuestion.content, "reported_wrong", lastAnswer?.content);
+      await reply(lastQuestion ? "Xin lỗi bạn, mình đã ghi lại câu này để admin xem và sửa. Bạn thử hỏi lại theo cách khác giúp mình nhé." : "Bạn cho mình biết câu nào mình trả lời sai nhé.");
+      return;
+    }
+
     if (kind === "identity") {
-      await reply("Mình là bot của CLB Cầu lông Anh Em IT. Mình có thể tra điểm danh, BXH, ELO, kết quả trận và thể lệ CLB.");
+      await reply("Mình là bot của CLB Cầu lông Anh Em IT. Mình điểm danh, báo vắng, bốc số cho bạn; tra BXH, ELO, đối đầu, cặp đôi, kết quả và dự đoán trận; trả lời mọi câu hỏi về CLB. Admin nhập được tỉ số qua mình. Cứ nhắc tên mình rồi hỏi tự nhiên nhé.");
       return;
     }
     if (kind === "rules") {
@@ -495,6 +582,8 @@ async function handleMessage(message: { text: string; date?: number; displayName
           ...history,
           { role: "user", content: question.slice(0, 1000) },
         ], context));
+        // Answers that admit the app has no such data are kept for admins to look at.
+        if (/(?:chưa|không) có (?:thông tin|dữ liệu|số liệu)|chưa (?:hiểu|rõ) (?:ý|câu)|không (?:hiểu|rõ) (?:ý|câu)/i.test(answer)) await logUnanswered(admin, question, "no_data", answer);
       } catch (error) {
         console.error("Zalo club question failed", error instanceof Error ? error.name : "unknown");
         answer = privateChat ? "Mình chưa tra được dữ liệu CLB lúc này. Bạn thử lại sau nhé." : groupHelp;
@@ -505,7 +594,9 @@ async function handleMessage(message: { text: string; date?: number; displayName
         await reply("Mình hiểu mốc thời gian, nhưng chưa rõ bạn muốn xem mục nào. Bạn hỏi cụ thể BXH, một trận đấu hoặc lịch chơi nhé.");
         return;
       }
-      for (const answer of await groupQuestion(admin, question)) await reply(answer);
+      const answers = await groupQuestion(admin, question);
+      if (answers[0] === groupHelp) await logUnanswered(admin, question, "not_understood");
+      for (const answer of answers) await reply(answer);
     } else {
       await reply("Chức năng hỏi dữ liệu CLB đang tạm tắt. Bạn vẫn có thể hỏi ai đã hoặc chưa điểm danh.");
     }
@@ -548,4 +639,27 @@ async function saveConversation(admin: ReturnType<typeof createSupabaseAdmin>, c
   if (error) console.error("Could not remember Zalo conversation");
   // Housekeeping: conversations that ended long ago are removed instead of piling up.
   if (now % 20 === 0) await admin.from("zalo_conversations").delete().lt("expires_at", new Date(now).toISOString());
+}
+
+/** «@Tên Zalo» → the member's name in the app (linked members' Zalo names, then the confirmed list); other tags lose the @. */
+async function resolveTags(admin: ReturnType<typeof createSupabaseAdmin>, text: string) {
+  const { data } = await admin.from("zalo_member_links").select("display_name, profiles!inner(full_name, is_active)").not("display_name", "is", null);
+  const pairs: [string, string][] = [...clubZaloAliases()];
+  for (const row of (data ?? []) as { display_name: string | null; profiles: unknown }[]) {
+    const profile = (Array.isArray(row.profiles) ? row.profiles[0] : row.profiles) as { full_name?: string | null; is_active?: boolean } | null;
+    if (row.display_name && profile?.is_active && profile.full_name) pairs.push([row.display_name, profile.full_name]);
+  }
+  let resolved = text.normalize("NFC");
+  for (const [tag, name] of pairs.sort((a, b) => b[0].length - a[0].length)) {
+    const escaped = tag.normalize("NFC").trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (escaped) resolved = resolved.replace(new RegExp(`@${escaped}(?=$|[\\s,.?!:;])`, "giu"), name);
+  }
+  return resolved.replace(/@(?=\p{L})/gu, "");
+}
+
+/** A question the bot could not answer well, kept 30 days without who asked. Fine to fail before migration 025. */
+async function logUnanswered(admin: ReturnType<typeof createSupabaseAdmin>, question: string, reason: "not_understood" | "no_data" | "reported_wrong", answer?: string) {
+  const { error } = await admin.from("zalo_unanswered").insert({ question: question.slice(0, 500), reason, answer: answer?.slice(0, 500) ?? null });
+  if (error) return;
+  if (Math.random() < 0.1) await admin.from("zalo_unanswered").delete().lt("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).then(() => {}, () => {});
 }
