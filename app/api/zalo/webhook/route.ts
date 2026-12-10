@@ -335,7 +335,11 @@ async function handleMessage(message: { text: string; date?: number; displayName
   let { kind, subject, matchNo, question, period, scores } = parsed;
   // Everything the bot says to this message, kept with the question as the conversation's next turn.
   const sent: string[] = [];
-  const reply = (text: string) => {
+  // A line the bot adds once to its next reply (that it has just linked this Zalo account to a member).
+  let note = "";
+  const reply = (body: string) => {
+    const text = note ? `${body}${note}`.slice(0, 2000) : body;
+    note = "";
     sent.push(text);
     return zaloApi("sendMessage", { chat_id: chatId, text });
   };
@@ -349,7 +353,22 @@ async function handleMessage(message: { text: string; date?: number; displayName
     let link = lookup.data;
     let profile = Array.isArray(link?.profiles) ? link.profiles[0] : link?.profiles;
     // Not linked: in the group, the Zalo name may still say who it is ("Triệu Đình Quý" is Quý in the app). Read-only use.
-    const guessedName = !privateChat && !profile?.is_active && message.displayName ? await guessClubName(admin, message.displayName) : undefined;
+    let guessedName: string | undefined = !privateChat && !profile?.is_active && message.displayName ? await guessClubName(admin, message.displayName) : undefined;
+    // The first time the bot recognises a member by their Zalo name, their Zalo account is linked to them: from then on
+    // it knows them by the account, even if they change their Zalo name, and nobody can act for them by taking it.
+    let linkRefusal = "";
+    if (guessedName && !link) {
+      const bound = await linkByZaloName(admin, senderId, guessedName, message.displayName);
+      if (bound?.refused) {
+        linkRefusal = bound.refused;
+        // That member is already linked to another Zalo account: this one is not them, even for a lookup.
+        if (bound.elsewhere) guessedName = undefined;
+      } else if (bound?.link && bound.profile) {
+        link = bound.link;
+        profile = bound.profile;
+        note = linkedNote(bound.profile.full_name || guessedName);
+      }
+    }
 
     if (!privateChat) {
       // Remember the Zalo name this member uses, so others can tag them («@Tên Zalo»). Fine to fail before migration 025.
@@ -559,24 +578,9 @@ async function handleMessage(message: { text: string; date?: number; displayName
       await reply(await drawnNumberReply(admin, subject ?? null, profile?.is_active ? profile.full_name : selfName));
       return;
     }
-    // A member the bot knows by their Zalo name checks in, says they are away or draws: their Zalo is linked to them the
-    // first time, so from then on nobody can act for them by taking their name.
-    let autoLinked = false;
-    if ((!link || !profile?.is_active) && !privateChat && guessedName && (kind === "checkin" || kind === "checkout" || kind === "draw")) {
-      const bound = await linkByZaloName(admin, senderId, guessedName, message.displayName);
-      if (typeof bound === "string") {
-        await reply(bound);
-        return;
-      }
-      if (bound) {
-        link = bound.link;
-        profile = bound.profile;
-        autoLinked = true;
-      }
-    }
     if ((!link || !profile?.is_active) && (privateChat || kind === "checkin" || kind === "checkout" || kind === "draw")) {
       await reply(privateChat ? "Bạn cần liên kết với tài khoản CLB đang hoạt động. Nhắn mình chữ «liên kết» để lấy mã."
-        : "Mình chưa nhận ra bạn trong app CLB qua tên Zalo. Nhắn riêng cho mình chữ «liên kết» rồi nhập mã trong app (bấm avatar → Zalo) nhé.");
+        : linkRefusal || "Mình chưa nhận ra bạn trong app CLB qua tên Zalo. Nhắn riêng cho mình chữ «liên kết» rồi nhập mã trong app (bấm avatar → Zalo) nhé.");
     } else if (context) {
       const answers = await competitionReply(admin, context, selfName);
       await rememberReadContext(admin, chatId, senderId, context);
@@ -609,7 +613,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
       if (!session) throw new ApiError(404, "Chưa mở chọn số cho buổi này.");
       const result = await drawMemberSlot(admin, link.member_id, profile.level, session.id);
       const name = profile.full_name || "Bạn";
-      await reply(`${result.alreadyDrawn ? `${name} đã có số ${result.drawnNumber}.` : `${name} đã bốc được số ${result.drawnNumber}.`}${autoLinked ? linkedNote(name) : ""}`);
+      await reply(`${result.alreadyDrawn ? `${name} đã có số ${result.drawnNumber}.` : `${name} đã bốc được số ${result.drawnNumber}.`}`);
     } else if ((kind === "checkin" || kind === "checkout") && link && profile?.is_active) {
       if (typeof message.date !== "number" || Math.abs(Date.now() - message.date) > 5 * 60_000) return;
       const attending = kind === "checkin";
@@ -624,7 +628,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
         const confirmed = members.filter(({ choice }) => choice === "attending").length;
         const name = profile.full_name || "Bạn";
         await reply((attending ? `Đã ghi nhận ${name} có mặt buổi ${date}. Hiện có ${confirmed} người xác nhận.`
-          : `Đã ghi nhận ${name} báo vắng buổi ${date}. Nếu đổi ý, nhắc tên bot và gõ «điểm danh» nhé.`) + (autoLinked ? linkedNote(name) : ""));
+          : `Đã ghi nhận ${name} báo vắng buổi ${date}. Nếu đổi ý, nhắc tên bot và gõ «điểm danh» nhé.`));
       }
     } else if (kind === "checkin" || kind === "checkout") {
       await reply("Mình chưa nhận ra bạn trong app CLB qua tên Zalo. Nhắn riêng cho mình chữ «liên kết» rồi nhập mã trong app (bấm avatar → Zalo) nhé.");
@@ -762,7 +766,7 @@ async function guessClubName(admin: ReturnType<typeof createSupabaseAdmin>, disp
   return undefined;
 }
 
-/** Links this Zalo account to the one active member its Zalo name matches, the first time they ask the bot to act.
+/** Links this Zalo account to the one active member its Zalo name matches, the first time the bot recognises them.
  *  Not for admins (they link with a code: they can save scores), nor for a member already linked to another account. */
 async function linkByZaloName(admin: ReturnType<typeof createSupabaseAdmin>, senderId: string, name: string, displayName?: string) {
   const { data: members, error } = await admin.from("profiles").select("id, full_name, level, role, description, is_active")
@@ -771,11 +775,11 @@ async function linkByZaloName(admin: ReturnType<typeof createSupabaseAdmin>, sen
   if (members?.length !== 1) return null;
   const [member] = members;
   if (["admin", "sub-admin"].includes(effectiveMemberRole(member.role, member.description))) {
-    return "Tài khoản Admin / Sub-admin cần kết nối Zalo bằng mã: nhắn riêng cho mình chữ «liên kết» rồi nhập mã trong app.";
+    return { refused: "Tài khoản Admin / Sub-admin cần kết nối Zalo bằng mã: nhắn riêng cho mình chữ «liên kết» rồi nhập mã trong app.", elsewhere: false };
   }
   const { error: insertError } = await admin.from("zalo_member_links").insert({ zalo_id: senderId, member_id: member.id, display_name: displayName?.slice(0, 100) ?? null });
   if (insertError?.code === "23505") {
-    return `${member.full_name} đã kết nối Zalo bằng một tài khoản khác nên mình không làm thay được. Nếu đó là bạn, vào app bấm avatar → Zalo để kiểm tra.`;
+    return { refused: `${member.full_name} đã kết nối Zalo bằng một tài khoản khác nên mình không làm thay được. Nếu đó là bạn, vào app bấm avatar → Zalo để kiểm tra.`, elsewhere: true };
   }
   if (insertError) throw insertError;
   return { link: { member_id: member.id, profiles: [member] }, profile: member };
