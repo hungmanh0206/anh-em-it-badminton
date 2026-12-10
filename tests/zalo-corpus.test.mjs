@@ -8,7 +8,7 @@ import { parseZaloCommand } from "../lib/zalo-command.js";
 const corpus = [
   // check-in / absence
   ["điểm danh", ["checkin"]], ["tuần này mình đi", ["checkin"]], ["có mình nhé", ["checkin","question"]], ["t tham gia", ["checkin"]], ["cho mình 1 slot", ["question"]],
-  ["báo vắng", ["checkout"]], ["tuần này t bận", ["checkout"]], ["mình nghỉ nhé", ["checkout"]], ["hủy điểm danh", ["checkout"]], ["em xin nghỉ buổi này", ["checkout"]], ["không đi được", ["checkout"]], ["huỷ điểm danh giúp em được không?", ["checkout"]], ["cho em nghỉ được ko", ["checkout"]], ["điểm danh lại", ["checkin"]], ["em đi lại nhé", ["checkin"]], ["tôi đi được rồi", ["checkin"]], ["huỷ báo vắng", ["checkin"]], ["cho em tham gia lại", ["checkin"]], ["thêm em vào", ["checkin"]], ["tuần này ko đi được nhé", ["checkout"]],
+  ["báo vắng", ["checkout"]], ["tuần này t bận", ["checkout"]], ["mình nghỉ nhé", ["checkout"]], ["hủy điểm danh", ["checkout"]], ["em xin nghỉ buổi này", ["checkout"]], ["không đi được", ["checkout"]], ["huỷ điểm danh giúp em được không?", ["checkout"]], ["cho em nghỉ được ko", ["checkout"]], ["điểm danh lại", ["checkin"]], ["em đi lại nhé", ["checkin"]], ["tôi đi được rồi", ["checkin"]], ["huỷ báo vắng", ["checkin"]], ["cho em tham gia lại", ["checkin"]], ["thêm em vào", ["checkin"]], ["điểm danh giúp em được không?", ["checkin"]], ["điểm danh lại giúp em được ko", ["checkin"]], ["tuần này ko đi được nhé", ["checkout"]],
   ["tôi điểm danh chưa?", ["question"]], ["mình đã điểm danh chưa", ["question"]], ["tôi có trong danh sách không", ["question"]],
   ["điểm danh cho Quý", ["question"]], ["Quý nghỉ à", ["question"]],
   // attendance lists

@@ -405,9 +405,8 @@ async function handleMessage(message: { text: string; date?: number; displayName
       });
       // A question ("ai nghỉ tuần này?", "tôi đi chưa?") never becomes a check-in, an absence or a draw.
       const plain = normalizeZaloText(question).replace(/[.!\s]+$/, "");
-      // «Hủy điểm danh giúp em được không?» is a request said politely, not a question (only for an absence: «điểm danh
-      // được không?» may well ask whether check-in is open).
-      const politeRequest = routed?.kind === "checkout" && /\b(?:duoc|dc) (?:khong|ko|k|hong|chu)\??$/.test(plain) && !/^(?:ai|co ai|nhung ai)\b/.test(plain);
+      // «Điểm danh / hủy điểm danh giúp em được không?» is a request said politely, not a question.
+      const politeRequest = (routed?.kind === "checkin" || routed?.kind === "checkout") && /\b(?:duoc|dc) (?:khong|ko|k|hong|chu)\??$/.test(plain) && !/^(?:ai|co ai|nhung ai)\b/.test(plain);
       const asking = !politeRequest && /\?|^(?:ai|co ai|nhung ai)\b|\b(?:chua|khong|ko|k|hong|nao|bao nhieu|may|sao|gi)$/.test(plain);
       if (routed && asking && ["checkin", "checkout", "draw", "open_draw", "create_schedule", "score_entry"].includes(routed.kind)) routed.kind = "question";
       if (routed && routed.kind !== "question") {

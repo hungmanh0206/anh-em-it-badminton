@@ -16,7 +16,9 @@ test("only explicit requests can check the member in", () => {
   assert.equal(parseZaloCommand("[@123] ĐIỂM DANH").kind, "checkin");
   assert.equal(parseZaloCommand("điểm danh").kind, "checkin");
   assert.equal(parseZaloCommand("Bot ơi điểm danh giúp mình nhé!").kind, "checkin");
-  for (const phrase of ["đừng điểm danh giúp mình", "điểm danh giúp tôi được không?", "nhắc Hùng điểm danh", "tôi không điểm danh", "điểm danh cho Thành"]) {
+  // Asked politely, it is still a request.
+  assert.equal(parseZaloCommand("điểm danh giúp tôi được không?").kind, "checkin");
+  for (const phrase of ["đừng điểm danh giúp mình", "nhắc Hùng điểm danh", "tôi không điểm danh", "điểm danh cho Thành"]) {
     assert.notEqual(parseZaloCommand(phrase).kind, "checkin");
   }
 });
