@@ -32,7 +32,7 @@ Các lệnh:
 - elo_ranking: xem bảng ELO. member_elo: hỏi ELO của một người.
 - match_lookup: hỏi kết quả / đội hình trận số N. match_prediction: hỏi dự đoán trận số N.
 - score_entry: muốn NHẬP / LƯU / SỬA tỉ số trận số N (ví dụ "lưu giúp trận 3 là 21 15"): ghi "match" và "score": [điểm đội đầu, điểm đội sau] theo đúng thứ tự người nhắn viết.
-- date: hỏi ngày / lịch chơi. rules: hỏi thể lệ, luật, cách tính ELO. identity: hỏi bot là ai. member_identity: hỏi "tôi là ai".
+- date: hỏi ngày / lịch chơi. rules: hỏi thể lệ, luật, cách tính ELO. identity: hỏi BOT là ai. member_identity: người nhắn hỏi bot có biết / nhận ra CHÍNH HỌ là ai ("biết anh là ai không", "mày biết tao là ai không": "anh", "chị", "tao" ở đây là người nhắn).
 - link: muốn liên kết / kết nối Zalo với app.
 - question: mọi câu khác (hỏi tự do về CLB, so sánh, nhận xét, chào hỏi, trò chuyện).
 

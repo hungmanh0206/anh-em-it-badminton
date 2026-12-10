@@ -347,6 +347,8 @@ async function handleMessage(message: { text: string; date?: number; displayName
       .select("member_id, profiles!inner(id, full_name, level, role, description, is_active)").eq("zalo_id", senderId).maybeSingle();
     if (error) throw error;
     const profile = Array.isArray(link?.profiles) ? link.profiles[0] : link?.profiles;
+    // Not linked: in the group, the Zalo name may still say who it is ("Triệu Đình Quý" is Quý in the app). Read-only use.
+    const guessedName = !privateChat && !profile?.is_active && message.displayName ? await guessClubName(admin, message.displayName) : undefined;
 
     if (!privateChat) {
       // Remember the Zalo name this member uses, so others can tag them («@Tên Zalo»). Fine to fail before migration 025.
@@ -369,7 +371,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
       const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
       const routed = await routeZaloMessage(question, {
         members: (members ?? []).map((row) => String(row.full_name ?? "").trim()).filter(Boolean),
-        sender: profile?.is_active ? profile.full_name : null,
+        sender: profile?.is_active ? profile.full_name : guessedName ?? null,
         sessionDate: normalizeSessionDateKey(targetSessionDateKey(now)).split("-").reverse().join("/"),
         history,
       });
@@ -502,8 +504,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
     if (kind === "member_identity") {
       let member = profile?.is_active ? profile : null;
       const linked = Boolean(member);
-      const displayName = message.displayName;
-      const matchedName = !privateChat && typeof displayName === "string" ? clubNameFromZalo(displayName) : undefined;
+      const matchedName = guessedName;
       if (!member && matchedName) {
         const { data: matches, error: matchError } = await admin.from("profiles")
           .select("id, full_name, level, role, description, is_active").eq("full_name", matchedName).eq("is_active", true).limit(2);
@@ -511,7 +512,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
         if (matches?.length === 1) member = matches[0];
       }
       if (!member?.full_name) {
-        await reply("Mình chưa đối chiếu được tên Zalo của bạn với hồ sơ trong app CLB.");
+        await reply("Mình chưa nhận ra bạn trong app CLB. Nhắn riêng cho mình chữ «liên kết», rồi nhập mã trong app (bấm avatar → Zalo) là lần sau mình nhận ra ngay.");
         return;
       }
       const { data: rating } = await admin.from("elo_ratings").select("elo_rating").eq("member_id", member.id).maybeSingle();
@@ -529,7 +530,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
     }
     const displayName = message.displayName;
     const selfName = profile?.is_active ? profile.full_name
-      : !privateChat && typeof displayName === "string" ? clubNameFromZalo(displayName) : undefined;
+      : guessedName;
     let context = readContext(kind, subject, matchNo, period);
     if (recent && kind === "followup_period") context = { ...recent, period };
     if (recent && kind === "followup_subject" && (recent.kind === "ranking" || recent.kind === "member_ranking")) {
@@ -716,4 +717,23 @@ async function logUnanswered(admin: ReturnType<typeof createSupabaseAdmin>, ques
   const { error } = await admin.from("zalo_unanswered").insert({ question: question.slice(0, 500), reason, answer: answer?.slice(0, 500) ?? null });
   if (error) return;
   if (Math.random() < 0.1) await admin.from("zalo_unanswered").delete().lt("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).then(() => {}, () => {});
+}
+
+/** The app name a Zalo name belongs to: the confirmed list first, then the one active member whose name it is, or ends
+ *  with ("Triệu Đình Quý" ↔ "Quý"), or contains as a whole. Nothing when it is not exactly one person. */
+async function guessClubName(admin: ReturnType<typeof createSupabaseAdmin>, displayName: string) {
+  const confirmed = clubNameFromZalo(displayName);
+  if (confirmed) return confirmed;
+  const zalo = normalizeZaloText(displayName).replace(/[^a-z0-9 ]+/g, " ").trim().replace(/\s+/g, " ");
+  if (zalo.length < 2) return undefined;
+  const { data } = await admin.from("profiles").select("full_name").eq("is_active", true);
+  const names = (data ?? []).map((row) => String(row.full_name ?? "").trim()).filter(Boolean);
+  const plain = (name: string) => normalizeZaloText(name).replace(/[^a-z0-9 ]+/g, " ").trim().replace(/\s+/g, " ");
+  const exact = names.filter((name) => plain(name) === zalo);
+  if (exact.length) return exact.length === 1 ? exact[0] : undefined;
+  const close = names.filter((name) => {
+    const app = plain(name);
+    return app && (zalo.endsWith(` ${app}`) || app.endsWith(` ${zalo}`));
+  });
+  return close.length === 1 ? close[0] : undefined;
 }

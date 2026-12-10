@@ -36,7 +36,7 @@ const corpus = [
   ["tôi xếp hạng mấy", ["member_ranking"]], ["Quý đứng thứ mấy", ["member_ranking"]], ["hạng của Thành là bao nhiêu", ["member_ranking"]],
   ["elo của Quý bao nhiêu", ["member_elo"]], ["elo tôi bao nhiêu", ["member_elo"]], ["Thành elo mấy", ["member_elo"]], ["bxh elo", ["elo_ranking"]], ["ai elo cao nhất", ["elo_ranking","question"]],
   ["ai có khả năng vô địch tháng này", ["title_race"]], ["ai sáng cửa vô địch", ["title_race"]],
-  ["tôi level mấy", ["question","member_identity"]], ["tôi là ai", ["member_identity"]], ["bạn là ai", ["identity"]], ["thể lệ", ["rules"]], ["luật chơi", ["rules"]], ["cách tính elo", ["question","rules"]],
+  ["tôi level mấy", ["question","member_identity"]], ["tôi là ai", ["member_identity"]], ["bạn là ai", ["identity"]], ["anh là ai", ["identity"]], ["biết anh là ai không", ["member_identity"]], ["bot có biết tôi là ai không", ["member_identity"]], ["mày biết tao là ai không", ["member_identity"]], ["biết chị là ai ko", ["member_identity"]], ["em có nhận ra anh không", ["member_identity","question"]], ["thể lệ", ["rules"]], ["luật chơi", ["rules"]], ["cách tính elo", ["question","rules"]],
   // deep
   ["Quý với Thành ai hơn", ["question"]], ["tháng này ai thắng nhiều nhất", ["question"]], ["cặp nào mạnh nhất", ["question"]], ["buổi trước kết quả thế nào", ["question"]],
   ["phong độ của tôi dạo này", ["question"]], ["tôi thắng bao nhiêu trận rồi", ["question"]],
