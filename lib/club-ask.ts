@@ -3,6 +3,7 @@
 // model looks numbers up instead of adding them. Server only.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chatWithAI, type ChatTurn } from "@/lib/ai-writer";
+import { APP_GUIDE } from "@/lib/app-guide";
 import { clubLookups } from "@/lib/club-lookup";
 import { CLUB_RULES } from "@/lib/club-rules";
 import { analyze, pointDiff, winRate } from "@/lib/stats";
@@ -70,7 +71,8 @@ Cách trả lời:
 - Khi phải tự đếm từ danh sách trận, đếm cẩn thận và nói rõ là số đếm từ các trận đã lưu.
 - Không có trong dữ liệu thì nói thẳng là app chưa có thông tin đó; không đoán, không bịa.
 - Câu hỏi không liên quan đến CLB hay cầu lông thì từ chối nhẹ nhàng và gợi ý hỏi về CLB.
-- "Tôi", "mình", "em" là người đang hỏi, có tên ở dòng NGƯỜI HỎI.`;
+- "Tôi", "mình", "em" là người đang hỏi, có tên ở dòng NGƯỜI HỎI.
+- Hỏi về cách dùng app (nút ở đâu, làm sao để…, bấm gì) thì dựa vào HƯỚNG DẪN APP: chỉ rõ đường bấm và ai được làm; nếu bot Zalo làm hộ được thì nói luôn câu cần nhắn cho bot.`;
 
 /** Answers a member's question, given the conversation so far (last turn = the question). */
 export async function askClub(admin: SupabaseClient, asker: string, turns: ChatTurn[], liveContext?: string) {
@@ -84,7 +86,7 @@ export async function askClub(admin: SupabaseClient, asker: string, turns: ChatT
   const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
   // First the exact figures this question needs (worked out in code), then the answer written from them.
   const lookups = await clubLookups(data, turns, asker, today);
-  const system = `${SYSTEM_PROMPT}\n\nNGƯỜI HỎI: ${asker}\n\n${CLUB_RULES}\n\nDỮ LIỆU CLB:\n${clubData(data, months, today)}${liveContext ? `\n\nĐIỂM DANH HIỆN TẠI:\n${liveContext}` : ""}${lookups ? `\n\nKẾT QUẢ TRA CỨU CHÍNH XÁC CHO CÂU HỎI NÀY:\n${lookups}` : ""}`;
+  const system = `${SYSTEM_PROMPT}\n\nNGƯỜI HỎI: ${asker}\n\n${CLUB_RULES}\n\n${APP_GUIDE}\n\nDỮ LIỆU CLB:\n${clubData(data, months, today)}${liveContext ? `\n\nĐIỂM DANH HIỆN TẠI:\n${liveContext}` : ""}${lookups ? `\n\nKẾT QUẢ TRA CỨU CHÍNH XÁC CHO CÂU HỎI NÀY:\n${lookups}` : ""}`;
   // A long context: each try gets 16 s (the route allows 90 s).
   return chatWithAI(system, turns, { timeoutMs: 16_000 });
 }

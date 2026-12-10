@@ -7,6 +7,8 @@ import { routeZaloMessage } from "@/lib/zalo-ai";
 import { CLUB_RULES } from "@/lib/club-rules";
 import { zaloEloReply, zaloMatchReply, zaloMemberMatches, zaloScoreTarget, zaloSessionDay, zaloToday, zaloWeekScheduleText, type ZaloPeriod } from "@/lib/zalo-competition";
 import { saveMatchScore } from "@/lib/match-score-server";
+import { createSessionSchedule } from "@/lib/session-schedule-server";
+import { openSessionDraw } from "@/lib/session-draw-open-server";
 import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, parseZaloReadIntent, pickByName } from "@/lib/zalo-command";
 import { drawMemberSlot } from "@/lib/draw-slot-server";
 import { saveCheckin } from "@/lib/checkin-server";
@@ -398,7 +400,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
       // A question ("ai nghỉ tuần này?", "tôi đi chưa?") never becomes a check-in, an absence or a draw.
       const plain = normalizeZaloText(question).replace(/[.!\s]+$/, "");
       const asking = /\?|^(?:ai|co ai|nhung ai)\b|\b(?:chua|khong|ko|k|hong|nao|bao nhieu|may|sao|gi)$/.test(plain);
-      if (routed && asking && ["checkin", "checkout", "draw"].includes(routed.kind)) routed.kind = "question";
+      if (routed && asking && ["checkin", "checkout", "draw", "open_draw", "create_schedule", "score_entry"].includes(routed.kind)) routed.kind = "question";
       if (routed && routed.kind !== "question") {
         kind = routed.kind;
         subject = routed.subject;
@@ -478,6 +480,38 @@ async function handleMessage(message: { text: string; date?: number; displayName
       // Nothing waiting: «hủy» right after an answer means it was wrong; «đúng» / «ok» is just conversation.
       kind = kind === "cancel" && history.length ? "reported_wrong" : "question";
     }
+    // Admin steps of the session, as the app's buttons: «mở chọn số» then «tạo lịch» once everyone has a number.
+    if (kind === "open_draw" || kind === "create_schedule") {
+      if (!manager) {
+        await reply(`Chỉ Admin hoặc Sub-admin được ${kind === "open_draw" ? "mở chọn số" : "tạo lịch thi đấu"}.`);
+        return;
+      }
+      if (typeof message.date !== "number" || Math.abs(Date.now() - message.date) > 5 * 60_000) return;
+      const session = await thisWeekSession(admin);
+      if (!session) {
+        await reply("Buổi chơi tuần này chưa được tạo trong app.");
+        return;
+      }
+      const day = String(session.session_date).split("-").reverse().join("/");
+      if (kind === "open_draw") {
+        const status = await openSessionDraw(admin, session.id);
+        await reply(session.status === "draft" && status === "checked_in"
+          ? `Đã xác nhận điểm danh và mở chọn số buổi ${day}. Mọi người nhắc bot và gõ «quay số» nhé.`
+          : `Buổi ${day} đã mở chọn số từ trước rồi.`);
+        return;
+      }
+      if (session.status === "scheduled" || session.status === "completed") {
+        await reply(`Buổi ${day} đã có lịch rồi.\n${await zaloWeekScheduleText(admin)}`);
+        return;
+      }
+      if (session.status === "draft") {
+        await reply("Cần xác nhận điểm danh và mở chọn số trước. Nhắc bot và gõ «mở chọn số».");
+        return;
+      }
+      await createSessionSchedule(admin, session.id);
+      await reply(`Đã tạo lịch thi đấu! ${await zaloWeekScheduleText(admin)}`);
+      return;
+    }
     if (kind === "reported_wrong") {
       const lastQuestion = history.findLast((turn) => turn.role === "user");
       const lastAnswer = history.findLast((turn) => turn.role === "assistant");
@@ -487,7 +521,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
     }
 
     if (kind === "identity") {
-      await reply("Mình là bot của CLB Cầu lông Anh Em IT. Mình điểm danh, báo vắng, bốc số cho bạn; tra BXH, ELO, đối đầu, cặp đôi, kết quả và dự đoán trận; trả lời mọi câu hỏi về CLB. Admin nhập được tỉ số qua mình. Cứ nhắc tên mình rồi hỏi tự nhiên nhé.");
+      await reply("Mình là bot của CLB Cầu lông Anh Em IT. Mình điểm danh, báo vắng, bốc số cho bạn; tra BXH, ELO, đối đầu, cặp đôi, kết quả và dự đoán trận; trả lời mọi câu hỏi về CLB. Admin nhờ mình mở chọn số, tạo lịch và nhập tỉ số được. Hỏi cách dùng app (nút nào ở đâu) mình cũng chỉ. Cứ nhắc tên mình rồi hỏi tự nhiên nhé.");
       return;
     }
     if (kind === "rules") {
@@ -721,6 +755,11 @@ async function saveConversation(admin: ReturnType<typeof createSupabaseAdmin>, c
 async function resolveTags(admin: ReturnType<typeof createSupabaseAdmin>, text: string) {
   const { data } = await admin.from("zalo_member_links").select("display_name, profiles!inner(full_name, is_active)").not("display_name", "is", null);
   const pairs: [string, string][] = [...clubZaloAliases()];
+  const { data: aliases } = await admin.from("zalo_name_aliases").select("zalo_name, profiles!inner(full_name, is_active)");
+  for (const row of (aliases ?? []) as { zalo_name: string; profiles: unknown }[]) {
+    const profile = (Array.isArray(row.profiles) ? row.profiles[0] : row.profiles) as { full_name?: string | null; is_active?: boolean } | null;
+    if (profile?.is_active && profile.full_name) pairs.push([row.zalo_name, profile.full_name]);
+  }
   for (const row of (data ?? []) as { display_name: string | null; profiles: unknown }[]) {
     const profile = (Array.isArray(row.profiles) ? row.profiles[0] : row.profiles) as { full_name?: string | null; is_active?: boolean } | null;
     if (row.display_name && profile?.is_active && profile.full_name) pairs.push([row.display_name, profile.full_name]);
@@ -745,11 +784,19 @@ async function logUnanswered(admin: ReturnType<typeof createSupabaseAdmin>, ques
 async function guessClubName(admin: ReturnType<typeof createSupabaseAdmin>, displayName: string) {
   const confirmed = clubNameFromZalo(displayName);
   if (confirmed) return confirmed;
-  const zalo = normalizeZaloText(displayName).replace(/[^a-z0-9 ]+/g, " ").trim().replace(/\s+/g, " ");
-  if (zalo.length < 2) return undefined;
-  const { data } = await admin.from("profiles").select("full_name").eq("is_active", true);
-  const names = (data ?? []).map((row) => String(row.full_name ?? "").trim()).filter(Boolean);
   const plain = (name: string) => normalizeZaloText(name).replace(/[^a-z0-9 ]+/g, " ").trim().replace(/\s+/g, " ");
+  const zalo = plain(displayName);
+  if (zalo.length < 2) return undefined;
+  const [{ data }, aliases] = await Promise.all([
+    admin.from("profiles").select("full_name").eq("is_active", true),
+    // Names the admin wrote down for members whose Zalo name is a handle ("Ciezarch"). Fine to fail before migration 026.
+    admin.from("zalo_name_aliases").select("zalo_name, profiles!inner(full_name, is_active)").then((result) => result.data ?? [], () => []),
+  ]);
+  for (const row of aliases as { zalo_name: string; profiles: unknown }[]) {
+    const profile = (Array.isArray(row.profiles) ? row.profiles[0] : row.profiles) as { full_name?: string | null; is_active?: boolean } | null;
+    if (profile?.is_active && profile.full_name && plain(row.zalo_name) === zalo) return profile.full_name;
+  }
+  const names = (data ?? []).map((row) => String(row.full_name ?? "").trim()).filter(Boolean);
   const exact = names.filter((name) => plain(name) === zalo);
   if (exact.length) return exact.length === 1 ? exact[0] : undefined;
   // The app name as the last words ("Triệu Đình Quý" ↔ "Quý"), the other way round, then anywhere as whole words
@@ -792,3 +839,14 @@ async function linkByZaloName(admin: ReturnType<typeof createSupabaseAdmin>, sen
 }
 
 const linkedNote = (name: string) => `\n(Mình đã tự kết nối Zalo này với ${name} trong app. Nếu nhầm người, vào app bấm avatar → Zalo → Hủy kết nối.)`;
+
+/** This week's session row (the one the app's home shows). */
+async function thisWeekSession(admin: ReturnType<typeof createSupabaseAdmin>) {
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
+  const date = normalizeSessionDateKey(targetSessionDateKey(now));
+  const originalDate = rescheduledOriginalDateKey(date);
+  const { data: sessions, error } = await admin.from("play_sessions").select("id, session_date, status")
+    .in("session_date", originalDate ? [date, originalDate] : [date]);
+  if (error) throw error;
+  return sessions?.find((row) => row.session_date === date) ?? sessions?.[0] ?? null;
+}

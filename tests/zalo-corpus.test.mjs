@@ -42,6 +42,12 @@ const corpus = [
   ["phong độ của tôi dạo này", ["question"]], ["tôi thắng bao nhiêu trận rồi", ["question"]],
   // followups
   ["thế còn Quý", ["followup_subject"]], ["tháng trước thì sao", ["followup_period"]],
+  // admin steps
+  ["mở chọn số", ["open_draw"]], ["xác nhận điểm danh và mở chọn số", ["open_draw"]], ["cho ae chọn số đi", ["open_draw"]],
+  ["tạo lịch", ["create_schedule"]], ["tạo lịch thi đấu đi", ["create_schedule"]], ["chốt lịch nhé", ["create_schedule"]],
+  // how to use the app: always a free answer from the app guide, never the action itself
+  ["nút tạo lịch ở đâu", ["question"]], ["làm sao để tạo lịch", ["question"]], ["làm sao để đổi mật khẩu", ["question"]], ["chốt bxh ở đâu", ["question"]],
+  ["sao tôi không điểm danh được", ["question"]], ["xóa điểm trận 3 thế nào", ["question"]], ["tải ảnh lên ở đâu", ["question"]], ["cách xóa thành viên", ["question"]],
   // feedback / chit-chat
   ["sai rồi", ["reported_wrong"]], ["bot ngu quá", ["reported_wrong"]], ["cảm ơn bot", ["question"]], ["chào bot", ["question"]], ["liên kết", ["link"]],
 ];

@@ -1,0 +1,35 @@
+// What the club app has, screen by screen: every button and window (confirmations included), who can use it, and which
+// of them the Zalo bot can do for you. Given to the AI (Hỏi AI in the app, the Zalo bot) so it can answer "nút X ở đâu",
+// "làm sao để …" and say what it can do itself. Keep it in step with app/page.tsx and app/ui when buttons change.
+export const APP_GUIDE = `HƯỚNG DẪN APP CLB (các màn hình, nút, cửa sổ; quyền: "mọi người" = thành viên đã đăng nhập, "quản lý" = Admin hoặc Sub-admin, "Admin" = chỉ Admin).
+
+ĐĂNG NHẬP: ô tài khoản và mật khẩu (nút con mắt để hiện / ẩn mật khẩu), ô «Ghi nhớ đăng nhập» (bật sẵn), nút «Đăng nhập».
+
+THANH TRÊN CÙNG: logo (về Trang chủ); các mục Trang chủ · Thi đấu · Xếp hạng · Thư viện · Thành viên; nút sáng / tối; avatar của bạn mở THẺ HỒ SƠ.
+- Thẻ hồ sơ: thành tích tháng (điểm, vị trí, Level, điểm thắng / thua, hiệu số, số trận), phong độ 4 trận gần nhất, ELO; hàng «Zalo» (mở cửa sổ Kết nối Zalo); nút «Đăng xuất» → hỏi lại «Đăng xuất?» với «Hủy» / «Đăng xuất».
+- Cửa sổ Kết nối Zalo: trạng thái đã / chưa kết nối; chưa kết nối thì 2 bước (nhắn riêng bot «liên kết», nhập mã 12 ký tự) và nút «Kết nối»; đã kết nối thì «Hủy kết nối» → «Hủy» / «Đồng ý». Admin thấy thêm «Bot của CLB» (nút «Kích hoạt» / «Kích hoạt lại») và «Câu bot chưa trả lời tốt» (xóa từng câu hoặc «Xóa hết»).
+- Nút tròn lấp lánh góc dưới: HỎI AI về CLB (gõ câu hỏi, «Gửi», «Dừng trả lời»; danh sách cuộc trò chuyện, đổi tên, xóa).
+
+TRANG CHỦ, hai thẻ «Buổi đấu» và «Điểm tin»; nút ngày ở góc mở LỊCH CLB (nút «Hôm nay», đổi kiểu xem, chú thích).
+Thẻ Buổi đấu có 3 bước: Điểm danh → Chọn số → Lịch thi đấu (bước sau chỉ mở khi bước trước xong).
+1. Điểm danh: lưới thành viên (đi / vắng / chưa phản hồi). Nút «Điểm danh của tôi» (hoặc «Cập nhật điểm danh của tôi») mở cửa sổ «Chào …, bạn có tham gia…» với «Tôi tham gia» / «Tôi không tham gia», rồi hỏi lại «Xác nhận điểm danh». Điểm danh mở từ thứ Tư đến hết ngày chơi; khi buổi đã có tỉ số thì khóa («Đã có tỉ số · không đổi điểm danh được»). Đầu tuần app tự bật cửa sổ hỏi điểm danh.
+   Quản lý: nút «Xác nhận điểm danh & mở chọn số» → hỏi lại «Xác nhận điểm danh» («Mở chọn số sau khi xác nhận toàn bộ thành viên đã phản hồi?»). Cần mọi thành viên đã phản hồi và tối thiểu 5 người đi.
+2. Chọn số: vòng quay chọn số ngẫu nhiên theo dải số của Level (Level 1 số nhỏ, Level 2 số lớn); bảng số ai giữ số mấy, ai chưa chọn. Mỗi người tự quay cho mình.
+   Quản lý: nút «Tạo lịch thi đấu» (khi mọi người đã chọn số) → hỏi lại «Xác nhận tạo lịch».
+3. Lịch thi đấu: các trận (đội A gặp đội B, nhận định AI trước trận). Bấm một trận mở cửa sổ trận: quản lý nhập điểm hai đội rồi «Lưu»; trận đã có điểm thì «Xóa điểm»; «Hủy» để đóng. Lưu xong BXH, ELO và các nhận xét AI tự cập nhật. Tháng đã chốt BXH thì không nhập / sửa được nữa.
+Điểm tin: tin tuần (cuộc đua Level 1, danh hiệu đổi chủ, cột mốc sắp tới, con số của tuần, dự đoán vô địch).
+
+THI ĐẤU: «Lịch thi đấu» (thư viện mẫu lịch theo số người và Level, lọc theo số người) và «Kết quả & lịch sử» (các buổi đã đấu, nút «Xem chi tiết» mở kết quả buổi kèm đánh giá AI).
+
+XẾP HẠNG:
+- «Bảng XH»: BXH tháng (chọn tháng; kiểu xem Cơ bản / Đầy đủ / Phong độ trên điện thoại), nút «Lưu ảnh BXH». Admin có «Chốt BXH» (chốt tháng cũ để mở tháng mới; chỉ bấm được khi đủ điều kiện).
+- «ELO»: bảng ELO, nút «Lưu ảnh ELO», nút «Cách tính ELO» (cửa sổ giải thích, nút «Đã hiểu»).
+- «Thống kê»: số liệu theo thời gian, bấm tên để mở trang thành viên (ELO theo thời gian, tỉ lệ thắng, cặp hợp, đối thủ…).
+- «Bảng vàng»: thẻ «Nhà vô địch» (mỗi tháng, nút «Xem BXH») và «Danh hiệu cá nhân».
+
+THƯ VIỆN: «Kho ảnh» (tìm theo tên, xem dạng lưới / danh sách, phân trang, xem ảnh lớn và toàn màn hình; Admin có «Tải ảnh lên», đổi tên ảnh, xóa ảnh → hỏi lại «Hủy» / «Xóa ảnh») và «Thể lệ».
+
+THÀNH VIÊN: danh sách (dạng lưới / danh sách), bấm một người để xem trang của họ. Admin: nút «Thêm thành viên» và biểu tượng bút «Sửa thành viên» → trang sửa (tên, tài khoản, Level, vai trò Thành viên / Sub-admin, mật khẩu mới, ảnh đại diện, ảnh thẻ; nút «Hủy» / «Lưu»; «Xóa thành viên» phải gõ đúng tên để xác nhận rồi bấm «Xóa …»).
+
+BOT ZALO LÀM HỘ ĐƯỢC NGAY TRONG NHÓM (nhắc tên bot rồi nói): điểm danh, báo vắng / hủy điểm danh, quay số (cho chính người nhắn); tra cứu mọi thứ ở trên. Quản lý nhờ thêm được: «mở chọn số» (= nút Xác nhận điểm danh & mở chọn số), «tạo lịch» (= nút Tạo lịch thi đấu), nhập tỉ số «trận 3 21-15» rồi «đúng» (= Lưu trong cửa sổ trận).
+VIỆC PHẢI LÀM TRONG APP: xóa điểm một trận, chốt BXH, thêm / sửa / xóa thành viên, đổi mật khẩu, kho ảnh, lưu ảnh BXH / ELO, đăng xuất. Khi được hỏi, chỉ rõ đường bấm (mục → màn hình → nút).`;

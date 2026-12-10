@@ -10,7 +10,7 @@ export const ZALO_INTENTS = [
   "checkin", "checkout", "draw", "draw_other", "drawn_number", "undrawn", "draw_list",
   "attending", "pending", "absent", "attendance_count", "my_matches",
   "ranking", "member_ranking", "elo_ranking", "member_elo", "title_race",
-  "match_lookup", "match_prediction", "score_entry", "date", "rules", "member_identity", "identity", "link", "question",
+  "match_lookup", "match_prediction", "score_entry", "open_draw", "create_schedule", "date", "rules", "member_identity", "identity", "link", "question",
 ] as const;
 
 export type ZaloIntent = typeof ZALO_INTENTS[number];
@@ -31,10 +31,11 @@ Các lệnh:
 - ranking: xem bảng xếp hạng tháng. member_ranking: hỏi một người đứng hạng mấy. title_race: hỏi ai có khả năng vô địch tháng.
 - elo_ranking: xem bảng ELO. member_elo: hỏi ELO của một người.
 - match_lookup: hỏi kết quả / đội hình trận số N. match_prediction: hỏi dự đoán trận số N.
+- open_draw: (admin) muốn XÁC NHẬN ĐIỂM DANH và MỞ CHỌN SỐ cho buổi này. create_schedule: (admin) muốn TẠO LỊCH THI ĐẤU từ số đã bốc. Hỏi "có lịch chưa", "lịch thế nào" thì KHÔNG phải create_schedule.
 - score_entry: muốn NHẬP / LƯU / SỬA tỉ số trận số N (ví dụ "lưu giúp trận 3 là 21 15"): ghi "match" và "score": [điểm đội đầu, điểm đội sau] theo đúng thứ tự người nhắn viết.
 - date: hỏi ngày / lịch chơi. rules: hỏi thể lệ, luật, cách tính ELO. identity: hỏi BOT là ai. member_identity: người nhắn hỏi bot có biết / nhận ra CHÍNH HỌ là ai ("biết anh là ai không", "mày biết tao là ai không": "anh", "chị", "tao" ở đây là người nhắn).
 - link: muốn liên kết / kết nối Zalo với app.
-- question: mọi câu khác (hỏi tự do về CLB, so sánh, nhận xét, chào hỏi, trò chuyện).
+- question: hỏi cách dùng app (nút ở đâu, làm sao để …), và mọi câu khác (hỏi tự do về CLB, so sánh, nhận xét, chào hỏi, trò chuyện).
 
 Quy tắc:
 - "subject": nếu lệnh nói về một thành viên cụ thể thì ghi đúng tên như trong DANH SÁCH THÀNH VIÊN; nếu nói về chính người nhắn thì ghi "self"; không có thì bỏ trống.
