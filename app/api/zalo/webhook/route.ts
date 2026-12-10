@@ -731,9 +731,17 @@ async function guessClubName(admin: ReturnType<typeof createSupabaseAdmin>, disp
   const plain = (name: string) => normalizeZaloText(name).replace(/[^a-z0-9 ]+/g, " ").trim().replace(/\s+/g, " ");
   const exact = names.filter((name) => plain(name) === zalo);
   if (exact.length) return exact.length === 1 ? exact[0] : undefined;
-  const close = names.filter((name) => {
-    const app = plain(name);
-    return app && (zalo.endsWith(` ${app}`) || app.endsWith(` ${zalo}`));
-  });
-  return close.length === 1 ? close[0] : undefined;
+  // The app name as the last words ("Triệu Đình Quý" ↔ "Quý"), the other way round, then anywhere as whole words
+  // ("Nam Văn" ↔ "Nam"), then glued to a one-word Zalo name ("nbphu" ↔ "Phú"). Each step only when it fits one member.
+  const steps: ((app: string) => boolean)[] = [
+    (app) => zalo.endsWith(` ${app}`) || app.endsWith(` ${zalo}`),
+    (app) => ` ${zalo} `.includes(` ${app} `),
+    (app) => !zalo.includes(" ") && app.length >= 3 && !app.includes(" ") && zalo.endsWith(app) && zalo.length > app.length,
+  ];
+  for (const step of steps) {
+    const found = names.filter((name) => plain(name) && step(plain(name)));
+    if (found.length === 1) return found[0];
+    if (found.length > 1) return undefined;
+  }
+  return undefined;
 }
