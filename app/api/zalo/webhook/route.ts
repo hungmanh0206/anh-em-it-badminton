@@ -77,6 +77,40 @@ async function drawnNumberReply(admin: ReturnType<typeof createSupabaseAdmin>, s
   return typeof row.drawn_number === "number" ? `${who} đang giữ số ${row.drawn_number}.` : `${who} chưa bốc số. Nhắc tên bot và gõ «chọn số» để bốc nhé.`;
 }
 
+/** "Ai chưa chọn số?" / "danh sách số": this week's numbers among those who confirmed (numbers are public in the app). */
+async function drawStatusReply(admin: ReturnType<typeof createSupabaseAdmin>, undrawnOnly: boolean) {
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
+  const date = normalizeSessionDateKey(targetSessionDateKey(now));
+  const originalDate = rescheduledOriginalDateKey(date);
+  const { data: sessions, error: sessionError } = await admin.from("play_sessions").select("id, session_date, status")
+    .in("session_date", originalDate ? [date, originalDate] : [date]);
+  if (sessionError) throw sessionError;
+  const session = sessions?.find((row) => row.session_date === date) ?? sessions?.[0];
+  const day = date.split("-").reverse().join("/");
+  if (!session || !["checked_in", "drawn", "scheduled", "completed"].includes(String(session.status))) {
+    return `Buổi ${day} chưa mở chọn số (admin cần xác nhận điểm danh trước).`;
+  }
+  const { data: rows, error } = await admin.from("attendances")
+    .select("drawn_number, profiles!attendances_member_id_fkey!inner(full_name, is_active)").eq("session_id", session.id).eq("choice", "attending");
+  if (error) throw error;
+  const players = (rows ?? []).map((row) => ({ number: row.drawn_number as number | null, profile: Array.isArray(row.profiles) ? row.profiles[0] : row.profiles }))
+    .filter((row) => row.profile?.is_active && row.profile.full_name)
+    .map((row) => ({ name: String(row.profile!.full_name).replace(/\s+/g, " "), number: typeof row.number === "number" ? row.number : null }));
+  if (!players.length) return `Buổi ${day} chưa có ai xác nhận tham gia.`;
+  const waiting = players.filter((player) => player.number === null).map((player) => player.name).sort((a, b) => a.localeCompare(b, "vi"));
+  if (undrawnOnly) {
+    return waiting.length
+      ? `Buổi ${day}: còn ${waiting.length}/${players.length} người chưa chọn số:\n${waiting.map((name) => `• ${name}`).join("\n")}`
+      : `Buổi ${day}: cả ${players.length} người đã chọn số xong.`;
+  }
+  const drawn = players.filter((player) => player.number !== null).sort((a, b) => a.number! - b.number!);
+  return [
+    `Số đã bốc buổi ${day} (${drawn.length}/${players.length} người):`,
+    ...drawn.map((player) => `${player.number}. ${player.name}`),
+    waiting.length ? `Chưa chọn số: ${waiting.join(", ")}.` : "",
+  ].filter(Boolean).join("\n").slice(0, 2000);
+}
+
 async function attendanceList(admin: ReturnType<typeof createSupabaseAdmin>, pending: boolean) {
   const { date, members } = await currentAttendance(admin);
   const names = members.filter(({ choice }) => choice === (pending ? "pending" : "attending")).map(({ name }) => name);
@@ -504,6 +538,10 @@ async function handleMessage(message: { text: string; date?: number; displayName
     if (kind === "draw_other") {
       // Each member draws their own number: nobody can draw for someone else.
       await reply("Mình chỉ bốc số cho chính người nhắn thôi. Người cần bốc số tự nhắc tên bot và gõ «chọn số» nhé (cần kết nối Zalo trong app trước).");
+      return;
+    }
+    if (kind === "undrawn" || kind === "draw_list") {
+      await reply(await drawStatusReply(admin, kind === "undrawn"));
       return;
     }
     if (kind === "drawn_number") {

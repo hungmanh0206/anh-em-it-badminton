@@ -198,3 +198,9 @@ test("an admin's score, the answers to the bot and 'that is wrong' are recognise
   for (const phrase of ["sai rồi", "bot trả lời sai rồi", "không đúng", "hiểu sai rồi"]) assert.equal(parseZaloCommand(phrase).kind, "reported_wrong", phrase);
   assert.equal(parseZaloCommand("hủy điểm danh").kind, "checkout");
 });
+
+test("who has not drawn a number is not the same as who has not checked in", () => {
+  for (const phrase of ["@Bot Anh Em IT còn ai chưa chọn số ko?", "ai chưa bốc số", "còn mấy người chưa bốc số"]) assert.equal(parseZaloCommand(phrase).kind, "undrawn", phrase);
+  for (const phrase of ["ai đã chọn số", "danh sách số", "mọi người bốc được số mấy"]) assert.equal(parseZaloCommand(phrase).kind, "draw_list", phrase);
+  assert.equal(parseZaloCommand("còn ai chưa điểm danh").kind, "pending");
+});

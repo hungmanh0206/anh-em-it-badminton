@@ -7,7 +7,7 @@ import { chatWithAI, type ChatTurn } from "@/lib/ai-writer";
 import { normalizeZaloText } from "@/lib/zalo-command";
 
 export const ZALO_INTENTS = [
-  "checkin", "checkout", "draw", "draw_other", "drawn_number",
+  "checkin", "checkout", "draw", "draw_other", "drawn_number", "undrawn", "draw_list",
   "attending", "pending", "attendance_count",
   "ranking", "member_ranking", "elo_ranking", "member_elo", "title_race",
   "match_lookup", "match_prediction", "score_entry", "date", "rules", "member_identity", "identity", "link", "question",
@@ -25,7 +25,8 @@ Các lệnh:
 - draw: người nhắn muốn bốc / quay / chọn số cho CHÍNH MÌNH.
 - draw_other: nhờ bốc số cho NGƯỜI KHÁC.
 - drawn_number: hỏi số đã bốc của mình hoặc của ai đó ("số của t là mấy", "Quý số mấy").
-- attending: hỏi danh sách ai đã xác nhận đi. pending: hỏi ai chưa điểm danh / chưa phản hồi. attendance_count: hỏi bao nhiêu người đi.
+- undrawn: hỏi ai CHƯA BỐC / CHƯA CHỌN SỐ. draw_list: hỏi danh sách số đã bốc, ai giữ số mấy.
+- attending: hỏi danh sách ai đã xác nhận đi. pending: hỏi ai CHƯA ĐIỂM DANH / chưa phản hồi tham gia (không phải chọn số). attendance_count: hỏi bao nhiêu người đi.
 - ranking: xem bảng xếp hạng tháng. member_ranking: hỏi một người đứng hạng mấy. title_race: hỏi ai có khả năng vô địch tháng.
 - elo_ranking: xem bảng ELO. member_elo: hỏi ELO của một người.
 - match_lookup: hỏi kết quả / đội hình trận số N. match_prediction: hỏi dự đoán trận số N.
