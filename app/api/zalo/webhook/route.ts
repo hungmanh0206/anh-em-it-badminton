@@ -343,10 +343,11 @@ async function handleMessage(message: { text: string; date?: number; displayName
   const history = await loadConversation(admin, chatId, senderId);
 
   try {
-    const { data: link, error } = await admin.from("zalo_member_links")
+    const lookup = await admin.from("zalo_member_links")
       .select("member_id, profiles!inner(id, full_name, level, role, description, is_active)").eq("zalo_id", senderId).maybeSingle();
-    if (error) throw error;
-    const profile = Array.isArray(link?.profiles) ? link.profiles[0] : link?.profiles;
+    if (lookup.error) throw lookup.error;
+    let link = lookup.data;
+    let profile = Array.isArray(link?.profiles) ? link.profiles[0] : link?.profiles;
     // Not linked: in the group, the Zalo name may still say who it is ("Triệu Đình Quý" is Quý in the app). Read-only use.
     const guessedName = !privateChat && !profile?.is_active && message.displayName ? await guessClubName(admin, message.displayName) : undefined;
 
@@ -558,8 +559,24 @@ async function handleMessage(message: { text: string; date?: number; displayName
       await reply(await drawnNumberReply(admin, subject ?? null, profile?.is_active ? profile.full_name : selfName));
       return;
     }
+    // A member the bot knows by their Zalo name checks in, says they are away or draws: their Zalo is linked to them the
+    // first time, so from then on nobody can act for them by taking their name.
+    let autoLinked = false;
+    if ((!link || !profile?.is_active) && !privateChat && guessedName && (kind === "checkin" || kind === "checkout" || kind === "draw")) {
+      const bound = await linkByZaloName(admin, senderId, guessedName, message.displayName);
+      if (typeof bound === "string") {
+        await reply(bound);
+        return;
+      }
+      if (bound) {
+        link = bound.link;
+        profile = bound.profile;
+        autoLinked = true;
+      }
+    }
     if ((!link || !profile?.is_active) && (privateChat || kind === "checkin" || kind === "checkout" || kind === "draw")) {
-      await reply("Bạn cần liên kết với tài khoản CLB đang hoạt động. Nhắn riêng bot «liên kết» để lấy mã.");
+      await reply(privateChat ? "Bạn cần liên kết với tài khoản CLB đang hoạt động. Nhắn mình chữ «liên kết» để lấy mã."
+        : "Mình chưa nhận ra bạn trong app CLB qua tên Zalo. Nhắn riêng cho mình chữ «liên kết» rồi nhập mã trong app (bấm avatar → Zalo) nhé.");
     } else if (context) {
       const answers = await competitionReply(admin, context, selfName);
       await rememberReadContext(admin, chatId, senderId, context);
@@ -592,7 +609,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
       if (!session) throw new ApiError(404, "Chưa mở chọn số cho buổi này.");
       const result = await drawMemberSlot(admin, link.member_id, profile.level, session.id);
       const name = profile.full_name || "Bạn";
-      await reply(result.alreadyDrawn ? `${name} đã có số ${result.drawnNumber}.` : `${name} đã bốc được số ${result.drawnNumber}.`);
+      await reply(`${result.alreadyDrawn ? `${name} đã có số ${result.drawnNumber}.` : `${name} đã bốc được số ${result.drawnNumber}.`}${autoLinked ? linkedNote(name) : ""}`);
     } else if ((kind === "checkin" || kind === "checkout") && link && profile?.is_active) {
       if (typeof message.date !== "number" || Math.abs(Date.now() - message.date) > 5 * 60_000) return;
       const attending = kind === "checkin";
@@ -606,11 +623,11 @@ async function handleMessage(message: { text: string; date?: number; displayName
         const { date, members } = await currentAttendance(admin);
         const confirmed = members.filter(({ choice }) => choice === "attending").length;
         const name = profile.full_name || "Bạn";
-        await reply(attending ? `Đã ghi nhận ${name} có mặt buổi ${date}. Hiện có ${confirmed} người xác nhận.`
-          : `Đã ghi nhận ${name} báo vắng buổi ${date}. Nếu đổi ý, nhắc tên bot và gõ «điểm danh» nhé.`);
+        await reply((attending ? `Đã ghi nhận ${name} có mặt buổi ${date}. Hiện có ${confirmed} người xác nhận.`
+          : `Đã ghi nhận ${name} báo vắng buổi ${date}. Nếu đổi ý, nhắc tên bot và gõ «điểm danh» nhé.`) + (autoLinked ? linkedNote(name) : ""));
       }
     } else if (kind === "checkin" || kind === "checkout") {
-      await reply("Bạn cần liên kết với tài khoản CLB đang hoạt động. Nhắn riêng bot «liên kết» để lấy mã.");
+      await reply("Mình chưa nhận ra bạn trong app CLB qua tên Zalo. Nhắn riêng cho mình chữ «liên kết» rồi nhập mã trong app (bấm avatar → Zalo) nhé.");
     } else if (aiEnabled()) {
       // Anything else: answered from the club's data in the club's voice, in the group as in a private chat.
       let answer: string;
@@ -744,3 +761,24 @@ async function guessClubName(admin: ReturnType<typeof createSupabaseAdmin>, disp
   }
   return undefined;
 }
+
+/** Links this Zalo account to the one active member its Zalo name matches, the first time they ask the bot to act.
+ *  Not for admins (they link with a code: they can save scores), nor for a member already linked to another account. */
+async function linkByZaloName(admin: ReturnType<typeof createSupabaseAdmin>, senderId: string, name: string, displayName?: string) {
+  const { data: members, error } = await admin.from("profiles").select("id, full_name, level, role, description, is_active")
+    .eq("full_name", name).eq("is_active", true).limit(2);
+  if (error) throw error;
+  if (members?.length !== 1) return null;
+  const [member] = members;
+  if (["admin", "sub-admin"].includes(effectiveMemberRole(member.role, member.description))) {
+    return "Tài khoản Admin / Sub-admin cần kết nối Zalo bằng mã: nhắn riêng cho mình chữ «liên kết» rồi nhập mã trong app.";
+  }
+  const { error: insertError } = await admin.from("zalo_member_links").insert({ zalo_id: senderId, member_id: member.id, display_name: displayName?.slice(0, 100) ?? null });
+  if (insertError?.code === "23505") {
+    return `${member.full_name} đã kết nối Zalo bằng một tài khoản khác nên mình không làm thay được. Nếu đó là bạn, vào app bấm avatar → Zalo để kiểm tra.`;
+  }
+  if (insertError) throw insertError;
+  return { link: { member_id: member.id, profiles: [member] }, profile: member };
+}
+
+const linkedNote = (name: string) => `\n(Mình đã tự kết nối Zalo này với ${name} trong app. Nếu nhầm người, vào app bấm avatar → Zalo → Hủy kết nối.)`;
