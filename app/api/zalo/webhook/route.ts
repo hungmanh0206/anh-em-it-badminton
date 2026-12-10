@@ -771,7 +771,8 @@ async function handleMessage(message: { text: string; date?: number; displayName
           schedule,
           privateChat ? "" : "Đây là tin nhắn trong nhóm Zalo của CLB: trả lời ngắn gọn (tối đa khoảng 6 dòng), thân thiện.",
           "Chào hỏi, cảm ơn, trêu đùa, tán gẫu vui trong nhóm thì cứ đáp lại vui vẻ, dí dỏm như một thành viên của CLB (thay cho việc từ chối câu không liên quan); chỉ không bịa số liệu CLB và không bàn chuyện nhạy cảm.",
-          "Bot làm được: điểm danh / báo vắng / bốc số cho chính người nhắn (cần kết nối Zalo trong app), tra BXH, ELO, kết quả và dự đoán trận, ai đã / chưa điểm danh, thể lệ. Không làm hộ người khác và chưa nhập tỉ số qua Zalo.",
+          "Bot làm được: điểm danh / báo vắng / bốc số cho chính người nhắn (bot nhận ra thành viên qua tên Zalo, không cần kết nối); tra BXH, ELO, kết quả và dự đoán trận, ai đã / chưa điểm danh, thể lệ. Admin và Sub-admin nhờ bot mở chọn số, tạo lịch, nhập tỉ số («trận 3 21-15») và xóa tỉ số; riêng Admin nhờ bot chốt BXH. Bot tự báo trong nhóm khi đủ người điểm danh, khi mở chọn số, có lịch, nhập xong điểm, và nhắc lúc 9h sáng từ thứ Tư. Bot không điểm danh / bốc số hộ người khác.",
+          profile?.is_active && link ? `Người nhắn có vai trò ${effectiveMemberRole(profile.role, profile.description) === "admin" ? "Admin" : effectiveMemberRole(profile.role, profile.description) === "sub-admin" ? "Sub-admin" : "thành viên"} trong app.` : "",
           "Nếu người hỏi chưa liên kết, không suy đoán họ là thành viên nào.",
         ].filter(Boolean).join("\n");
         ({ text: answer } = await askClub(admin, profile?.is_active && profile.full_name ? profile.full_name : (selfName ?? "thành viên chưa liên kết"), [
@@ -781,8 +782,11 @@ async function handleMessage(message: { text: string; date?: number; displayName
         // Answers that admit the app has no such data are kept for admins to look at.
         if (/(?:chưa|không) có (?:thông tin|dữ liệu|số liệu)|chưa (?:hiểu|rõ) (?:ý|câu)|không (?:hiểu|rõ) (?:ý|câu)/i.test(answer)) await logUnanswered(admin, question, "no_data", answer);
       } catch (error) {
-        console.error("Zalo club question failed", error instanceof Error ? error.name : "unknown");
-        answer = privateChat ? "Mình chưa tra được dữ liệu CLB lúc này. Bạn thử lại sau nhé." : groupHelp;
+        // Every AI model busy or too slow: the fixed answers may still cover it; otherwise say so (not «chưa bắt được ý»).
+        console.error("Zalo club question failed", error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 300) : "unknown");
+        await logUnanswered(admin, question, "not_understood", `(AI không trả lời kịp: ${error instanceof Error ? error.name : "lỗi"})`);
+        const fixed = await groupQuestion(admin, question).catch(() => [groupHelp]);
+        answer = fixed[0] !== groupHelp ? fixed.join("\n\n") : "Mình đang hơi chậm, chưa trả lời kịp câu này. Bạn hỏi lại giúp mình sau ít phút nhé.";
       }
       await reply(answer.length > 2000 ? `${answer.slice(0, 1997)}...` : answer);
     } else if (!privateChat) {
