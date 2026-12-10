@@ -650,6 +650,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
           numbers,
           schedule,
           privateChat ? "" : "Đây là tin nhắn trong nhóm Zalo của CLB: trả lời ngắn gọn (tối đa khoảng 6 dòng), thân thiện.",
+          "Chào hỏi, cảm ơn, trêu đùa, tán gẫu vui trong nhóm thì cứ đáp lại vui vẻ, dí dỏm như một thành viên của CLB (thay cho việc từ chối câu không liên quan); chỉ không bịa số liệu CLB và không bàn chuyện nhạy cảm.",
           "Bot làm được: điểm danh / báo vắng / bốc số cho chính người nhắn (cần kết nối Zalo trong app), tra BXH, ELO, kết quả và dự đoán trận, ai đã / chưa điểm danh, thể lệ. Không làm hộ người khác và chưa nhập tỉ số qua Zalo.",
           "Nếu người hỏi chưa liên kết, không suy đoán họ là thành viên nào.",
         ].filter(Boolean).join("\n");
@@ -767,15 +768,20 @@ async function guessClubName(admin: ReturnType<typeof createSupabaseAdmin>, disp
 }
 
 /** Links this Zalo account to the one active member its Zalo name matches, the first time the bot recognises them.
- *  Not for admins (they link with a code: they can save scores), nor for a member already linked to another account. */
+ *  Not for the admin (who links with a code), nor for a member already linked to another account. */
 async function linkByZaloName(admin: ReturnType<typeof createSupabaseAdmin>, senderId: string, name: string, displayName?: string) {
   const { data: members, error } = await admin.from("profiles").select("id, full_name, level, role, description, is_active")
     .eq("full_name", name).eq("is_active", true).limit(2);
   if (error) throw error;
   if (members?.length !== 1) return null;
   const [member] = members;
-  if (["admin", "sub-admin"].includes(effectiveMemberRole(member.role, member.description))) {
-    return { refused: "Tài khoản Admin / Sub-admin cần kết nối Zalo bằng mã: nhắn riêng cho mình chữ «liên kết» rồi nhập mã trong app.", elsewhere: false };
+  // Already linked to another Zalo account (the admin, or a member who linked before): this account is not them.
+  const { data: existing } = await admin.from("zalo_member_links").select("zalo_id").eq("member_id", member.id).maybeSingle();
+  if (existing) {
+    return { refused: `${member.full_name} đã kết nối Zalo bằng một tài khoản khác nên mình không làm thay được. Nếu đó là bạn, vào app bấm avatar → Zalo để kiểm tra.`, elsewhere: true };
+  }
+  if (effectiveMemberRole(member.role, member.description) === "admin") {
+    return { refused: "Tài khoản Admin cần kết nối Zalo bằng mã: nhắn riêng cho mình chữ «liên kết» rồi nhập mã trong app.", elsewhere: false };
   }
   const { error: insertError } = await admin.from("zalo_member_links").insert({ zalo_id: senderId, member_id: member.id, display_name: displayName?.slice(0, 100) ?? null });
   if (insertError?.code === "23505") {
