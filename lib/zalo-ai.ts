@@ -20,8 +20,8 @@ const SYSTEM = `NHIỆM VỤ PHÂN LOẠI (bỏ qua giọng văn ở trên, ch�
 Bạn đọc một tin nhắn gửi cho bot Zalo của CLB cầu lông "Anh Em IT" và chọn ĐÚNG MỘT lệnh mà người nhắn muốn.
 
 Các lệnh:
-- checkin: người nhắn muốn báo CHÍNH MÌNH tham gia / có mặt / đi đánh buổi tới ("tuần này tôi đi", "có mình nhé", "điểm danh giúp t").
-- checkout: người nhắn báo CHÍNH MÌNH nghỉ / vắng / bận / không đi buổi tới ("tuần này bận rồi", "cho mình nghỉ", "hủy điểm danh").
+- checkin: người nhắn muốn báo CHÍNH MÌNH tham gia / có mặt / đi đánh buổi tới, kể cả đổi ý sau khi đã báo vắng ("tuần này tôi đi", "có mình nhé", "điểm danh giúp t", "điểm danh lại", "em đi được rồi", "hủy báo vắng").
+- checkout: người nhắn báo CHÍNH MÌNH nghỉ / vắng / bận / không đi buổi tới ("tuần này bận rồi", "cho mình nghỉ", "hủy điểm danh"), kể cả khi đã chọn số hay đã có lịch ("đổi điểm danh thành vắng giúp em").
 - draw: người nhắn muốn bốc / quay / chọn số cho CHÍNH MÌNH.
 - draw_other: nhờ bốc số cho NGƯỜI KHÁC.
 - drawn_number: hỏi số đã bốc của mình hoặc của ai đó ("số của t là mấy", "Quý số mấy").
