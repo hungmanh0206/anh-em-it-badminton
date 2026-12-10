@@ -14,7 +14,7 @@ import { clearSessionRecap } from "@/lib/session-recap";
 import { refreshAiAfterScores } from "@/lib/ai-refresh";
 import { createSessionSchedule } from "@/lib/session-schedule-server";
 import { openSessionDraw } from "@/lib/session-draw-open-server";
-import { announceCheckinComplete, announceDrawOpened, announceMonthClosed, announceSchedule, announceSessionResults } from "@/lib/zalo-announce";
+import { announceCheckinComplete, announceDrawOpened, attendanceChangeText, postToClubGroup, announceMonthClosed, announceSchedule, announceSessionResults } from "@/lib/zalo-announce";
 import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, parseZaloReadIntent, pickByName } from "@/lib/zalo-command";
 import { drawMemberSlot } from "@/lib/draw-slot-server";
 import { saveCheckin } from "@/lib/checkin-server";
@@ -405,7 +405,10 @@ async function handleMessage(message: { text: string; date?: number; displayName
       });
       // A question ("ai nghỉ tuần này?", "tôi đi chưa?") never becomes a check-in, an absence or a draw.
       const plain = normalizeZaloText(question).replace(/[.!\s]+$/, "");
-      const asking = /\?|^(?:ai|co ai|nhung ai)\b|\b(?:chua|khong|ko|k|hong|nao|bao nhieu|may|sao|gi)$/.test(plain);
+      // «Hủy điểm danh giúp em được không?» is a request said politely, not a question (only for an absence: «điểm danh
+      // được không?» may well ask whether check-in is open).
+      const politeRequest = routed?.kind === "checkout" && /\b(?:duoc|dc) (?:khong|ko|k|hong|chu)\??$/.test(plain) && !/^(?:ai|co ai|nhung ai)\b/.test(plain);
+      const asking = !politeRequest && /\?|^(?:ai|co ai|nhung ai)\b|\b(?:chua|khong|ko|k|hong|nao|bao nhieu|may|sao|gi)$/.test(plain);
       if (routed && asking && ["checkin", "checkout", "draw", "open_draw", "create_schedule", "score_entry"].includes(routed.kind)) routed.kind = "question";
       if (routed && routed.kind !== "question") {
         kind = routed.kind;
@@ -746,8 +749,11 @@ async function handleMessage(message: { text: string; date?: number; displayName
         const { date, members } = await currentAttendance(admin);
         const confirmed = members.filter(({ choice }) => choice === "attending").length;
         const name = profile.full_name || "Bạn";
-        await reply((attending ? `Đã ghi nhận ${name} có mặt buổi ${date}. Hiện có ${confirmed} người xác nhận.`
+        // After the draw opened, numbers (and the schedule) were redone: say how, in the group too when asked in private.
+        const change = await attendanceChangeText(admin, result.sessionId, name, attending, result).catch(() => null);
+        await reply(change ?? (attending ? `Đã ghi nhận ${name} có mặt buổi ${date}. Hiện có ${confirmed} người xác nhận.`
           : `Đã ghi nhận ${name} báo vắng buổi ${date}. Nếu đổi ý, nhắc tên bot và gõ «điểm danh» nhé.`));
+        if (change && privateChat) await postToClubGroup(change);
         if (result.mayCompleteCheckin) await announceCheckinComplete(admin, result.sessionId).catch((error) => console.error("Zalo: check-in announcement failed", error));
       }
     } else if (kind === "checkin" || kind === "checkout") {

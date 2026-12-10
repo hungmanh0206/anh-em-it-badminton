@@ -116,6 +116,46 @@ export async function announceSchedule(admin: SupabaseClient, sessionId: string)
   ].join("\n"));
 }
 
+type AttendanceResync = { drawsReassigned?: boolean; scheduleCleared?: boolean; needsReset?: boolean; status?: string };
+
+/** What a member's late change of answer (after the draw opened) did to the numbers and the schedule, for the group;
+ *  null when it changed nothing there (the check-in was still open). */
+export async function attendanceChangeText(admin: SupabaseClient, sessionId: string, name: string, attending: boolean, resync: AttendanceResync) {
+  if (!resync.drawsReassigned && !resync.scheduleCleared && !resync.needsReset) return null;
+  const date = await sessionDate(admin, sessionId);
+  if (!date) return null;
+  const rows = await attendance(admin, sessionId);
+  const going = rows.filter(({ choice }) => choice === "attending");
+  const head = `${name} ${attending ? "vừa điểm danh tham gia" : "vừa đổi điểm danh thành vắng"} buổi ${dayLabel(date)}, giờ có ${going.length} người đi.`;
+  if (resync.needsReset) {
+    const why = rows.some(({ choice }) => choice === "pending") ? "còn người chưa điểm danh"
+      : going.length < MIN_PLAYERS ? `chưa đủ ${MIN_PLAYERS} người đi` : `chưa có mẫu lịch cho ${going.length} người`;
+    return [head, `Số đã chọn${resync.scheduleCleared ? " và lịch thi đấu" : ""} được hủy vì ${why}. Khi đủ người, Admin / Sub-admin mở chọn số lại (nhắc bot «mở chọn số»).`].join("\n");
+  }
+  if (resync.status === "scheduled") {
+    const { matches } = await sessionMatches(admin, date);
+    return [
+      `${head} Số được xếp lại và đây là lịch thi đấu mới:`,
+      ...(matches ?? []).map((match) => `Trận ${match.no}: ${match.a.join(" + ")} gặp ${match.b.join(" + ")}`),
+      "Hỏi bot «tôi đánh trận nào» để xem trận của mình.",
+    ].join("\n");
+  }
+  const waiting = going.filter(({ number }) => number === null);
+  return [
+    `${head} ${resync.scheduleCleared ? "Lịch cũ đã hủy, số" : "Số"} được xếp lại theo số người mới.`,
+    waiting.length ? `Còn ${waiting.length} người chưa có số: ${names(waiting)}. Vào app chọn số hoặc nhắc bot «bốc số».`
+      : "Mọi người đã có số, Admin / Sub-admin tạo lịch lại được rồi (nhắc bot «tạo lịch»). Hỏi bot «tôi số mấy» để xem số mới.",
+  ].join("\n");
+}
+
+/** A member changed their answer in the app after the draw opened: the group hears what happened to numbers and schedule. */
+export async function announceAttendanceChange(admin: SupabaseClient, sessionId: string, name: string, attending: boolean, resync: AttendanceResync) {
+  const date = await sessionDate(admin, sessionId);
+  if (!date || !isLiveSession(date)) return;
+  const text = await attendanceChangeText(admin, sessionId, name, attending, resync);
+  if (text) await postToClubGroup(text);
+}
+
 type ScoredMatch = { id: string; team_a: string[] | null; team_b: string[] | null; score_a: number | null; score_b: number | null };
 
 /** The last score of the session is in: each player's wins and losses that day, and the ELO it moved. */
