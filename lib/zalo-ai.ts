@@ -3,7 +3,7 @@
 // commands, with the person or match it is about. It never acts: the webhook (app/api/zalo/webhook) carries the command
 // out with all the usual checks (linked account, check-in window, nobody acts for someone else). Everything the model
 // returns is checked here: an unknown command, or a name that is not a member, falls back to a free question.
-import { chatWithAI } from "@/lib/ai-writer";
+import { chatWithAI, type ChatTurn } from "@/lib/ai-writer";
 import { normalizeZaloText } from "@/lib/zalo-command";
 
 export const ZALO_INTENTS = [
@@ -37,16 +37,19 @@ Quy tắc:
 - "subject": nếu lệnh nói về một thành viên cụ thể thì ghi đúng tên như trong DANH SÁCH THÀNH VIÊN; nếu nói về chính người nhắn thì ghi "self"; không có thì bỏ trống.
 - "match": số trận (1–99) nếu có.
 - Người nhắn chỉ được điểm danh / bốc số cho chính mình. Nhờ làm cho người khác: bốc số thì draw_other; điểm danh hộ người khác thì question.
+- Câu hỏi tiếp nối thì dựa vào HỘI THOẠI GẦN ĐÂY: "thế còn Quý?" sau khi hỏi ELO của ai đó nghĩa là member_elo với subject Quý.
 - Không chắc thì chọn question.
 
 Chỉ trả về một dòng JSON, ví dụ: {"command":"member_elo","subject":"Quý"} hoặc {"command":"checkout"}.`;
 
 /** The command a message most likely asks for, or null when the AI is unavailable or unsure. */
-export async function routeZaloMessage(text: string, { members, sender, sessionDate }: { members: string[]; sender?: string | null; sessionDate: string }): Promise<ZaloRoute | null> {
+export async function routeZaloMessage(text: string, { members, sender, sessionDate, history = [] }: { members: string[]; sender?: string | null; sessionDate: string; history?: ChatTurn[] }): Promise<ZaloRoute | null> {
   const context = [
     `DANH SÁCH THÀNH VIÊN: ${members.join(", ") || "(trống)"}`,
     `NGƯỜI NHẮN: ${sender || "chưa liên kết tài khoản"}`,
     `BUỔI CHƠI TỚI: ${sessionDate}`,
+    ...(history.length ? ["HỘI THOẠI GẦN ĐÂY (để hiểu câu hỏi tiếp nối như «thế còn Quý?», «tháng trước thì sao?»):",
+      ...history.slice(-6).map((turn) => `${turn.role === "user" ? "Người nhắn" : "Bot"}: ${turn.content.slice(0, 300).replace(/\s+/g, " ")}`)] : []),
     `TIN NHẮN: ${text.slice(0, 500)}`,
   ].join("\n");
   let output: string;

@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
 import { CLUB_REPLY_HEADINGS } from "@/lib/ai-voice";
-import { aiEnabled, chatWithAI } from "@/lib/ai-writer";
+import { aiEnabled, chatWithAI, type ChatTurn } from "@/lib/ai-writer";
 import { askClub } from "@/lib/club-ask";
 import { routeZaloMessage } from "@/lib/zalo-ai";
 import { CLUB_RULES } from "@/lib/club-rules";
@@ -294,14 +294,25 @@ type ParsedCommand = ReturnType<typeof parseZaloCommand>;
 async function handleMessage(message: { text: string; date?: number; displayName?: string }, chatId: string, senderId: string, privateChat: boolean, parsed: ParsedCommand) {
   const { question, period } = parsed;
   let { kind, subject, matchNo } = parsed;
-  const reply = (text: string) => zaloApi("sendMessage", { chat_id: chatId, text });
+  // Everything the bot says to this message, kept with the question as the conversation's next turn.
+  const sent: string[] = [];
+  const reply = (text: string) => {
+    sent.push(text);
+    return zaloApi("sendMessage", { chat_id: chatId, text });
+  };
+  const admin = createSupabaseAdmin();
+  const history = await loadConversation(admin, chatId, senderId);
 
   try {
-    const admin = createSupabaseAdmin();
     const { data: link, error } = await admin.from("zalo_member_links")
       .select("member_id, profiles!inner(id, full_name, level, role, description, is_active)").eq("zalo_id", senderId).maybeSingle();
     if (error) throw error;
     const profile = Array.isArray(link?.profiles) ? link.profiles[0] : link?.profiles;
+
+    // "Thế còn tháng trước?" with nothing recent to refer to in the fixed lookups: read it with the conversation instead.
+    const followup = kind === "followup_period" || kind === "followup_subject";
+    const recent = followup ? await recentReadContext(admin, chatId, senderId) : null;
+    if (followup && !recent && history.length && aiEnabled()) kind = "question";
 
     // Not one of the fixed phrasings: let the AI work out which command the message means, in any wording.
     if (kind === "question" && aiEnabled()) {
@@ -311,6 +322,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
         members: (members ?? []).map((row) => String(row.full_name ?? "").trim()).filter(Boolean),
         sender: profile?.is_active ? profile.full_name : null,
         sessionDate: normalizeSessionDateKey(targetSessionDateKey(now)).split("-").reverse().join("/"),
+        history,
       });
       // A question ("ai nghỉ tuần này?", "tôi đi chưa?") never becomes a check-in, an absence or a draw.
       const plain = normalizeZaloText(question).replace(/[.!\s]+$/, "");
@@ -393,8 +405,6 @@ async function handleMessage(message: { text: string; date?: number; displayName
     const displayName = message.displayName;
     const selfName = profile?.is_active ? profile.full_name
       : !privateChat && typeof displayName === "string" ? clubNameFromZalo(displayName) : undefined;
-    const followup = kind === "followup_period" || kind === "followup_subject";
-    const recent = followup ? await recentReadContext(admin, chatId, senderId) : null;
     let context = readContext(kind, subject, matchNo, period);
     if (recent && kind === "followup_period") context = { ...recent, period };
     if (recent && kind === "followup_subject" && (recent.kind === "ranking" || recent.kind === "member_ranking")) {
@@ -471,6 +481,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
           "Nếu người hỏi chưa liên kết, không suy đoán họ là thành viên nào.",
         ].filter(Boolean).join("\n");
         ({ text: answer } = await askClub(admin, profile?.is_active && profile.full_name ? profile.full_name : (selfName ?? "thành viên chưa liên kết"), [
+          ...history,
           { role: "user", content: question.slice(0, 1000) },
         ], context));
       } catch (error) {
@@ -494,5 +505,36 @@ async function handleMessage(message: { text: string; date?: number; displayName
       console.error("Zalo message failed", error instanceof Error ? error.message : "unknown");
       await reply("Mình đang gặp trục trặc khi tra dữ liệu. Bạn thử lại sau ít phút nhé.").catch(() => {});
     }
+  } finally {
+    // The link code is never kept.
+    if (sent.length && kind !== "link") await saveConversation(admin, chatId, senderId, [...history,
+      { role: "user", content: question.slice(0, 500) },
+      { role: "assistant", content: sent.join("\n").slice(0, 1500) },
+    ]);
   }
+}
+
+// The last exchanges with this member in this chat (group and private chats are kept apart), for 30 minutes.
+const CONVERSATION_TURNS = 8;
+const CONVERSATION_MINUTES = 30;
+
+async function loadConversation(admin: ReturnType<typeof createSupabaseAdmin>, chatId: string, senderId: string): Promise<ChatTurn[]> {
+  const { data, error } = await admin.from("zalo_conversations").select("turns")
+    .eq("chat_id", chatId).eq("sender_id", senderId).gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (error || !Array.isArray(data?.turns)) return [];
+  return data.turns.filter((turn: unknown): turn is ChatTurn => Boolean(turn) && typeof turn === "object"
+    && ["user", "assistant"].includes((turn as ChatTurn).role) && typeof (turn as ChatTurn).content === "string").slice(-CONVERSATION_TURNS);
+}
+
+async function saveConversation(admin: ReturnType<typeof createSupabaseAdmin>, chatId: string, senderId: string, turns: ChatTurn[]) {
+  const now = Date.now();
+  const { error } = await admin.from("zalo_conversations").upsert({
+    chat_id: chatId,
+    sender_id: senderId,
+    turns: turns.slice(-CONVERSATION_TURNS),
+    expires_at: new Date(now + CONVERSATION_MINUTES * 60_000).toISOString(),
+  });
+  if (error) console.error("Could not remember Zalo conversation");
+  // Housekeeping: conversations that ended long ago are removed instead of piling up.
+  if (now % 20 === 0) await admin.from("zalo_conversations").delete().lt("expires_at", new Date(now).toISOString());
 }
