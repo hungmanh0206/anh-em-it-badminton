@@ -5,7 +5,8 @@ import { matchInsightFacts } from "@/lib/match-insight";
 import { findScheduleScenario } from "@/lib/schedule-scenarios";
 import { homeSessionDateKey, normalizeSessionDateKey, rescheduledOriginalDateKey } from "@/lib/session-dates";
 import { loadStatsPayload } from "@/lib/stats-server";
-import { normalizeZaloText } from "@/lib/zalo-command";
+import { pickByName } from "@/lib/zalo-command";
+import { eloChange } from "@/lib/stats";
 import { extractZaloPeriod, zaloDayKey } from "@/lib/zalo-period";
 import { clubNameFromZaloAlias } from "@/lib/zalo";
 
@@ -21,10 +22,18 @@ export async function zaloEloReply(admin: SupabaseClient, subject?: string, self
   const self = /^(?:toi|minh|em|tui|to|tao)$/.test(subject);
   const name = self ? selfName : clubNameFromZaloAlias(subject) ?? subject;
   if (!name) return "Mình chưa nhận diện được bạn. Bạn hỏi bằng tên trong app nhé.";
-  const matches = standings.filter((member) => normalizeZaloText(member.name) === normalizeZaloText(name));
+  const matches = pickByName(standings, name);
   if (matches.length !== 1) return matches.length ? "Có nhiều hồ sơ khớp tên đó. Bạn gửi tên đầy đủ trong app nhé." : "Mình chưa tìm thấy thành viên đó.";
   const [member] = matches;
-  return `${member.name} hiện có ELO ${Math.round(member.elo).toLocaleString("vi-VN")} · Level ${member.level}.`;
+  const index = standings.indexOf(member);
+  const format = (n: number) => Math.round(n).toLocaleString("vi-VN");
+  const change = Math.round(eloChange(data.eloBySession, member.id, member.elo));
+  const above = standings[index - 1];
+  return [
+    `${member.name} hiện có ELO ${format(member.elo)} · Level ${member.level}, đứng thứ ${index + 1}/${standings.length} CLB.`,
+    change ? `${change > 0 ? "Tăng" : "Giảm"} ${format(Math.abs(change))} điểm sau 4 buổi gần nhất.` : "Giữ nguyên so với 4 buổi trước.",
+    above ? `Cách ${above.name} ngay trên ${format(above.elo - member.elo)} điểm.` : "Đang đứng đầu bảng ELO.",
+  ].join(" ");
 }
 
 export type ZaloPeriod = NonNullable<ReturnType<typeof extractZaloPeriod>["period"]>;

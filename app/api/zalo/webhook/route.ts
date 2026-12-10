@@ -6,7 +6,7 @@ import { askClub } from "@/lib/club-ask";
 import { routeZaloMessage } from "@/lib/zalo-ai";
 import { CLUB_RULES } from "@/lib/club-rules";
 import { zaloEloReply, zaloMatchReply, zaloSessionDay, zaloToday, type ZaloPeriod } from "@/lib/zalo-competition";
-import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, parseZaloReadIntent } from "@/lib/zalo-command";
+import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, parseZaloReadIntent, pickByName } from "@/lib/zalo-command";
 import { drawMemberSlot } from "@/lib/draw-slot-server";
 import { saveCheckin } from "@/lib/checkin-server";
 import { monthRace } from "@/lib/month-race-server";
@@ -66,8 +66,8 @@ async function drawnNumberReply(admin: ReturnType<typeof createSupabaseAdmin>, s
     .select("choice, drawn_number, profiles!attendances_member_id_fkey!inner(full_name, is_active)").eq("session_id", session.id);
   if (error) throw error;
   const wanted = normalizeZaloText(name);
-  const matches = (rows ?? []).map((row) => ({ ...row, profile: Array.isArray(row.profiles) ? row.profiles[0] : row.profiles }))
-    .filter((row) => row.profile?.is_active && row.profile.full_name && normalizeZaloText(row.profile.full_name) === wanted);
+  const matches = pickByName((rows ?? []).map((row) => ({ ...row, profile: Array.isArray(row.profiles) ? row.profiles[0] : row.profiles }))
+    .filter((row) => row.profile?.is_active && row.profile.full_name), wanted, (row) => row.profile!.full_name);
   if (matches.length !== 1) return subject ? "Mình chưa tìm thấy tên đó trong danh sách thành viên CLB." : "Mình chưa tìm thấy bạn trong buổi tuần này.";
   const [row] = matches;
   const who = row.profile!.full_name;
@@ -132,7 +132,7 @@ async function memberMonthlyRanking(admin: ReturnType<typeof createSupabaseAdmin
     admin.from("profiles").select("full_name").eq("is_active", true),
   ]);
   if (error) throw error;
-  const candidates = (profiles ?? []).filter((profile) => profile.full_name && normalizeZaloText(profile.full_name) === normalizeZaloText(name));
+  const candidates = pickByName(profiles ?? [], name, (profile: { full_name: string | null }) => profile.full_name ?? "");
   if (candidates.length > 1) return "Có nhiều hồ sơ khớp tên đó. Bạn gửi tên đầy đủ như trong app nhé.";
   const memberName = candidates[0]?.full_name;
   if (!memberName) return "Mình chưa tìm thấy tên đó trong danh sách thành viên CLB.";
@@ -140,7 +140,11 @@ async function memberMonthlyRanking(admin: ReturnType<typeof createSupabaseAdmin
   if (index < 0) return `${memberName} chưa có trận đã lưu trong ${label}.`;
   const row = rows[index];
   const difference = row.point_diff > 0 ? `+${row.point_diff}` : String(row.point_diff);
-  return `${row.name} đang đứng hạng ${index + 1}/${rows.length} trong ${label}: ${row.total_points} điểm · hiệu số ${difference} · ${row.matches_played} trận.`;
+  // Where they stand against the neighbours: the gap to the one above, or the lead over the one below.
+  const above = rows[index - 1], below = rows[index + 1];
+  const gap = above ? (above.total_points === row.total_points ? ` Bằng điểm ${above.name} ngay trên, chỉ kém hiệu số.` : ` Kém ${above.name} ngay trên ${above.total_points - row.total_points} điểm.`)
+    : below ? ` Đang dẫn đầu, hơn ${below.name} ${row.total_points - below.total_points} điểm.` : "";
+  return `${row.name} đang đứng hạng ${index + 1}/${rows.length} trong ${label}: ${row.total_points} điểm · hiệu số ${difference} · ${row.matches_played} trận.${gap}`;
 }
 
 async function titleRaceReply(admin: ReturnType<typeof createSupabaseAdmin>, period?: ZaloPeriod) {
@@ -461,8 +465,15 @@ async function handleMessage(message: { text: string; date?: number; displayName
         attending,
         messageDate: new Date(message.date).toISOString(),
       });
-      await reply("superseded" in result ? "Bạn đã phản hồi cho buổi này trong app hoặc qua bot."
-        : attending ? "Đã ghi nhận bạn có mặt." : "Đã ghi nhận bạn báo vắng buổi này. Nếu đổi ý, nhắc tên bot và gõ «điểm danh» nhé.");
+      if ("superseded" in result) {
+        await reply("Bạn đã phản hồi cho buổi này trong app hoặc qua bot.");
+      } else {
+        const { date, members } = await currentAttendance(admin);
+        const confirmed = members.filter(({ choice }) => choice === "attending").length;
+        const name = profile.full_name || "Bạn";
+        await reply(attending ? `Đã ghi nhận ${name} có mặt buổi ${date}. Hiện có ${confirmed} người xác nhận.`
+          : `Đã ghi nhận ${name} báo vắng buổi ${date}. Nếu đổi ý, nhắc tên bot và gõ «điểm danh» nhé.`);
+      }
     } else if (kind === "checkin" || kind === "checkout") {
       await reply("Bạn cần liên kết với tài khoản CLB đang hoạt động. Nhắn riêng bot «liên kết» để lấy mã.");
     } else if (aiEnabled()) {

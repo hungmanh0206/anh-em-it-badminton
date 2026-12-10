@@ -3,6 +3,7 @@
 // model looks numbers up instead of adding them. Server only.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chatWithAI, type ChatTurn } from "@/lib/ai-writer";
+import { clubLookups } from "@/lib/club-lookup";
 import { CLUB_RULES } from "@/lib/club-rules";
 import { analyze, pointDiff, winRate } from "@/lib/stats";
 import { loadStatsPayload } from "@/lib/stats-server";
@@ -65,7 +66,7 @@ const SYSTEM_PROMPT = `Bạn là trợ lý của CLB cầu lông "Anh Em IT", tr
 
 Cách trả lời:
 - Tiếng Việt theo giọng văn của CLB ở trên (vui, tếu nhưng trả lời đúng trọng tâm), ngắn gọn: thường 1–4 câu; khi cần liệt kê thì dùng danh sách gạch đầu dòng ngắn. Không dùng tiêu đề, không bảng.
-- Chỉ dựa vào THỂ LỆ và DỮ LIỆU CLB bên dưới. Ưu tiên các con số đã tính sẵn (tổng, cặp đồng đội, đối đầu, BXH tháng) thay vì tự cộng lại từ danh sách trận.
+- Chỉ dựa vào THỂ LỆ và DỮ LIỆU CLB bên dưới. Có mục KẾT QUẢ TRA CỨU CHÍNH XÁC thì dùng số liệu ở đó trước tiên (code đã tính đúng cho câu hỏi này). Sau đó ưu tiên các con số đã tính sẵn (tổng, cặp đồng đội, đối đầu, BXH tháng) thay vì tự cộng lại từ danh sách trận.
 - Khi phải tự đếm từ danh sách trận, đếm cẩn thận và nói rõ là số đếm từ các trận đã lưu.
 - Không có trong dữ liệu thì nói thẳng là app chưa có thông tin đó; không đoán, không bịa.
 - Câu hỏi không liên quan đến CLB hay cầu lông thì từ chối nhẹ nhàng và gợi ý hỏi về CLB.
@@ -81,7 +82,9 @@ export async function askClub(admin: SupabaseClient, asker: string, turns: ChatT
     }),
   ]);
   const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
-  const system = `${SYSTEM_PROMPT}\n\nNGƯỜI HỎI: ${asker}\n\n${CLUB_RULES}\n\nDỮ LIỆU CLB:\n${clubData(data, months, today)}${liveContext ? `\n\nĐIỂM DANH HIỆN TẠI:\n${liveContext}` : ""}`;
+  // First the exact figures this question needs (worked out in code), then the answer written from them.
+  const lookups = await clubLookups(data, turns, asker, today);
+  const system = `${SYSTEM_PROMPT}\n\nNGƯỜI HỎI: ${asker}\n\n${CLUB_RULES}\n\nDỮ LIỆU CLB:\n${clubData(data, months, today)}${liveContext ? `\n\nĐIỂM DANH HIỆN TẠI:\n${liveContext}` : ""}${lookups ? `\n\nKẾT QUẢ TRA CỨU CHÍNH XÁC CHO CÂU HỎI NÀY:\n${lookups}` : ""}`;
   // A long context: each try gets 16 s (the route allows 90 s).
   return chatWithAI(system, turns, { timeoutMs: 16_000 });
 }

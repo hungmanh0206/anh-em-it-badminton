@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { zaloDayKey, zaloMonthKey } from "../lib/zalo-period.js";
-import { groupModelIntent, groupQuestionFeatures, parseZaloCommand, parseZaloReadIntent } from "../lib/zalo-command.js";
+import { groupModelIntent, groupQuestionFeatures, parseZaloCommand, parseZaloReadIntent, pickByName } from "../lib/zalo-command.js";
 
 test("questions containing điểm danh never write attendance", () => {
   assert.equal(parseZaloCommand("@Bot Anh Em IT còn ai chưa điểm danh?").kind, "pending");
@@ -175,4 +175,12 @@ test("absence is recognised only when the sender speaks about themselves", () =>
   for (const phrase of ["ai nghỉ tuần này?", "Quý nghỉ à", "báo vắng cho Thành", "tôi có đi không?", "ai báo vắng"]) {
     assert.notEqual(parseZaloCommand(phrase).kind, "checkout", phrase);
   }
+});
+
+test("members can be named by their given name when only one person has it", () => {
+  const people = [{ name: "Nguyễn Văn Quý" }, { name: "Trần Thành" }, { name: "Lê Thành" }];
+  assert.deepEqual(pickByName(people, "quý"), [people[0]]);
+  assert.deepEqual(pickByName(people, "Trần Thành"), [people[1]]);
+  assert.deepEqual(pickByName(people, "thanh"), []);
+  assert.deepEqual(pickByName(people, "van"), []);
 });
