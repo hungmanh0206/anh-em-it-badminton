@@ -10,11 +10,13 @@ export const ZALO_INTENTS = [
   "checkin", "checkout", "draw", "draw_other", "drawn_number", "undrawn", "draw_list",
   "attending", "pending", "absent", "attendance_count", "my_matches",
   "ranking", "member_ranking", "elo_ranking", "member_elo", "title_race",
-  "match_lookup", "match_prediction", "score_entry", "open_draw", "create_schedule", "date", "rules", "member_identity", "identity", "link", "question",
+  "match_lookup", "match_prediction", "score_entry", "open_draw", "create_schedule", "date", "rules", "member_identity", "identity", "link", "clarify", "question",
 ] as const;
 
 export type ZaloIntent = typeof ZALO_INTENTS[number];
-export type ZaloRoute = { kind: ZaloIntent; subject?: string; matchNo?: number; scores?: [number, number] };
+/** `sure`: the model is certain this is what the message asks (the bot may act at once; otherwise it asks first).
+ *  `ask`: for "clarify", the short question to send back. */
+export type ZaloRoute = { kind: ZaloIntent; subject?: string; matchNo?: number; scores?: [number, number]; sure?: boolean; ask?: string };
 
 const SYSTEM = `NHIỆM VỤ PHÂN LOẠI (bỏ qua giọng văn ở trên, chỉ trả về JSON).
 Bạn đọc một tin nhắn gửi cho bot Zalo của CLB cầu lông "Anh Em IT" và chọn ĐÚNG MỘT lệnh mà người nhắn muốn.
@@ -35,6 +37,7 @@ Các lệnh:
 - score_entry: muốn NHẬP / LƯU / SỬA tỉ số trận số N (ví dụ "lưu giúp trận 3 là 21 15"): ghi "match" và "score": [điểm đội đầu, điểm đội sau] theo đúng thứ tự người nhắn viết.
 - date: hỏi ngày / lịch chơi. rules: hỏi thể lệ, luật, cách tính ELO. identity: hỏi BOT là ai. member_identity: người nhắn hỏi bot có biết / nhận ra CHÍNH HỌ là ai ("biết anh là ai không", "mày biết tao là ai không": "anh", "chị", "tao" ở đây là người nhắn).
 - link: muốn liên kết / kết nối Zalo với app.
+- clarify: người nhắn rõ ràng muốn bot LÀM hay TRA một việc, nhưng bạn không hiểu được là việc gì, cho ai, trận / tháng nào, hoặc câu có thể là hai lệnh khác nhau. Khi đó ghi "ask": MỘT câu hỏi lại ngắn bằng tiếng Việt, thân thiện, nêu các khả năng bạn đoán (ví dụ "Bạn muốn mình điểm danh cho bạn, hay xem ai đã điểm danh?").
 - question: hỏi cách dùng app (nút ở đâu, làm sao để …), và mọi câu khác (hỏi tự do về CLB, so sánh, nhận xét, chào hỏi, trò chuyện).
 
 Quy tắc:
@@ -43,9 +46,12 @@ Quy tắc:
 - Người nhắn chỉ được điểm danh / bốc số cho chính mình. Nhờ làm cho người khác: bốc số thì draw_other; điểm danh hộ người khác thì question.
 - Câu hỏi tiếp nối thì dựa vào HỘI THOẠI GẦN ĐÂY: "thế còn Quý?" sau khi hỏi ELO của ai đó nghĩa là member_elo với subject Quý.
 - Chỉ chọn một lệnh khi câu hỏi hỏi ĐÚNG điều lệnh đó trả lời. Gần giống nhưng khác ý (chọn số ≠ điểm danh, nghỉ ≠ chưa phản hồi, lịch thi đấu ≠ ngày chơi, giờ / sân / tiền sân) thì chọn question: phần trả lời tự do có đủ dữ liệu buổi này.
-- Không chắc thì chọn question.
+- Người ta nói rất đa dạng (lịch sự, cộc lốc, viết tắt, không dấu, kèm lý do, đùa): hiểu theo Ý MUỐN, không theo câu chữ. "Cho em xin 1 slot thứ 7", "có em nha", "t vẫn đi nhé" là checkin; "em xin kiếu", "thứ 7 em kẹt rồi", "gạch tên em giúp" là checkout; "quay giúp cái", "lấy số cho em" là draw.
+- "sure": true khi bạn CHẮC CHẮN tin nhắn muốn đúng lệnh đó (ý rõ, không thể hiểu cách khác); false khi bạn đang đoán. Với các lệnh làm thay đổi dữ liệu (checkin, checkout, draw, open_draw, create_schedule, score_entry), chỉ ghi true khi người nhắn rõ ràng NHỜ làm; câu hỏi tình trạng ("tôi đi chưa?") thì không phải nhờ làm.
+- Câu trả lời cho câu bot vừa hỏi lại (xem HỘI THOẠI GẦN ĐÂY) thì hiểu theo câu hỏi đó: bot hỏi "điểm danh hay xem ai đã điểm danh?" mà người nhắn đáp "cái đầu" / "điểm danh" thì là checkin, sure true.
+- Không hiểu người nhắn muốn gì thì chọn clarify (khi họ muốn bot làm / tra gì đó) hoặc question (khi là trò chuyện, hỏi tự do).
 
-Chỉ trả về một dòng JSON, ví dụ: {"command":"member_elo","subject":"Quý"} hoặc {"command":"checkout"}.`;
+Chỉ trả về một dòng JSON, ví dụ: {"command":"member_elo","subject":"Quý","sure":true} hoặc {"command":"checkout","sure":false} hoặc {"command":"clarify","ask":"Bạn muốn ...?"}.`;
 
 /** The command a message most likely asks for, or null when the AI is unavailable or unsure. */
 export async function routeZaloMessage(text: string, { members, sender, sessionDate, history = [] }: { members: string[]; sender?: string | null; sessionDate: string; history?: ChatTurn[] }): Promise<ZaloRoute | null> {
@@ -65,7 +71,7 @@ export async function routeZaloMessage(text: string, { members, sender, sessionD
   }
   const json = output.match(/\{[\s\S]*?\}/)?.[0];
   if (!json) return null;
-  let parsed: { command?: unknown; subject?: unknown; match?: unknown; score?: unknown };
+  let parsed: { command?: unknown; subject?: unknown; match?: unknown; score?: unknown; sure?: unknown; ask?: unknown };
   try {
     parsed = JSON.parse(json);
   } catch {
@@ -73,7 +79,11 @@ export async function routeZaloMessage(text: string, { members, sender, sessionD
   }
   const kind = ZALO_INTENTS.find((intent) => intent === parsed.command);
   if (!kind) return null;
-  const route: ZaloRoute = { kind };
+  if (kind === "clarify") {
+    const ask = typeof parsed.ask === "string" ? parsed.ask.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+    return { kind, ask: ask || "Mình chưa chắc bạn muốn mình làm gì. Bạn nói rõ hơn giúp mình nhé?" };
+  }
+  const route: ZaloRoute = { kind, sure: parsed.sure === true };
   if (typeof parsed.subject === "string" && parsed.subject.trim()) {
     const subject = parsed.subject.trim();
     if (subject === "self") route.subject = "toi";

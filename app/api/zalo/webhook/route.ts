@@ -352,7 +352,10 @@ async function handleMessage(message: { text: string; date?: number; displayName
     return zaloApi("sendMessage", { chat_id: chatId, text });
   };
   const admin = createSupabaseAdmin();
-  const history = await loadConversation(admin, chatId, senderId);
+  // `offered`: what the bot asked this member to confirm last time («Mình hiểu là bạn muốn … đúng không?»), if recent.
+  const { turns: history, offered } = await loadConversation(admin, chatId, senderId);
+  // What the bot asks this member to confirm in this reply, kept with the conversation for their answer.
+  let offer: PendingAction | undefined;
 
   try {
     const lookup = await admin.from("zalo_member_links")
@@ -393,6 +396,22 @@ async function handleMessage(message: { text: string; date?: number; displayName
     const recent = followup ? await recentReadContext(admin, chatId, senderId) : null;
     if (followup && !recent && history.length && aiEnabled()) kind = "question";
 
+    // An answer to what the bot offered to do: «có» / «ừ» / «ok» carries it out, «không» / «thôi» / «hủy» drops it.
+    if (offered && ["confirm", "cancel", "deny", "reported_wrong"].includes(kind)) {
+      if (kind !== "confirm") {
+        await reply("Ok, mình không làm nữa. Cần gì bạn cứ nhắn nhé.");
+        return;
+      }
+      kind = offered.kind;
+    } else if (kind === "deny") {
+      kind = "question";
+    } else if (kind === "confirm" || kind === "cancel") {
+      // Nothing offered and no score waiting: it is conversation (or, for «hủy» after an answer, a complaint).
+      const { count } = await admin.from("zalo_pending_scores").select("sender_id", { count: "exact", head: true })
+        .eq("chat_id", chatId).eq("sender_id", senderId).gt("expires_at", new Date().toISOString());
+      if (!count) kind = kind === "cancel" && history.length ? "reported_wrong" : "question";
+    }
+
     // Not one of the fixed phrasings: let the AI work out which command the message means, in any wording.
     if (kind === "question" && aiEnabled()) {
       const { data: members } = await admin.from("profiles").select("full_name").eq("is_active", true);
@@ -403,12 +422,42 @@ async function handleMessage(message: { text: string; date?: number; displayName
         sessionDate: normalizeSessionDateKey(targetSessionDateKey(now)).split("-").reverse().join("/"),
         history,
       });
-      // A question ("ai nghỉ tuần này?", "tôi đi chưa?") never becomes a check-in, an absence or a draw.
+      // The AI could not tell what the member wants done: ask them, their answer comes back with this exchange.
+      if (routed?.kind === "clarify") {
+        await reply(routed.ask || "Mình chưa chắc bạn muốn mình làm gì. Bạn nói rõ hơn giúp mình nhé?");
+        return;
+      }
       const plain = normalizeZaloText(question).replace(/[.!\s]+$/, "");
       // «Điểm danh / hủy điểm danh giúp em được không?» is a request said politely, not a question.
       const politeRequest = (routed?.kind === "checkin" || routed?.kind === "checkout") && /\b(?:duoc|dc) (?:khong|ko|k|hong|chu)\??$/.test(plain) && !/^(?:ai|co ai|nhung ai)\b/.test(plain);
       const asking = !politeRequest && /\?|^(?:ai|co ai|nhung ai)\b|\b(?:chua|khong|ko|k|hong|nao|bao nhieu|may|sao|gi)$/.test(plain);
-      if (routed && asking && ["checkin", "checkout", "draw", "open_draw", "create_schedule", "score_entry"].includes(routed.kind)) routed.kind = "question";
+      if (routed && OFFERED_KINDS.includes(routed.kind as PendingAction["kind"])) {
+        const action = routed.kind as PendingAction["kind"];
+        const allowed = action === "open_draw" || action === "create_schedule"
+          ? Boolean(link && profile?.is_active && ["admin", "sub-admin"].includes(effectiveMemberRole(profile.role, profile.description)))
+          : Boolean(link && profile?.is_active);
+        if (asking && !allowed) {
+          // A question ("tôi đi chưa?") from someone the bot cannot act for: answered as a question.
+          routed.kind = "question";
+        } else if (allowed && (asking || !routed.sure) && offered?.kind !== action) {
+          // Understood only as a guess (or worded as a question): the bot asks before acting.
+          const day = normalizeSessionDateKey(targetSessionDateKey(now)).split("-").reverse().slice(0, 2).join("/");
+          const name = profile?.full_name || "bạn";
+          // Asked as a question about their own check-in («anh đi chưa?»): the answer first, the offer only if it changes something.
+          let status = "";
+          if (asking && (action === "checkin" || action === "checkout")) {
+            const choice = (await currentAttendance(admin)).members.find((member) => member.name === profile?.full_name)?.choice;
+            if (choice === (action === "checkin" ? "attending" : "absent")) {
+              await reply(`${name} đã ${choice === "attending" ? "điểm danh tham gia" : "báo vắng"} buổi ${day} rồi nhé.`);
+              return;
+            }
+            status = `${name} ${choice === "attending" ? "đang điểm danh tham gia" : choice === "absent" ? "đang báo vắng" : "chưa điểm danh"} buổi ${day}. `;
+          }
+          offer = { kind: action, at: Date.now() };
+          await reply(`${status ? `${status}Bạn muốn mình ${action === "checkin" ? "điểm danh tham gia" : "báo vắng"} luôn không?` : offerText(action, name, day)}\n${privateChat ? "" : "Nhắc bot và "}trả lời «có» để mình làm, «không» để thôi.`.replace(/\ntrả/, "\nTrả"));
+          return;
+        }
+      }
       if (routed && routed.kind !== "question") {
         kind = routed.kind;
         subject = routed.subject;
@@ -817,7 +866,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
     if (sent.length && kind !== "link") await saveConversation(admin, chatId, senderId, [...history,
       { role: "user", content: question.slice(0, 500) },
       { role: "assistant", content: sent.join("\n").slice(0, 1500) },
-    ]);
+    ], offer);
   }
 }
 
@@ -825,20 +874,39 @@ async function handleMessage(message: { text: string; date?: number; displayName
 const CONVERSATION_TURNS = 8;
 const CONVERSATION_MINUTES = 30;
 
-async function loadConversation(admin: ReturnType<typeof createSupabaseAdmin>, chatId: string, senderId: string): Promise<ChatTurn[]> {
-  const { data, error } = await admin.from("zalo_conversations").select("turns")
-    .eq("chat_id", chatId).eq("sender_id", senderId).gt("expires_at", new Date().toISOString()).maybeSingle();
-  if (error || !Array.isArray(data?.turns)) return [];
-  return data.turns.filter((turn: unknown): turn is ChatTurn => Boolean(turn) && typeof turn === "object"
-    && ["user", "assistant"].includes((turn as ChatTurn).role) && typeof (turn as ChatTurn).content === "string").slice(-CONVERSATION_TURNS);
+// What the bot offers to do when it only guessed the wording, until the member answers «có» (10 minutes at most).
+const OFFERED_KINDS = ["checkin", "checkout", "draw", "open_draw", "create_schedule"] as const;
+type PendingAction = { kind: typeof OFFERED_KINDS[number]; at: number };
+const OFFER_MINUTES = 10;
+
+function offerText(kind: PendingAction["kind"], name: string, day: string) {
+  switch (kind) {
+    case "checkin": return `Mình hiểu là ${name} muốn điểm danh THAM GIA buổi ${day}, đúng không?`;
+    case "checkout": return `Mình hiểu là ${name} muốn báo VẮNG (hủy điểm danh) buổi ${day}, đúng không?`;
+    case "draw": return `Mình hiểu là ${name} muốn mình BỐC SỐ giúp cho buổi ${day}, đúng không?`;
+    case "open_draw": return `Mình hiểu là ${name} muốn mình xác nhận điểm danh và MỞ CHỌN SỐ buổi ${day}, đúng không?`;
+    case "create_schedule": return `Mình hiểu là ${name} muốn mình TẠO LỊCH THI ĐẤU buổi ${day}, đúng không?`;
+  }
 }
 
-async function saveConversation(admin: ReturnType<typeof createSupabaseAdmin>, chatId: string, senderId: string, turns: ChatTurn[]) {
+async function loadConversation(admin: ReturnType<typeof createSupabaseAdmin>, chatId: string, senderId: string): Promise<{ turns: ChatTurn[]; offered?: PendingAction }> {
+  const { data, error } = await admin.from("zalo_conversations").select("turns")
+    .eq("chat_id", chatId).eq("sender_id", senderId).gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (error || !Array.isArray(data?.turns)) return { turns: [] };
+  // The offer is kept after the turns as { role: "offer", kind, at }; it never goes to the AI.
+  const stored = data.turns.find((turn: { role?: unknown }) => turn?.role === "offer") as { kind?: unknown; at?: unknown } | undefined;
+  const offered = stored && OFFERED_KINDS.includes(stored.kind as PendingAction["kind"]) && typeof stored.at === "number"
+    && Date.now() - stored.at < OFFER_MINUTES * 60_000 ? { kind: stored.kind as PendingAction["kind"], at: stored.at } : undefined;
+  return { offered, turns: data.turns.filter((turn: unknown): turn is ChatTurn => Boolean(turn) && typeof turn === "object"
+    && ["user", "assistant"].includes((turn as ChatTurn).role) && typeof (turn as ChatTurn).content === "string").slice(-CONVERSATION_TURNS) };
+}
+
+async function saveConversation(admin: ReturnType<typeof createSupabaseAdmin>, chatId: string, senderId: string, turns: ChatTurn[], offer?: PendingAction) {
   const now = Date.now();
   const { error } = await admin.from("zalo_conversations").upsert({
     chat_id: chatId,
     sender_id: senderId,
-    turns: turns.slice(-CONVERSATION_TURNS),
+    turns: [...turns.slice(-CONVERSATION_TURNS), ...(offer ? [{ role: "offer", ...offer }] : [])],
     expires_at: new Date(now + CONVERSATION_MINUTES * 60_000).toISOString(),
   });
   if (error) console.error("Could not remember Zalo conversation");

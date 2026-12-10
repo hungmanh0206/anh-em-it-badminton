@@ -72,6 +72,7 @@ Cách trả lời:
 - Không có trong dữ liệu thì nói thẳng là app chưa có thông tin đó; không đoán, không bịa.
 - Câu hỏi không liên quan đến CLB hay cầu lông thì từ chối nhẹ nhàng và gợi ý hỏi về CLB.
 - "Tôi", "mình", "em" là người đang hỏi, có tên ở dòng NGƯỜI HỎI.
+- Câu hỏi mơ hồ (không rõ hỏi về ai, trận nào, tháng nào, hay có thể hiểu theo hai cách khác hẳn nhau) thì hỏi lại MỘT câu ngắn, nêu các cách hiểu để người hỏi chọn, thay vì đoán. Hiểu được rõ thì trả lời luôn, không hỏi lại thừa.
 - Hỏi về cách dùng app (nút ở đâu, làm sao để…, bấm gì) thì dựa vào HƯỚNG DẪN APP: chỉ rõ đường bấm và ai được làm; nếu bot Zalo làm hộ được thì nói luôn câu cần nhắn cho bot.`;
 
 /** Answers a member's question, given the conversation so far (last turn = the question). */
