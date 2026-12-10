@@ -7,6 +7,11 @@ import { routeZaloMessage } from "@/lib/zalo-ai";
 import { CLUB_RULES } from "@/lib/club-rules";
 import { zaloEloReply, zaloMatchReply, zaloMemberMatches, zaloScoreTarget, zaloSessionDay, zaloToday, zaloWeekScheduleText, type ZaloPeriod } from "@/lib/zalo-competition";
 import { saveMatchScore } from "@/lib/match-score-server";
+import { closeMonth, monthCloseCheck } from "@/lib/month-close-server";
+import { deleteMatchResult } from "@/lib/match-result";
+import { recalculateEloIfAvailable } from "@/lib/elo/server";
+import { clearSessionRecap } from "@/lib/session-recap";
+import { refreshAiAfterScores } from "@/lib/ai-refresh";
 import { createSessionSchedule } from "@/lib/session-schedule-server";
 import { openSessionDraw } from "@/lib/session-draw-open-server";
 import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, parseZaloReadIntent, pickByName } from "@/lib/zalo-command";
@@ -512,6 +517,80 @@ async function handleMessage(message: { text: string; date?: number; displayName
       await reply(`Đã tạo lịch thi đấu! ${await zaloWeekScheduleText(admin)}`);
       return;
     }
+    // Taking a saved score back out, in two messages: the request (read back), then «xác nhận xóa trận N».
+    if (kind === "delete_score" || kind === "confirm_delete_score") {
+      if (!manager) {
+        await reply("Chỉ Admin hoặc Sub-admin được xóa tỉ số.");
+        return;
+      }
+      if (!matchNo) return;
+      const target = await zaloScoreTarget(admin, matchNo, period);
+      if ("error" in target) {
+        await reply(target.error!);
+        return;
+      }
+      const { data: saved } = await admin.from("matches").select("score_a, score_b").eq("session_id", target.sessionId).eq("match_no", matchNo).maybeSingle();
+      if (saved?.score_a == null || saved.score_b == null) {
+        await reply(`${target.label} chưa có tỉ số nào để xóa.`);
+        return;
+      }
+      const line = `${target.label}: ${target.teams} ${saved.score_a}–${saved.score_b} ${target.rivals}`;
+      if (kind === "delete_score") {
+        await reply(`${line}\nXóa tỉ số này thì BXH và ELO sẽ tính lại. Nhắc bot và gõ «xác nhận xóa trận ${matchNo}» để xóa.`);
+        return;
+      }
+      if (typeof message.date !== "number" || Math.abs(Date.now() - message.date) > 5 * 60_000) return;
+      const result = await deleteMatchResult(admin, { sessionId: target.sessionId, matchNo, totalMatches: target.save.totalMatches }, { recalculateElo: () => recalculateEloIfAvailable(admin) });
+      if (result.error) {
+        await reply(result.error);
+        return;
+      }
+      await reply(`Đã xóa tỉ số ${line}. ${result.eloUpdated === false ? "BXH đã tính lại nhưng ELO chưa cập nhật được, bạn thử lưu lại một trận trong app." : "BXH và ELO đã tính lại."}`);
+      await clearSessionRecap(admin, target.sessionId).catch(() => console.error("session recap clear failed"));
+      await refreshAiAfterScores(admin, { sessionId: target.sessionId }).catch(() => console.error("AI refresh after Zalo delete failed"));
+      return;
+    }
+    // Chốt BXH (the admin only), in two messages: where the month stands, then «xác nhận chốt BXH».
+    if (kind === "close_month" || kind === "confirm_close_month") {
+      const isAdmin = Boolean(link && profile?.is_active && effectiveMemberRole(profile.role, profile.description) === "admin");
+      if (!isAdmin) {
+        await reply("Chỉ Admin được chốt BXH.");
+        return;
+      }
+      const month = await monthToClose(admin, parsed.monthNo);
+      if (!month) {
+        await reply("Chưa có BXH tháng nào để chốt.");
+        return;
+      }
+      const [year, monthNumber] = month.split("-").map(Number);
+      const label = `tháng ${monthNumber}/${year}`;
+      const check = await monthCloseCheck(admin, month);
+      if (check.closed) {
+        await reply(`BXH ${label} đã được chốt rồi.`);
+        return;
+      }
+      if (!check.eligible) {
+        await reply(`Chưa chốt được BXH ${label}: ${check.message}`);
+        return;
+      }
+      const { rows } = await monthlyRankingRows(admin, month);
+      if (kind === "close_month") {
+        await reply([
+          `BXH ${label} đã đủ điều kiện chốt. Top hiện tại:`,
+          ...rows.slice(0, 3).map((row, index) => `${index + 1}. ${row.name} · ${row.total_points} điểm`),
+          `Sau khi chốt, thứ hạng ${label} cố định, không nhập hay sửa điểm ${label} được nữa, Level tháng sau xếp lại theo ELO.`,
+          `Nhắc bot và gõ «xác nhận chốt BXH tháng ${monthNumber}» để chốt.`,
+        ].join("\n"));
+        return;
+      }
+      if (typeof message.date !== "number" || Math.abs(Date.now() - message.date) > 5 * 60_000) return;
+      const result = await closeMonth(admin, month);
+      const [nextYear, nextMonthNumber] = result.nextMonth.split("-").map(Number);
+      await reply(result.alreadyClosed ? `BXH ${label} đã được chốt trước đó.`
+        : `Đã chốt BXH ${label}!${rows[0] ? ` Vô địch: ${rows[0].name} (${rows[0].total_points} điểm).` : ""} Đã mở BXH tháng ${nextMonthNumber}/${nextYear} cho ${result.memberCount} thành viên, Level mới xếp theo ELO.`);
+      if (!result.alreadyClosed) await result.recap();
+      return;
+    }
     if (kind === "reported_wrong") {
       const lastQuestion = history.findLast((turn) => turn.role === "user");
       const lastAnswer = history.findLast((turn) => turn.role === "assistant");
@@ -521,7 +600,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
     }
 
     if (kind === "identity") {
-      await reply("Mình là bot của CLB Cầu lông Anh Em IT. Mình điểm danh, báo vắng, bốc số cho bạn; tra BXH, ELO, đối đầu, cặp đôi, kết quả và dự đoán trận; trả lời mọi câu hỏi về CLB. Admin nhờ mình mở chọn số, tạo lịch và nhập tỉ số được. Hỏi cách dùng app (nút nào ở đâu) mình cũng chỉ. Cứ nhắc tên mình rồi hỏi tự nhiên nhé.");
+      await reply("Mình là bot của CLB Cầu lông Anh Em IT. Mình điểm danh, báo vắng, bốc số cho bạn; tra BXH, ELO, đối đầu, cặp đôi, kết quả và dự đoán trận; trả lời mọi câu hỏi về CLB. Admin nhờ mình mở chọn số, tạo lịch, nhập / xóa tỉ số và chốt BXH được. Hỏi cách dùng app (nút nào ở đâu) mình cũng chỉ. Cứ nhắc tên mình rồi hỏi tự nhiên nhé.");
       return;
     }
     if (kind === "rules") {
@@ -849,4 +928,16 @@ async function thisWeekSession(admin: ReturnType<typeof createSupabaseAdmin>) {
     .in("session_date", originalDate ? [date, originalDate] : [date]);
   if (error) throw error;
   return sessions?.find((row) => row.session_date === date) ?? sessions?.[0] ?? null;
+}
+
+/** The month «chốt BXH» means: the one named («tháng 11», the latest such month up to now), else the open one (the newest
+ *  month with a ranking, since a closed month always has the next month's ranking after it). */
+async function monthToClose(admin: ReturnType<typeof createSupabaseAdmin>, monthNo?: number) {
+  if (monthNo) {
+    const [year, month] = zaloToday().split("-").map(Number);
+    return `${monthNo <= month ? year : year - 1}-${String(monthNo).padStart(2, "0")}-01`;
+  }
+  const { data, error } = await admin.from("monthly_results").select("month").order("month", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  return data?.month as string | undefined;
 }

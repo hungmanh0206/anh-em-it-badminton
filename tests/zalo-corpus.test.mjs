@@ -45,6 +45,8 @@ const corpus = [
   // admin steps
   ["mở chọn số", ["open_draw"]], ["xác nhận điểm danh và mở chọn số", ["open_draw"]], ["cho ae chọn số đi", ["open_draw"]],
   ["tạo lịch", ["create_schedule"]], ["tạo lịch thi đấu đi", ["create_schedule"]], ["chốt lịch nhé", ["create_schedule"]],
+  ["xóa điểm trận 3", ["delete_score"]], ["hủy tỉ số trận 2 nhé", ["delete_score"]], ["xác nhận xóa trận 3", ["confirm_delete_score"]],
+  ["chốt bxh", ["close_month"]], ["chốt bxh tháng 11", ["close_month"]], ["xác nhận chốt bxh tháng 11", ["confirm_close_month"]],
   // how to use the app: always a free answer from the app guide, never the action itself
   ["nút tạo lịch ở đâu", ["question"]], ["làm sao để tạo lịch", ["question"]], ["làm sao để đổi mật khẩu", ["question"]], ["chốt bxh ở đâu", ["question"]],
   ["sao tôi không điểm danh được", ["question"]], ["xóa điểm trận 3 thế nào", ["question"]], ["tải ảnh lên ở đâu", ["question"]], ["cách xóa thành viên", ["question"]],

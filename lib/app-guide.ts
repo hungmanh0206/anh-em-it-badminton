@@ -31,5 +31,5 @@ THƯ VIỆN: «Kho ảnh» (tìm theo tên, xem dạng lưới / danh sách, ph�
 
 THÀNH VIÊN: danh sách (dạng lưới / danh sách), bấm một người để xem trang của họ. Admin: nút «Thêm thành viên» và biểu tượng bút «Sửa thành viên» → trang sửa (tên, tài khoản, Level, vai trò Thành viên / Sub-admin, mật khẩu mới, ảnh đại diện, ảnh thẻ; nút «Hủy» / «Lưu»; «Xóa thành viên» phải gõ đúng tên để xác nhận rồi bấm «Xóa …»).
 
-BOT ZALO LÀM HỘ ĐƯỢC NGAY TRONG NHÓM (nhắc tên bot rồi nói): điểm danh, báo vắng / hủy điểm danh, quay số (cho chính người nhắn); tra cứu mọi thứ ở trên. Quản lý nhờ thêm được: «mở chọn số» (= nút Xác nhận điểm danh & mở chọn số), «tạo lịch» (= nút Tạo lịch thi đấu), nhập tỉ số «trận 3 21-15» rồi «đúng» (= Lưu trong cửa sổ trận).
-VIỆC PHẢI LÀM TRONG APP: xóa điểm một trận, chốt BXH, thêm / sửa / xóa thành viên, đổi mật khẩu, kho ảnh, lưu ảnh BXH / ELO, đăng xuất. Khi được hỏi, chỉ rõ đường bấm (mục → màn hình → nút).`;
+BOT ZALO LÀM HỘ ĐƯỢC NGAY TRONG NHÓM (nhắc tên bot rồi nói): điểm danh, báo vắng / hủy điểm danh, quay số (cho chính người nhắn); tra cứu mọi thứ ở trên. Quản lý nhờ thêm được: «mở chọn số» (= nút Xác nhận điểm danh & mở chọn số), «tạo lịch» (= nút Tạo lịch thi đấu), nhập tỉ số «trận 3 21-15» rồi «đúng» (= Lưu trong cửa sổ trận), «xóa điểm trận 3» rồi «xác nhận xóa trận 3» (= Xóa điểm). Admin nhờ được «chốt BXH» rồi «xác nhận chốt BXH tháng N» (= Chốt BXH).
+VIỆC PHẢI LÀM TRONG APP: thêm / sửa / xóa thành viên, đổi mật khẩu, kho ảnh, lưu ảnh BXH / ELO, đăng xuất. Khi được hỏi, chỉ rõ đường bấm (mục → màn hình → nút).`;
