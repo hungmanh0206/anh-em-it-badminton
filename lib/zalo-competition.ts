@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CLUB_REPLY_HEADINGS } from "@/lib/ai-voice";
 import { isDrawSlotValid } from "@/lib/draw-reassign";
+import { ELO_SCALE } from "@/lib/elo/constants";
 import { matchInsightFacts } from "@/lib/match-insight";
 import { findScheduleScenario } from "@/lib/schedule-scenarios";
 import { homeSessionDateKey, normalizeSessionDateKey, rescheduledOriginalDateKey } from "@/lib/session-dates";
@@ -74,7 +75,7 @@ async function sessionLineup(admin: SupabaseClient, date: string) {
   const scenario = findScheduleScenario(players.length, level1, date);
   const bySlot = new Map(players.flatMap(({ id, slot, level }) =>
     typeof slot === "number" && isDrawSlotValid(level, slot, level1, players.length - level1, players.length, date) ? [[slot, byId.get(id)] as const] : []));
-  return { session, scenario, bySlot, byId };
+  return { session, scenario, bySlot, byId, stats };
 }
 
 /** The players of match `matchNo` on this day, for a score an admin sent: everything the save needs, or why not. */
@@ -179,4 +180,56 @@ export async function zaloWeekScheduleText(admin: SupabaseClient) {
   if (!week.matches) return `Lịch thi đấu buổi ${dayLabel(week.date)}: chưa tạo.`;
   return [`Lịch thi đấu buổi ${dayLabel(week.date)} (${week.matches.length} trận; đội trước – đội sau):`,
     ...week.matches.map((match) => `Trận ${match.no}: ${match.a.join(" + ")} gặp ${match.b.join(" + ")}${match.score ? `, tỉ số ${match.score}` : ", chưa có tỉ số"}`)].join("\n");
+}
+
+type PreviewMatch = { date: string; no: number; a: string[]; b: string[]; sa: number; sb: number };
+
+/** The morning post of a session day: the matches, the closest and the most one-sided one by ELO, the winning and
+ *  losing runs of the day's players, and who plays the most. Null when the session has no schedule. */
+export async function matchdayPreview(admin: SupabaseClient, date: string) {
+  const lineup = await sessionLineup(admin, date);
+  if (!lineup.session || !lineup.scenario) return null;
+  const { scenario, bySlot, stats } = lineup;
+  const percent = (chance: number) => `${Math.round(chance * 100)}%`;
+  const games = scenario.matches.flatMap((match, index) => {
+    const a = match.teamA.map((slot) => bySlot.get(slot));
+    const b = match.teamB.map((slot) => bySlot.get(slot));
+    if ([...a, ...b].some((player) => !player)) return [];
+    const elo = (team: typeof a) => team.reduce((sum, player) => sum + player!.elo, 0) / team.length;
+    const chanceA = 1 / (1 + 10 ** ((elo(b) - elo(a)) / ELO_SCALE));
+    return [{ no: index + 1, a: a.map((player) => player!), b: b.map((player) => player!), chanceA }];
+  });
+  if (!games.length) return null;
+  const line = (game: (typeof games)[number]) =>
+    `Trận ${game.no} · ${game.a.map(({ name }) => name).join(" + ")} gặp ${game.b.map(({ name }) => name).join(" + ")} (${percent(game.chanceA)} – ${percent(1 - game.chanceA)})`;
+  const closest = [...games].sort((x, y) => Math.abs(x.chanceA - 0.5) - Math.abs(y.chanceA - 0.5))[0];
+  const oneSided = [...games].sort((x, y) => Math.abs(y.chanceA - 0.5) - Math.abs(x.chanceA - 0.5))[0];
+
+  // Runs: each of today's players' results so far, oldest first; three or more in a row is worth a mention.
+  const players = new Map(games.flatMap((game) => [...game.a, ...game.b]).map((player) => [player.id, player]));
+  const history = ([...(stats.matches as PreviewMatch[])]).sort((x, y) => x.date.localeCompare(y.date) || x.no - y.no);
+  const runs = [...players.values()].flatMap((player) => {
+    const results = history.filter((m) => m.a.includes(player.id) || m.b.includes(player.id))
+      .map((m) => (m.a.includes(player.id) ? m.sa > m.sb : m.sb > m.sa));
+    const last = results.at(-1);
+    if (last === undefined) return [];
+    let length = 0;
+    while (length < results.length && results[results.length - 1 - length] === last) length += 1;
+    return length >= 3 ? [{ name: player.name, won: last, length }] : [];
+  }).sort((x, y) => y.length - x.length);
+
+  const count = new Map<string, number>();
+  for (const game of games) for (const player of [...game.a, ...game.b]) count.set(player.name, (count.get(player.name) ?? 0) + 1);
+  const most = Math.max(...count.values());
+  const busiest = [...count].filter(([, n]) => n === most).map(([name]) => name);
+  const day = `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+
+  return [
+    `Hôm nay ${day} có ${games.length} trận, ${players.size} người ra sân.`,
+    `Trận cân nhất: ${line(closest)}.`,
+    closest !== oneSided ? `Trận chênh nhất: ${line(oneSided)}; cửa dưới mà thắng thì được cộng nhiều ELO.` : "",
+    runs.length ? `Đang có chuỗi: ${runs.map((run) => `${run.name} ${run.won ? "thắng" : "thua"} ${run.length} trận liền`).join(", ")}.` : "",
+    busiest.length < count.size ? `Đánh nhiều nhất: ${busiest.join(", ")} (${most} trận).` : "",
+    "Hỏi bot «soi kèo trận N» để xem chi tiết từng trận. Chúc anh em đánh vui!",
+  ].filter(Boolean).join("\n");
 }

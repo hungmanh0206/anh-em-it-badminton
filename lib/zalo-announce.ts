@@ -3,7 +3,9 @@
 //     created, the last score of the session is in, the month is closed;
 //   • the moment the last member answers the check-in: the admin can open the draw;
 //   • every morning at about 9:00 (GET /api/zalo/reminder, Vercel Cron), from Wednesday to the session day: who still has
-//     to check in or draw a number, or the admin's next step; and a closable month that is still open.
+//     to check in or draw a number, or the admin's next step; on the session day with a schedule, the day's preview;
+//     and a closable month that is still open.
+// The results of a session come with where the month's title race stands.
 // Announcements only go out for the session in progress (its week, up to the day after it), so trying the app's test
 // flow on another day does not post in the group. A failed post is logged and never fails the action itself.
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -11,7 +13,8 @@ import { finalSaturdayKey, monthCloseCheck } from "@/lib/month-close-server";
 import { effectiveMemberRole } from "@/lib/supabase-admin";
 import { dateFromKey, dateKey, isCheckinWindowOpenForDate, normalizeSessionDateKey, rescheduledOriginalDateKey, sessionWeekdayLabel, targetSessionDateKey } from "@/lib/session-dates";
 import { zaloApi } from "@/lib/zalo";
-import { sessionMatches } from "@/lib/zalo-competition";
+import { monthRace } from "@/lib/month-race-server";
+import { matchdayPreview, sessionMatches } from "@/lib/zalo-competition";
 
 const MIN_PLAYERS = 5;
 const vietnamNow = () => new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
@@ -153,8 +156,32 @@ export async function announceSessionResults(admin: SupabaseClient, sessionId: s
     `Thắng nhiều nhất: ${best.map(({ name }) => name).join(", ")} (${best[0].wins} thắng – ${best[0].losses} thua).`,
     withElo ? "Thắng – thua · ELO cả buổi:" : "Thắng – thua cả buổi:",
     ...standings.map((player, index) => `${index + 1}. ${player.name} ${player.wins}–${player.losses}${withElo ? ` · ${signed(player.elo)}` : ""}`),
+    ...await raceLines(admin, date).catch((error) => {
+      console.error("Zalo: title race lines failed", error);
+      return [];
+    }),
     "Nhận xét buổi chơi có trong app (mục Thi đấu) sau ít phút.",
   ].join("\n"));
+}
+
+/** Where the title race of the session's month stands: the leader and the gap, and the chances while sessions are left. */
+async function raceLines(admin: SupabaseClient, sessionDay: string) {
+  const race = await monthRace(admin);
+  if (!race || race.month.slice(0, 7) !== sessionDay.slice(0, 7)) return [];
+  const standings = [...race.rows].filter((row) => row.points > 0).sort((a, b) => b.points - a.points);
+  if (!standings.length) return [];
+  const monthNo = Number(race.month.slice(5, 7));
+  const top = standings.filter((row) => row.points === standings[0].points);
+  const next = standings.find((row) => row.points < standings[0].points);
+  const lead = top.length > 1
+    ? `${top.map(({ name }) => name).join(" và ")} cùng dẫn đầu với ${top[0].points} điểm`
+    : `${top[0].name} dẫn đầu với ${top[0].points} điểm${next ? `, hơn ${next.name} ${top[0].points - next.points} điểm` : ""}`;
+  if (!race.sessionsLeft) return [`BXH tháng ${monthNo} đã hết buổi: ${lead}. Chờ Admin chốt BXH.`];
+  const contenders = race.rows.filter((row) => row.chance >= 1).sort((a, b) => b.chance - a.chance).slice(0, 3);
+  return [
+    `Cuộc đua tháng ${monthNo} (còn ${race.sessionsLeft} buổi): ${lead}.`,
+    contenders.length ? `Khả năng vô địch: ${contenders.map((row) => `${row.name} ${row.chance.toLocaleString("vi-VN")}%`).join(" · ")}.` : "",
+  ].filter(Boolean);
 }
 
 /** The admin closed `month`: the champion and the podium. */
@@ -212,6 +239,9 @@ export async function dailyReminder(admin: SupabaseClient) {
       } else {
         await post("checkin", `Buổi ${label}: mọi người đã điểm danh nhưng mới có ${going.length} người đi, cần ít nhất ${MIN_PLAYERS} người để mở chọn số.`);
       }
+    } else if (today === date && session.status === "scheduled") {
+      const preview = await matchdayPreview(admin, session.session_date);
+      if (preview) await post("matchday", preview);
     } else if (session.status === "checked_in" || session.status === "drawn") {
       const going = (await attendance(admin, session.id)).filter(({ choice }) => choice === "attending");
       const waiting = going.filter(({ number }) => number === null);

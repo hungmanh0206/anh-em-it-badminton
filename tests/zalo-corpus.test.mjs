@@ -25,7 +25,7 @@ const corpus = [
   ["lịch thi đấu hôm nay", ["question","date"]], ["tôi đánh trận nào", ["my_matches","question"]], ["mình đánh với ai", ["my_matches","question"]], ["trận của tôi là trận mấy", ["my_matches","question"]],
   ["Quý đánh trận mấy", ["my_matches","question"]], ["có lịch chưa", ["question"]], ["đã chốt lịch chưa", ["question"]],
   ["trận 3 ai đánh", ["match_lookup"]], ["trận 2 đội nào", ["match_lookup"]], ["kết quả trận 1", ["match_lookup"]], ["tỉ số trận 4", ["match_lookup"]], ["trận 5 tuần trước", ["match_lookup","followup_period","question"]],
-  ["dự đoán trận 3", ["match_prediction"]], ["trận 2 ai thắng", ["match_prediction","match_lookup"]], ["trận 3 cửa nào trên", ["match_prediction"]],
+  ["dự đoán trận 3", ["match_prediction"]], ["trận 2 ai thắng", ["match_prediction","match_lookup"]], ["trận 3 cửa nào trên", ["match_prediction"]], ["soi kèo trận 4", ["match_prediction"]], ["kèo trận 2", ["match_prediction"]],
   // date
   ["lịch chơi", ["date"]], ["tuần này đánh ngày nào", ["date"]], ["khi nào đánh", ["date","question"]], ["mấy giờ đánh", ["question"]], ["đánh ở sân nào", ["question"]],
   // score entry
