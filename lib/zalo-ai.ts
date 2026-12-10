@@ -1,0 +1,83 @@
+// Understanding any message sent to the club's Zalo bot: when the fixed patterns of lib/zalo-command.js don't
+// recognise a message, the AI reads it (with the members' names and this week's session) and picks ONE of the bot's
+// commands, with the person or match it is about. It never acts: the webhook (app/api/zalo/webhook) carries the command
+// out with all the usual checks (linked account, check-in window, nobody acts for someone else). Everything the model
+// returns is checked here: an unknown command, or a name that is not a member, falls back to a free question.
+import { chatWithAI } from "@/lib/ai-writer";
+import { normalizeZaloText } from "@/lib/zalo-command";
+
+export const ZALO_INTENTS = [
+  "checkin", "checkout", "draw", "draw_other", "drawn_number",
+  "attending", "pending", "attendance_count",
+  "ranking", "member_ranking", "elo_ranking", "member_elo", "title_race",
+  "match_lookup", "match_prediction", "date", "rules", "member_identity", "identity", "link", "question",
+] as const;
+
+export type ZaloIntent = typeof ZALO_INTENTS[number];
+export type ZaloRoute = { kind: ZaloIntent; subject?: string; matchNo?: number };
+
+const SYSTEM = `NHIỆM VỤ PHÂN LOẠI (bỏ qua giọng văn ở trên, chỉ trả về JSON).
+Bạn đọc một tin nhắn gửi cho bot Zalo của CLB cầu lông "Anh Em IT" và chọn ĐÚNG MỘT lệnh mà người nhắn muốn.
+
+Các lệnh:
+- checkin: người nhắn muốn báo CHÍNH MÌNH tham gia / có mặt / đi đánh buổi tới ("tuần này tôi đi", "có mình nhé", "điểm danh giúp t").
+- checkout: người nhắn báo CHÍNH MÌNH nghỉ / vắng / bận / không đi buổi tới ("tuần này bận rồi", "cho mình nghỉ", "hủy điểm danh").
+- draw: người nhắn muốn bốc / quay / chọn số cho CHÍNH MÌNH.
+- draw_other: nhờ bốc số cho NGƯỜI KHÁC.
+- drawn_number: hỏi số đã bốc của mình hoặc của ai đó ("số của t là mấy", "Quý số mấy").
+- attending: hỏi danh sách ai đã xác nhận đi. pending: hỏi ai chưa điểm danh / chưa phản hồi. attendance_count: hỏi bao nhiêu người đi.
+- ranking: xem bảng xếp hạng tháng. member_ranking: hỏi một người đứng hạng mấy. title_race: hỏi ai có khả năng vô địch tháng.
+- elo_ranking: xem bảng ELO. member_elo: hỏi ELO của một người.
+- match_lookup: hỏi kết quả / đội hình trận số N. match_prediction: hỏi dự đoán trận số N.
+- date: hỏi ngày / lịch chơi. rules: hỏi thể lệ, luật, cách tính ELO. identity: hỏi bot là ai. member_identity: hỏi "tôi là ai".
+- link: muốn liên kết / kết nối Zalo với app.
+- question: mọi câu khác (hỏi tự do về CLB, so sánh, nhận xét, chào hỏi, trò chuyện).
+
+Quy tắc:
+- "subject": nếu lệnh nói về một thành viên cụ thể thì ghi đúng tên như trong DANH SÁCH THÀNH VIÊN; nếu nói về chính người nhắn thì ghi "self"; không có thì bỏ trống.
+- "match": số trận (1–99) nếu có.
+- Người nhắn chỉ được điểm danh / bốc số cho chính mình. Nhờ làm cho người khác: bốc số thì draw_other; điểm danh hộ người khác thì question.
+- Không chắc thì chọn question.
+
+Chỉ trả về một dòng JSON, ví dụ: {"command":"member_elo","subject":"Quý"} hoặc {"command":"checkout"}.`;
+
+/** The command a message most likely asks for, or null when the AI is unavailable or unsure. */
+export async function routeZaloMessage(text: string, { members, sender, sessionDate }: { members: string[]; sender?: string | null; sessionDate: string }): Promise<ZaloRoute | null> {
+  const context = [
+    `DANH SÁCH THÀNH VIÊN: ${members.join(", ") || "(trống)"}`,
+    `NGƯỜI NHẮN: ${sender || "chưa liên kết tài khoản"}`,
+    `BUỔI CHƠI TỚI: ${sessionDate}`,
+    `TIN NHẮN: ${text.slice(0, 500)}`,
+  ].join("\n");
+  let output: string;
+  try {
+    ({ text: output } = await chatWithAI(SYSTEM, [{ role: "user", content: context }], { timeoutMs: 6000 }));
+  } catch {
+    return null;
+  }
+  const json = output.match(/\{[\s\S]*?\}/)?.[0];
+  if (!json) return null;
+  let parsed: { command?: unknown; subject?: unknown; match?: unknown };
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  const kind = ZALO_INTENTS.find((intent) => intent === parsed.command);
+  if (!kind) return null;
+  const route: ZaloRoute = { kind };
+  if (typeof parsed.subject === "string" && parsed.subject.trim()) {
+    const subject = parsed.subject.trim();
+    if (subject === "self") route.subject = "toi";
+    else {
+      // Only a real member's name is passed on, in the plain form the commands compare with.
+      const member = members.find((name) => normalizeZaloText(name) === normalizeZaloText(subject));
+      if (member) route.subject = normalizeZaloText(member);
+      else if (["member_ranking", "member_elo", "drawn_number"].includes(kind)) return { kind: "question" };
+    }
+  }
+  const match = Number(parsed.match);
+  if (Number.isInteger(match) && match >= 1 && match <= 99) route.matchNo = match;
+  if ((kind === "match_lookup" || kind === "match_prediction") && !route.matchNo) return { kind: "question" };
+  return route;
+}

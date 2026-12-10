@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { CLUB_REPLY_HEADINGS } from "@/lib/ai-voice";
 import { aiEnabled, chatWithAI } from "@/lib/ai-writer";
 import { askClub } from "@/lib/club-ask";
+import { routeZaloMessage } from "@/lib/zalo-ai";
 import { CLUB_RULES } from "@/lib/club-rules";
 import { zaloEloReply, zaloMatchReply, zaloSessionDay, zaloToday, type ZaloPeriod } from "@/lib/zalo-competition";
 import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, parseZaloReadIntent } from "@/lib/zalo-command";
@@ -10,7 +11,7 @@ import { drawMemberSlot } from "@/lib/draw-slot-server";
 import { saveCheckin } from "@/lib/checkin-server";
 import { monthRace } from "@/lib/month-race-server";
 import { normalizeSessionDateKey, rescheduledOriginalDateKey, targetSessionDateKey } from "@/lib/session-dates";
-import { ApiError, createSupabaseAdmin, effectiveMemberRole, jsonError } from "@/lib/supabase-admin";
+import { ApiError, createSupabaseAdmin, effectiveMemberRole } from "@/lib/supabase-admin";
 import { zaloMonthKey } from "@/lib/zalo-period";
 import { clubNameFromZalo, clubNameFromZaloAlias, hashZaloCode, zaloApi, zaloWebhookSecret } from "@/lib/zalo";
 
@@ -281,32 +282,68 @@ export async function POST(request: Request) {
 
   const privateChat = message.chat?.chat_type === "PRIVATE" && chatId === senderId;
   if (!privateChat && (message.chat?.chat_type !== "GROUP" || chatId !== process.env.ZALO_GROUP_ID)) return ok();
-  const { kind, question, addressed, subject, matchNo, period } = parseZaloCommand(message.text);
-  if (["question", "clarify_period"].includes(kind) && (!question || (!privateChat && !addressed))) return ok();
+  const parsed = parseZaloCommand(message.text);
+  if (["question", "clarify_period"].includes(parsed.kind) && (!parsed.question || (!privateChat && !parsed.addressed))) return ok();
+  // Zalo only needs to know the message arrived: reading it (sometimes with the AI) and replying happen afterwards.
+  after(() => handleMessage({ text: message.text!, date: message.date, displayName: message.from?.display_name }, chatId, senderId, privateChat, parsed));
+  return ok();
+}
+
+type ParsedCommand = ReturnType<typeof parseZaloCommand>;
+
+async function handleMessage(message: { text: string; date?: number; displayName?: string }, chatId: string, senderId: string, privateChat: boolean, parsed: ParsedCommand) {
+  const { question, period } = parsed;
+  let { kind, subject, matchNo } = parsed;
   const reply = (text: string) => zaloApi("sendMessage", { chat_id: chatId, text });
 
   try {
-    if (kind === "identity") {
-      await reply("Mình là bot của CLB Cầu lông Anh Em IT. Mình có thể tra điểm danh, BXH, ELO, kết quả trận và thể lệ CLB.");
-      return ok();
-    }
-    if (kind === "rules") {
-      await reply(CLUB_RULES.length <= 2000 ? CLUB_RULES : `Xem thể lệ và cách tính ELO ở mục Thể lệ trong app CLB: https://${process.env.VERCEL_PROJECT_PRODUCTION_URL || "anh-em-it-badminton.vercel.app"}`);
-      return ok();
-    }
-    if (kind === "clarify_period") {
-      await reply("Mình chưa rõ mốc thời gian. Bạn nói lại ngày cụ thể hoặc tháng muốn tra nhé.");
-      return ok();
-    }
-    if (kind === "date") {
-      const date = period?.unit === "month" || period?.unit === "day" ? null : zaloSessionDay(period);
-      await reply(date ? `Ngày chơi theo lịch CLB: ${date.split("-").reverse().join("/")}.` : "Bạn muốn hỏi ngày chơi của tuần nào?");
-      return ok();
-    }
     const admin = createSupabaseAdmin();
     const { data: link, error } = await admin.from("zalo_member_links")
       .select("member_id, profiles!inner(id, full_name, level, role, description, is_active)").eq("zalo_id", senderId).maybeSingle();
     if (error) throw error;
+    const profile = Array.isArray(link?.profiles) ? link.profiles[0] : link?.profiles;
+
+    // Not one of the fixed phrasings: let the AI work out which command the message means, in any wording.
+    if (kind === "question" && aiEnabled()) {
+      const { data: members } = await admin.from("profiles").select("full_name").eq("is_active", true);
+      const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
+      const routed = await routeZaloMessage(question, {
+        members: (members ?? []).map((row) => String(row.full_name ?? "").trim()).filter(Boolean),
+        sender: profile?.is_active ? profile.full_name : null,
+        sessionDate: normalizeSessionDateKey(targetSessionDateKey(now)).split("-").reverse().join("/"),
+      });
+      // A question ("ai nghỉ tuần này?", "tôi đi chưa?") never becomes a check-in, an absence or a draw.
+      const plain = normalizeZaloText(question).replace(/[.!\s]+$/, "");
+      const asking = /\?|^(?:ai|co ai|nhung ai)\b|\b(?:chua|khong|ko|k|hong|nao|bao nhieu|may|sao|gi)$/.test(plain);
+      if (routed && asking && ["checkin", "checkout", "draw"].includes(routed.kind)) routed.kind = "question";
+      if (routed && routed.kind !== "question") {
+        kind = routed.kind;
+        subject = routed.subject;
+        matchNo = routed.matchNo;
+        // "Mine" questions: the commands below read the sender's own record when there is no name.
+        if (subject === "toi" && kind === "drawn_number") subject = undefined;
+        if (kind === "member_elo" && !subject) subject = "toi";
+        if (kind === "member_ranking" && !subject) subject = "toi";
+      }
+    }
+
+    if (kind === "identity") {
+      await reply("Mình là bot của CLB Cầu lông Anh Em IT. Mình có thể tra điểm danh, BXH, ELO, kết quả trận và thể lệ CLB.");
+      return;
+    }
+    if (kind === "rules") {
+      await reply(CLUB_RULES.length <= 2000 ? CLUB_RULES : `Xem thể lệ và cách tính ELO ở mục Thể lệ trong app CLB: https://${process.env.VERCEL_PROJECT_PRODUCTION_URL || "anh-em-it-badminton.vercel.app"}`);
+      return;
+    }
+    if (kind === "clarify_period") {
+      await reply("Mình chưa rõ mốc thời gian. Bạn nói lại ngày cụ thể hoặc tháng muốn tra nhé.");
+      return;
+    }
+    if (kind === "date") {
+      const date = period?.unit === "month" || period?.unit === "day" ? null : zaloSessionDay(period);
+      await reply(date ? `Ngày chơi theo lịch CLB: ${date.split("-").reverse().join("/")}.` : "Bạn muốn hỏi ngày chơi của tuần nào?");
+      return;
+    }
     if (kind === "link") {
       if (!privateChat) {
         await reply("Nhắn riêng bot «liên kết» để lấy mã.");
@@ -322,14 +359,13 @@ export async function POST(request: Request) {
         if (codeError) throw codeError;
         await reply(`Mã kết nối của bạn: ${code}\nMở app CLB, bấm vào avatar của bạn ở góc trên → Zalo → nhập mã này trong 10 phút.`);
       }
-      return ok();
+      return;
     }
 
-    const profile = Array.isArray(link?.profiles) ? link.profiles[0] : link?.profiles;
     if (kind === "member_identity") {
       let member = profile?.is_active ? profile : null;
       const linked = Boolean(member);
-      const displayName = message.from?.display_name;
+      const displayName = message.displayName;
       const matchedName = !privateChat && typeof displayName === "string" ? clubNameFromZalo(displayName) : undefined;
       if (!member && matchedName) {
         const { data: matches, error: matchError } = await admin.from("profiles")
@@ -339,7 +375,7 @@ export async function POST(request: Request) {
       }
       if (!member?.full_name) {
         await reply("Mình chưa đối chiếu được tên Zalo của bạn với hồ sơ trong app CLB.");
-        return ok();
+        return;
       }
       const { data: rating } = await admin.from("elo_ratings").select("elo_rating").eq("member_id", member.id).maybeSingle();
       const role = effectiveMemberRole(member.role, member.description);
@@ -352,9 +388,9 @@ export async function POST(request: Request) {
       }
       const identification = linked ? "Bạn là" : "Theo tên Zalo trong nhóm, bạn khớp với";
       await reply(`${identification} ${member.full_name} trong app CLB.\n${fields.join(" · ")}`);
-      return ok();
+      return;
     }
-    const displayName = message.from?.display_name;
+    const displayName = message.displayName;
     const selfName = profile?.is_active ? profile.full_name
       : !privateChat && typeof displayName === "string" ? clubNameFromZalo(displayName) : undefined;
     const followup = kind === "followup_period" || kind === "followup_subject";
@@ -367,13 +403,13 @@ export async function POST(request: Request) {
     if (kind === "draw_other") {
       // Each member draws their own number: nobody can draw for someone else.
       await reply("Mình chỉ bốc số cho chính người nhắn thôi. Người cần bốc số tự nhắc tên bot và gõ «chọn số» nhé (cần kết nối Zalo trong app trước).");
-      return ok();
+      return;
     }
     if (kind === "drawn_number") {
       await reply(await drawnNumberReply(admin, subject ?? null, profile?.is_active ? profile.full_name : selfName));
-      return ok();
+      return;
     }
-    if ((!link || !profile?.is_active) && (privateChat || kind === "checkin" || kind === "draw")) {
+    if ((!link || !profile?.is_active) && (privateChat || kind === "checkin" || kind === "checkout" || kind === "draw")) {
       await reply("Bạn cần liên kết với tài khoản CLB đang hoạt động. Nhắn riêng bot «liên kết» để lấy mã.");
     } else if (context) {
       const answers = await competitionReply(admin, context, selfName);
@@ -396,7 +432,7 @@ export async function POST(request: Request) {
         for (const text of await attendanceList(admin, kind === "pending")) await reply(text);
       }
     } else if (kind === "draw" && link && profile?.is_active) {
-      if (typeof message.date !== "number" || Math.abs(Date.now() - message.date) > 5 * 60_000) return ok();
+      if (typeof message.date !== "number" || Math.abs(Date.now() - message.date) > 5 * 60_000) return;
       const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
       const date = targetSessionDateKey(now);
       const originalDate = rescheduledOriginalDateKey(date);
@@ -408,64 +444,55 @@ export async function POST(request: Request) {
       const result = await drawMemberSlot(admin, link.member_id, profile.level, session.id);
       const name = profile.full_name || "Bạn";
       await reply(result.alreadyDrawn ? `${name} đã có số ${result.drawnNumber}.` : `${name} đã bốc được số ${result.drawnNumber}.`);
-    } else if (kind === "checkin" && link && profile?.is_active) {
-      if (typeof message.date !== "number" || Math.abs(Date.now() - message.date) > 5 * 60_000) return ok();
+    } else if ((kind === "checkin" || kind === "checkout") && link && profile?.is_active) {
+      if (typeof message.date !== "number" || Math.abs(Date.now() - message.date) > 5 * 60_000) return;
+      const attending = kind === "checkin";
       const result = await saveCheckin(admin, link.member_id, profile.level, {
-        attending: true,
+        attending,
         messageDate: new Date(message.date).toISOString(),
       });
-      await reply("superseded" in result ? "Bạn đã phản hồi cho buổi này trong app hoặc qua bot." : "Đã ghi nhận bạn có mặt.");
+      await reply("superseded" in result ? "Bạn đã phản hồi cho buổi này trong app hoặc qua bot."
+        : attending ? "Đã ghi nhận bạn có mặt." : "Đã ghi nhận bạn báo vắng buổi này. Nếu đổi ý, nhắc tên bot và gõ «điểm danh» nhé.");
+    } else if (kind === "checkin" || kind === "checkout") {
+      await reply("Bạn cần liên kết với tài khoản CLB đang hoạt động. Nhắn riêng bot «liên kết» để lấy mã.");
+    } else if (aiEnabled()) {
+      // Anything else: answered from the club's data in the club's voice, in the group as in a private chat.
+      let answer: string;
+      try {
+        const live = await currentAttendance(admin);
+        const namesFor = (choice: string) => live.members.filter((member) => member.choice === choice).map(({ name }) => name).join(", ") || "không có";
+        const context = [
+          `Buổi chơi tuần này: ${live.date}. Trạng thái: ${live.status ?? "chưa tạo buổi"}.`,
+          `Xác nhận có mặt: ${namesFor("attending")}.`,
+          `Báo vắng: ${namesFor("absent")}.`,
+          `Chưa phản hồi: ${namesFor("pending")}.`,
+          privateChat ? "" : "Đây là tin nhắn trong nhóm Zalo của CLB: trả lời ngắn gọn (tối đa khoảng 6 dòng), thân thiện.",
+          "Bot làm được: điểm danh / báo vắng / bốc số cho chính người nhắn (cần kết nối Zalo trong app), tra BXH, ELO, kết quả và dự đoán trận, ai đã / chưa điểm danh, thể lệ. Không làm hộ người khác và chưa nhập tỉ số qua Zalo.",
+          "Nếu người hỏi chưa liên kết, không suy đoán họ là thành viên nào.",
+        ].filter(Boolean).join("\n");
+        ({ text: answer } = await askClub(admin, profile?.is_active && profile.full_name ? profile.full_name : (selfName ?? "thành viên chưa liên kết"), [
+          { role: "user", content: question.slice(0, 1000) },
+        ], context));
+      } catch (error) {
+        console.error("Zalo club question failed", error instanceof Error ? error.name : "unknown");
+        answer = privateChat ? "Mình chưa tra được dữ liệu CLB lúc này. Bạn thử lại sau nhé." : groupHelp;
+      }
+      await reply(answer.length > 2000 ? `${answer.slice(0, 1997)}...` : answer);
     } else if (!privateChat) {
       if (period) {
         await reply("Mình hiểu mốc thời gian, nhưng chưa rõ bạn muốn xem mục nào. Bạn hỏi cụ thể BXH, một trận đấu hoặc lịch chơi nhé.");
-        return ok();
+        return;
       }
-      after(async () => {
-        try {
-          for (const answer of await groupQuestion(admin, question)) await reply(answer);
-        } catch {
-          console.error("Could not answer Zalo group question");
-        }
-      });
-    } else if (aiEnabled()) {
-      after(async () => {
-        let answer: string;
-        try {
-          const live = await currentAttendance(admin);
-          const namesFor = (choice: string) => live.members.filter((member) => member.choice === choice).map(({ name }) => name).join(", ") || "không có";
-          const context = [
-            `Buổi chơi tuần này: ${live.date}. Trạng thái: ${live.status ?? "chưa tạo buổi"}.`,
-            `Xác nhận có mặt: ${namesFor("attending")}.`,
-            `Báo vắng: ${namesFor("absent")}.`,
-            `Chưa phản hồi: ${namesFor("pending")}.`,
-            "Nếu người hỏi chưa liên kết, không suy đoán họ là thành viên nào.",
-          ].join("\n");
-          ({ text: answer } = await askClub(admin, profile?.is_active && profile.full_name ? profile.full_name : "thành viên chưa liên kết", [
-            { role: "user", content: question.slice(0, 1000) },
-          ], context));
-        } catch (error) {
-          console.error("Zalo club question failed", error instanceof Error ? error.name : "unknown");
-          answer = "Mình chưa tra được dữ liệu CLB lúc này. Bạn thử lại sau nhé.";
-        }
-        try {
-          await reply(answer.length > 2000 ? `${answer.slice(0, 1997)}...` : answer);
-        } catch {
-          console.error("Could not send Zalo club answer");
-        }
-      });
+      for (const answer of await groupQuestion(admin, question)) await reply(answer);
     } else {
       await reply("Chức năng hỏi dữ liệu CLB đang tạm tắt. Bạn vẫn có thể hỏi ai đã hoặc chưa điểm danh.");
     }
-    return ok();
   } catch (error) {
     if (error instanceof ApiError && error.status < 500) {
-      try {
-        await reply(error.message);
-        return ok();
-      } catch (replyError) {
-        return jsonError(replyError);
-      }
+      await reply(error.message).catch(() => console.error("Could not send Zalo reply"));
+    } else {
+      console.error("Zalo message failed", error instanceof Error ? error.message : "unknown");
+      await reply("Mình đang gặp trục trặc khi tra dữ liệu. Bạn thử lại sau ít phút nhé.").catch(() => {});
     }
-    return jsonError(error);
   }
 }

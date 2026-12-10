@@ -167,3 +167,12 @@ test("check-in accepts the common ways of saying it", () => {
     assert.equal(parseZaloCommand(text).kind, "checkin", text);
   }
 });
+
+test("absence is recognised only when the sender speaks about themselves", () => {
+  for (const phrase of ["@Bot Anh Em IT báo vắng", "tuần này mình bận nhé", "t nghỉ nha", "Hủy điểm danh", "tôi không đi được", "mình ko đi", "cho mình nghỉ tuần này nhé", "em xin nghỉ ạ"]) {
+    assert.equal(parseZaloCommand(phrase).kind, "checkout", phrase);
+  }
+  for (const phrase of ["ai nghỉ tuần này?", "Quý nghỉ à", "báo vắng cho Thành", "tôi có đi không?", "ai báo vắng"]) {
+    assert.notEqual(parseZaloCommand(phrase).kind, "checkout", phrase);
+  }
+});
