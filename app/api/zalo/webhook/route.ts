@@ -474,7 +474,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
     const manager = Boolean(link && profile?.is_active && ["admin", "sub-admin"].includes(effectiveMemberRole(profile.role, profile.description)));
     if (kind === "score_entry") {
       if (!manager) {
-        await reply("Chỉ Admin hoặc Sub-admin (đã kết nối Zalo trong app) được nhập tỉ số qua bot.");
+        await reply("Chỉ Admin hoặc Sub-admin được nhập tỉ số qua bot.");
         return;
       }
       const [scoreA, scoreB] = scores ?? [];
