@@ -29,7 +29,7 @@ const corpus = [
   // date
   ["lịch chơi", ["date"]], ["tuần này đánh ngày nào", ["date"]], ["khi nào đánh", ["date","question"]], ["mấy giờ đánh", ["question"]], ["đánh ở sân nào", ["question"]],
   // score entry
-  ["trận 3 21-15", ["score_entry"]], ["nhập tỉ số trận 2: 21 18", ["score_entry"]], ["trận 1 tỉ số 21-19", ["score_entry"]], ["sửa trận 3 thành 21-17", ["score_entry","question"]],
+  ["trận 3 21-15", ["score_entry"]], ["nhập tỉ số trận 2: 21 18", ["score_entry"]], ["trận 1 tỉ số 21-19", ["score_entry"]], ["sửa trận 3 thành 21-17", ["score_entry"]], ["lưu trận 3 21-15", ["score_entry"]], ["t3 21-15", ["score_entry"]], ["nhập điểm cho trận 3 21-15 giúp anh", ["score_entry"]],
   ["đúng", ["confirm"]], ["ok", ["confirm"]], ["hủy", ["cancel"]], ["ừ", ["confirm"]], ["có", ["confirm"]], ["dạ vâng", ["confirm"]], ["ok làm đi", ["confirm"]], ["không", ["deny"]], ["thôi khỏi", ["deny"]], ["ko đâu", ["deny"]],
   // ranking / elo
   ["bxh", ["ranking"]], ["xem bảng xếp hạng", ["ranking"]], ["ai đang dẫn đầu", ["ranking"]], ["bxh tháng trước", ["ranking"]],
