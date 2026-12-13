@@ -59,7 +59,7 @@
   padding: 8px 8px 8px 12px;
   border-radius: 12px;
   background: var(--glass-card);
-  box-shadow: var(--glass-lift-card);
+  box-shadow: none;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   font-size: 13px;
@@ -84,13 +84,11 @@
 
 .ci-me.is-in {
   background: var(--attend-yes);
-  box-shadow: var(--attend-yes-lift);
   color: var(--bar-text);
 }
 
 .ci-me.is-out {
   background: var(--attend-no);
-  box-shadow: var(--attend-no-lift);
   color: var(--bar-text);
 }
 
@@ -242,7 +240,7 @@
   padding: 0 8px;
   border-radius: 10px;
   background-color: var(--glass-card);
-  box-shadow: var(--glass-lift-card);
+  box-shadow: none;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   color: var(--bar-text);
@@ -289,7 +287,7 @@
 .ci-person {
   position: relative;
   isolation: isolate;
-  transition: color 420ms ease, box-shadow 520ms ease, background-color 520ms ease;
+  transition: color 420ms ease, background-color 520ms ease;
 }
 
 /* Under a colour the plain glass fades out, or its light edge would show round the colour like a rim. */
@@ -327,14 +325,6 @@
 .ci-person.is-out::after {
   opacity: 1;
   clip-path: inset(0 0 0 0);
-}
-
-.ci-person.is-in {
-  box-shadow: var(--attend-yes-lift);
-}
-
-.ci-person.is-out {
-  box-shadow: var(--attend-no-lift);
 }
 
 /* White names on the deep dark-theme washes; the light theme's washes fade to almost white, so names stay dark. */
@@ -380,7 +370,7 @@
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--glass-card);
-  box-shadow: var(--glass-lift-card);
+  box-shadow: none;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   color: var(--bar-muted);
@@ -595,7 +585,7 @@
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--glass-card);
-  box-shadow: var(--glass-lift-card);
+  box-shadow: none;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   color: var(--bar-muted);
