@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, type CSSProperties, type Dispatch, type ReactNode, type SetStateAction, useCallback, useContext, useDeferredValue, useEffect, useRef, useState } from "react";
+import { createContext, type CSSProperties, type Dispatch, type ReactNode, type Ref, type SetStateAction, useCallback, useContext, useDeferredValue, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { backdropDismissProps, Presence } from "@/app/ui/modal";
 import { PageHero } from "@/app/ui/page-hero";
+import { RevealText, useCollapse } from "@/app/ui/reveal-text";
 import { loadZaloStatus, ZaloLinkDialog, ZaloStatusPill, type ZaloStatus } from "@/app/ui/zalo-link-dialog";
 import { cardArtImage, roundAvatarImage } from "@/app/ui/avatar-image";
 import { useCollapsingTopbar } from "@/app/ui/use-collapsing-topbar";
@@ -1974,12 +1975,18 @@ type MatchInsight = {
   prediction: string | null;
 };
 
+// A row's details, opening and closing smoothly (the row grows and shrinks; app/ui/reveal-text.tsx).
+function RowDetails({ open, ...props }: { open: boolean } & Omit<Parameters<typeof MatchDetails>[0], "ref">) {
+  const { mounted, ref } = useCollapse<HTMLDivElement>(open);
+  return mounted ? <MatchDetails ref={ref} {...props} /> : null;
+}
+
 // How long an open row waits for the server's words after a match before asking for them itself.
 const RESULT_WAIT_MS = 25_000;
 
 // A match row opened up: the win chances (not played yet), how each pair has done together, every earlier meeting of
 // these two pairs, and the AI's one-line guess (not played yet; written once per match, /api/match-insight).
-function MatchDetails({ sessionId, matchNo, score, played, teamA, teamB, namesBySlot, people, eloByName }: { sessionId: string | null; matchNo: number; score: string; played: boolean; teamA: readonly [number, number]; teamB: readonly [number, number]; namesBySlot: Record<number, string>; people: Map<string, MatchPerson>; eloByName: Record<string, number> }) {
+function MatchDetails({ ref, sessionId, matchNo, score, played, teamA, teamB, namesBySlot, people, eloByName }: { ref?: Ref<HTMLDivElement>; sessionId: string | null; matchNo: number; score: string; played: boolean; teamA: readonly [number, number]; teamB: readonly [number, number]; namesBySlot: Record<number, string>; people: Map<string, MatchPerson>; eloByName: Record<string, number> }) {
   const [insight, setInsight] = useState<MatchInsight | null>(null);
   const afterMatchRef = useRef<string | null>(null);
   useEffect(() => { afterMatchRef.current = insight?.afterMatch ?? null; }, [insight]);
@@ -2057,7 +2064,7 @@ function MatchDetails({ sessionId, matchNo, score, played, teamA, teamB, namesBy
   const result = played ? insight?.result ?? null : null;
   const winners = result ? (result.aWon ? insight!.teamA : insight!.teamB).names.join(" + ") : "";
   const winnerChance = result && result.chanceABefore !== null ? (result.aWon ? result.chanceABefore : 100 - result.chanceABefore) : null;
-  return <div className="match-details" onClick={(event) => event.stopPropagation()}>
+  return <div ref={ref} className="match-details" onClick={(event) => event.stopPropagation()}>
     {!played && <MatchOdds teamA={teamA} teamB={teamB} namesBySlot={namesBySlot} eloByName={eloByName} />}
     {insight && <dl className="match-facts">
       {result && <div><dt>Kết quả</dt><dd><b>{result.scoreA}-{result.scoreB}</b> · {winners} thắng{winnerChance !== null && winnerChance < 50 ? ` · ngược kèo (trước trận chỉ ${winnerChance}%)` : ""}</dd></div>}
@@ -2068,12 +2075,12 @@ function MatchDetails({ sessionId, matchNo, score, played, teamA, teamB, namesBy
     {/* After the match: the AI's congratulations and comfort, with its guess from before kept below for comparison. */}
     {played && ready && (insight?.afterMatch || predicting || failed) && <p className={`match-guess${predicting && !insight?.afterMatch ? " is-busy" : ""}`}>
       <span className="app-icon app-icon-ai" aria-hidden="true" />
-      <span>{insight?.afterMatch || (predicting ? "AI đang xem kết quả trận này…" : "Chưa có lời bình sau trận, mở lại sau ít phút nhé.")}</span>
+      <span>{insight?.afterMatch ? <RevealText text={insight.afterMatch} /> : predicting ? "AI đang xem kết quả trận này…" : "Chưa có lời bình sau trận, mở lại sau ít phút nhé."}</span>
     </p>}
-    {played && insight?.prediction && <p className="match-guess is-before"><span className="match-guess-label">Trước trận</span><span>{insight.prediction}</span></p>}
+    {played && insight?.prediction && <p className="match-guess is-before"><span className="match-guess-label">Trước trận</span><span><RevealText text={insight.prediction} /></span></p>}
     {!played && ready && (insight?.prediction || predicting || failed) && <p className={`match-guess${predicting && !insight?.prediction ? " is-busy" : ""}`}>
       <span className="app-icon app-icon-ai" aria-hidden="true" />
-      <span>{insight?.prediction || (predicting ? "AI đang dự đoán trận này…" : "Chưa dự đoán được, mở lại sau ít phút nhé.")}</span>
+      <span>{insight?.prediction ? <RevealText text={insight.prediction} /> : predicting ? "AI đang dự đoán trận này…" : "Chưa dự đoán được, mở lại sau ít phút nhé."}</span>
     </p>}
   </div>;
 }
@@ -2187,7 +2194,7 @@ function Results({ eloByName, header, monthClosed, scenario, onEditingChange, ma
         <div className="match-result-team match-result-team-a"><TeamPair team={match.teamA} namesBySlot={namesBySlot} open={open} people={people} /></div>
         <div className="match-score-controls" aria-hidden="true"><input readOnly disabled tabIndex={-1} value={scoreAText} /><em>:</em><input readOnly disabled tabIndex={-1} value={scoreBText} /></div>
         <div className="match-result-team match-result-team-b"><TeamPair team={match.teamB} namesBySlot={namesBySlot} open={open} people={people} /></div>
-        {expanded.has(i) && <MatchDetails sessionId={sessionId} matchNo={i + 1} score={confirmed ? `${scoreAText}-${scoreBText}` : ""} played={confirmed} teamA={match.teamA} teamB={match.teamB} namesBySlot={namesBySlot} people={people} eloByName={eloByName} />}
+        <RowDetails open={expanded.has(i)} sessionId={sessionId} matchNo={i + 1} score={confirmed ? `${scoreAText}-${scoreBText}` : ""} played={confirmed} teamA={match.teamA} teamB={match.teamB} namesBySlot={namesBySlot} people={people} eloByName={eloByName} />
       </div>;
     })}</div><Toast toast={toast} onClose={dismissToast} />
     <Presence show={openMatch !== null}>{openMatch !== null && matches[openMatch] && <MatchModal key={openMatch} sessionId={sessionId} eloByName={eloByName} index={openMatch} match={matches[openMatch]} namesBySlot={namesBySlot} people={people} saved={savedScore(openMatch)} confirmed={Boolean(confirmedMatches[openMatch])} canManage={canManageScores} saving={saving === openMatch} showToast={showToast} onClose={() => setOpenMatch(null)} onSave={async (a, b) => { if (await saveMatch(matches[openMatch], openMatch, a, b)) setOpenMatch(null); }} onClear={() => setClearing(openMatch)} />}</Presence>

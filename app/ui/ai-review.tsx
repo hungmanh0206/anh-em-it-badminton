@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { RevealText } from "./reveal-text";
 
 // Styles: app/session-recap.css (classes start "ai-review").
 
@@ -12,6 +13,8 @@ export function AiReview({ text, endpoint, payload, labels, onChange, className 
   const [busy, setBusy] = useState<"" | "write" | "remove">("");
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [notice, setNotice] = useState("");
+  // Text there when the block opened shows at once; text that arrives later (just written, or loaded) is written out.
+  const [firstText] = useState(text);
   useEffect(() => {
     if (!confirmRemove) return;
     const timer = window.setTimeout(() => setConfirmRemove(false), 4000);
@@ -50,7 +53,7 @@ export function AiReview({ text, endpoint, payload, labels, onChange, className 
         <button type="button" onClick={() => void call("POST")} disabled={Boolean(busy) || pending}>{writing ? labels.writing : text ? labels.rewrite : labels.write}</button>
       </div>
     </div>
-    {text ? <p className="ai-review-text">{text}</p> : <p className="ai-review-empty">{writing ? labels.writingText : labels.empty}</p>}
+    {text ? <p className="ai-review-text"><RevealText text={text} animate={text !== firstText} /></p> : <p className="ai-review-empty">{writing ? labels.writingText : labels.empty}</p>}
     {notice && <p className="ai-review-notice">{notice}</p>}
   </section>;
 }

@@ -251,3 +251,29 @@ textarea {
     scroll-behavior: auto !important;
   }
 }
+
+/* The AI's words written out one by one (app/ui/reveal-text.tsx): each word fades in, unblurs and settles. */
+.reveal-text > span {
+  display: inline-block;
+  animation: revealWord 460ms var(--motion-ease-out) backwards;
+  animation-delay: calc(var(--i) * var(--reveal-step, 30ms));
+}
+
+@keyframes revealWord {
+  from { opacity: 0; filter: blur(3px); translate: 0 0.3em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-text > span { animation: none; }
+}
+
+/* A match row's details fading in as they load (the row's height eases with them, app/ui/reveal-text.tsx). */
+.match-details > .match-facts,
+.match-details > .match-guess {
+  animation: motionFadeIn 320ms var(--motion-ease-out) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-details > .match-facts,
+  .match-details > .match-guess { animation: none; }
+}
