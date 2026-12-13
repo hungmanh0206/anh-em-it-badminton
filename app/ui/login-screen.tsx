@@ -73,6 +73,9 @@ function courtSvg(w: number, h: number, compact: boolean) {
   return s;
 }
 
+const FIRST_W = 390, FIRST_H = 844;
+const FIRST_COURT = courtSvg(FIRST_W, FIRST_H, true);
+
 function Court() {
   const ref = useRef<SVGSVGElement>(null);
   useEffect(() => {
@@ -89,7 +92,9 @@ function Court() {
     observer.observe(svg);
     return () => observer.disconnect();
   }, []);
-  return <svg ref={ref} className="lg-court" aria-hidden="true" />;
+  // Drawn on the server too, for a phone-sized screen, so the court is there from the first paint (the loading screen
+  // shows before the app's script has run); the effect then redraws it for the real size.
+  return <svg ref={ref} className="lg-court" aria-hidden="true" viewBox={`0 0 ${FIRST_W} ${FIRST_H}`} preserveAspectRatio="xMidYMax slice" dangerouslySetInnerHTML={{ __html: FIRST_COURT }} />;
 }
 
 const Icon = ({ d }: { d: ReactNode }) => <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
