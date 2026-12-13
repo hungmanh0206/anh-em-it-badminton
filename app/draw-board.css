@@ -61,6 +61,7 @@
   /* The system's block inset all round: above the pointer's tip as below the button and at the sides. */
   padding: var(--block-inset);
   border-radius: 22px;
+  container-type: inline-size;
   /* Gold light behind the wheel wherever the layout puts it (--draw-light-at), warm light in the far corner. */
   --draw-light-at: 50% 36%;
   background:
@@ -85,9 +86,12 @@
   text-align: center;
 }
 
+/* The line under the wheel fits the stage on one line ("Bạn chưa điểm danh tham gia" included): the type
+   steps down with the stage's inner width; only a longer line may still wrap, evenly. */
 .draw-panel .draw-stage .draw-copy h2:not(#_):not(#_) {
-  font-size: 25px;
+  font-size: min(25px, calc((100cqi - 2 * var(--block-inset)) / 14));
   line-height: 1.25;
+  text-wrap: balance;
 }
 
 /* ---------- Bảng số ---------- */
@@ -273,9 +277,25 @@
     font-size: 10px !important;
   }
 
+  /* Narrow tiles: a name uses the tile's full width and may take a second line ("Đức / Anh") rather than end in "…". */
+  .draw-tile {
+    height: auto;
+    min-height: 84px;
+    align-content: start;
+    padding: 12px 0 10px;
+  }
+
   .draw-tile > small {
-    max-width: calc(100% - 8px);
+    display: -webkit-box;
+    max-width: calc(100% - 4px);
     font-size: 10.5px;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   .draw-tile:not(.is-taken) > small {
@@ -427,6 +447,20 @@
     text-align: left;
   }
 
+  /* Beside the wheel, the line gets what the wheel and the gap leave. */
+  .draw-panel .draw-stage .draw-copy h2:not(#_):not(#_) {
+    font-size: clamp(19px, calc((100cqi - 2 * var(--block-inset) - 324px) / 15.5), 25px);
+    white-space: nowrap;
+  }
+}
+
+/* Small tablets: too little room beside the wheel for one line at a readable size, so it wraps evenly. */
+@media (min-width: 561px) and (max-width: 759px) {
+  .draw-panel .draw-stage .draw-copy h2:not(#_):not(#_) {
+    max-width: 220px;
+    white-space: normal;
+  }
+
   .draw-panel .draw-stage .prize-wheel:not(#_):not(#_) {
     --wheel-size: 240px;
   }
@@ -447,7 +481,8 @@
   }
 
   .draw-panel .draw-stage .draw-copy h2:not(#_):not(#_) {
-    font-size: 21px;
+    font-size: min(21px, calc((100cqi - 2 * var(--block-inset)) / 14));
+    white-space: normal;
   }
 
   .draw-panel .draw-stage .prize-wheel:not(#_):not(#_) {
