@@ -1624,10 +1624,13 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
   const roleLabel = memberRoleLabel(member.role);
   const eloDisplay = typeof elo?.eloRating === "number" ? elo.eloRating.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "1.000,0";
   const eloRankDisplay = typeof elo?.rank === "number" ? `Top ${elo.rank} ELO` : "ELO hiện tại";
-  // The member's own card (topbar avatar): a gold head (avatar, name, role, ELO), the month in a 2 × 2 grid, the form,
-  // then Zalo and sign-out side by side. Styles: app/member-profile.css ("pp-").
+  // The member's own card (topbar avatar), in three parts: who (avatar, name, role, ELO), how the month is going (points,
+  // rank, difference, points won against lost as one bar, the form), then Zalo and sign-out on one line.
+  // Styles: app/member-profile.css ("pp-").
   if (!detail) {
     const linked = zalo?.status?.linked;
+    const monthNo = achievementMonth.match(/\d{1,2}/)?.[0] ?? "";
+    const played = pointsWon + pointsLost > 0;
     return <aside className={`member-profile-popover pp-card profile-${rankClass}`} role="dialog" aria-modal="true" aria-label={`Thông tin hồ sơ ${member.name}`}>
       <button className="modal-close profile-close" onClick={onClose} aria-label="Đóng">×</button>
       <header className="pp-top">
@@ -1638,19 +1641,24 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
           <span className="pp-elo"><b>ELO {eloDisplay}</b>{typeof elo?.rank === "number" && <> · Top {elo.rank}</>}</span>
         </div>
       </header>
-      <dl className="pp-grid">
-        <div><dt>Điểm tháng {achievementMonth.match(/\d{1,2}/)?.[0] ?? ""}</dt><dd>{points}</dd></div>
-        <div><dt>Hạng tháng</dt><dd className={hasRankingData && rank > 0 ? "is-gold" : "is-muted"}>{positionDisplay}</dd></div>
-        <div><dt>Thắng – thua</dt><dd>{pointsWon}<i>–</i>{pointsLost}</dd></div>
-        <div><dt>Hiệu số</dt><dd className={typeof pointDiff === "number" && pointDiff !== 0 ? pointDiff > 0 ? "is-up" : "is-down" : undefined}>{pointDiffLabel}<small>{matches} trận</small></dd></div>
-      </dl>
+      <section className="pp-month" aria-label={`Tháng ${monthNo}`}>
+        <div className="pp-month-head"><span>Tháng {monthNo}</span><small>{matches} trận</small></div>
+        <dl className="pp-three">
+          <div><dt>Điểm</dt><dd>{points}</dd></div>
+          <div><dt>Hạng</dt><dd className={hasRankingData && rank > 0 ? "is-gold" : "is-muted"}>{positionDisplay}</dd></div>
+          <div><dt>Hiệu số</dt><dd className={typeof pointDiff === "number" && pointDiff !== 0 ? pointDiff > 0 ? "is-up" : "is-down" : undefined}>{pointDiffLabel}</dd></div>
+        </dl>
+        <div className="pp-bar" role="img" aria-label={`Thắng ${pointsWon} điểm, thua ${pointsLost} điểm`}>
+          <div className={`pp-track${played ? "" : " is-empty"}`}>{played && <><i className="pp-won" style={{ flexGrow: pointsWon }} /><i className="pp-lost" style={{ flexGrow: pointsLost }} /></>}</div>
+          <div className={`pp-legend${played ? "" : " is-empty"}`}><span className="is-up">Thắng {pointsWon}</span><span className="is-down">Thua {pointsLost}</span></div>
+        </div>
+      </section>
       <div className="pp-form"><span>Phong độ</span><FormBadges form={form} className="pp-badges" /></div>
       {(zalo || onLogout) && <div className="pp-foot">
-        {zalo && <button type="button" className="pp-action" onClick={zalo.onOpen} aria-label={`Zalo: ${linked ? "đã kết nối" : "chưa kết nối"}`}>
-          <ZaloMark className="pp-zalo" />
-          <span className="pp-act-text"><span>Zalo</span>
-            {zalo.status && <small className={linked ? "is-on" : undefined}><i className={`pp-dot${linked ? " is-on" : ""}`} aria-hidden="true" />{linked ? "Đã kết nối" : "Chưa kết nối"}</small>}
-          </span>
+        {zalo && <button type="button" className="pp-action pp-zalo-row" onClick={zalo.onOpen} aria-label={`Zalo: ${linked ? "đã kết nối" : "chưa kết nối"}`}>
+          <ZaloMark className="pp-zalo" /><span className="pp-zalo-name">Zalo</span>
+          {zalo.status && <small className={linked ? "is-on" : undefined}><i className={`pp-dot${linked ? " is-on" : ""}`} aria-hidden="true" />{linked ? "Đã kết nối" : "Chưa kết nối"}</small>}
+          <svg className="pp-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
         </button>}
         {onLogout && <button type="button" className="pp-action pp-logout" onClick={onLogout}><AppIcon name="logout" /><span>Đăng xuất</span></button>}
       </div>}

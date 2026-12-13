@@ -181,8 +181,8 @@
 }
 
 /* ---------- The member's own card (topbar avatar), ProfilePopover's "pp-" markup ----------
-   One inset (20px) for every part; a gold head, a 2 × 2 grid split by a centred cross of hairlines, the form, and a foot
-   split in two equal halves (Zalo · Đăng xuất). Colours come from the Zalo window's tokens (app/zalo.css), light and dark. */
+   One inset (20px) for every part: who, the month (three numbers and a bar of points won against lost), the form, and one
+   line for Zalo and Đăng xuất. Colours come from the Zalo window's tokens (app/zalo.css), light and dark. */
 .member-profile-popover.pp-card {
   --pp-inset: 20px;
   --pp-ink: var(--zc-ink);
@@ -200,49 +200,60 @@
 
 .pp-card > .profile-close:not(#_):not(#_) { top: 16px !important; right: 16px !important; background: var(--zc-off-bg) !important; box-shadow: none !important; color: var(--pp-ink) !important; }
 
-/* Head: avatar and name on the card's own surface. */
+/* 360px on wide screens (three numbers of about 100px each, and the foot's two parts, fit without crowding); on phones
+   the card spans the screen less the page margins, like the top bar above it. */
+.member-profile-popover.pp-card:not(#_):not(#_) { width: min(360px, calc(100vw - 2 * var(--page-gutter))) !important; }
+
+/* Who: avatar, name, role, the ELO. */
 .pp-card .pp-top:not(#_):not(#_) {
   display: grid !important;
-  grid-template-columns: 64px minmax(0, 1fr) !important;
+  grid-template-columns: 60px minmax(0, 1fr) !important;
   align-items: center !important;
-  gap: 16px !important;
+  gap: 14px !important;
   margin: 0 !important;
-  padding: 24px 60px 20px var(--pp-inset) !important;
+  padding: 22px 60px 18px var(--pp-inset) !important;
   background: none !important;
 }
 
 .pp-avatar:not(#_):not(#_):not(#_) {
-  width: 64px;
-  height: 64px;
-  font-size: 22px;
-  box-shadow: 0 0 0 3px rgba(255, 214, 109, 0.55), 0 10px 22px rgba(0, 0, 0, 0.22);
+  width: 60px;
+  height: 60px;
+  font-size: 20px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
 }
 
 .pp-id { display: grid; justify-items: start; gap: 4px; min-width: 0; }
-.pp-id h2:not(#_):not(#_) { overflow: hidden; max-width: 100%; margin: 0; color: var(--pp-ink); font-size: 24px; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; text-overflow: ellipsis; white-space: nowrap; }
+.pp-id h2:not(#_):not(#_) { overflow: hidden; max-width: 100%; margin: 0; color: var(--pp-ink); font-size: 22px; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; text-overflow: ellipsis; white-space: nowrap; }
 .pp-id p:not(#_):not(#_) { margin: 0; color: var(--pp-muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
-.pp-elo { display: inline-flex; align-items: center; gap: 4px; height: 26px; margin-top: 4px; padding: 0 11px; border-radius: 999px; background: var(--zc-accent-bg); color: var(--zc-accent); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.pp-elo { display: inline-flex; align-items: center; gap: 4px; height: 24px; margin-top: 4px; padding: 0 10px; border-radius: 999px; background: var(--zc-accent-bg); color: var(--zc-accent); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .pp-elo b { font-weight: 900; font-variant-numeric: tabular-nums; }
 
-/* The month: four equal cells, a hairline cross between them, every number on one baseline. */
-.pp-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin: 0 var(--pp-inset);
-  border-top: 1px solid var(--pp-line);
-}
-.pp-grid > div { display: grid; gap: 4px; padding: 16px 0; }
-.pp-grid > div:nth-child(even) { padding-left: 20px; border-left: 1px solid var(--pp-line); }
-.pp-grid > div:nth-child(n + 3) { border-top: 1px solid var(--pp-line); }
-.pp-grid dt { color: var(--pp-muted); font-size: 12px; font-weight: 700; }
-.pp-grid dd { display: flex; align-items: baseline; gap: 6px; margin: 0; color: var(--pp-ink); font-size: 24px; font-weight: 900; line-height: 1.1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
-.pp-grid dd i { color: var(--pp-muted); font-style: normal; font-weight: 700; }
-.pp-grid dd small { color: var(--pp-muted); font-size: 12.5px; font-weight: 700; letter-spacing: 0; }
-.pp-grid dd.is-gold { color: var(--zc-accent); }
-.pp-grid dd.is-muted { color: var(--pp-muted); }
-.pp-grid dd.is-up { color: var(--zc-on); }
-.pp-grid dd.is-down { color: var(--zc-danger); }
-.pp-grid dd .inline-app-icon { width: 20px; height: 20px; }
+/* The month: a small heading, three numbers split by hairlines, then points won against lost as one bar. */
+.pp-month { margin: 0 var(--pp-inset); padding: 14px 0 16px; border-top: 1px solid var(--pp-line); }
+.pp-month-head { display: flex; align-items: baseline; justify-content: space-between; }
+.pp-month-head span { color: var(--pp-muted); font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.pp-month-head small { color: var(--pp-muted); font-size: 12px; font-weight: 700; }
+
+.pp-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px 0 0; }
+.pp-three > div { display: grid; gap: 5px; min-width: 0; }
+.pp-three > div + div { padding-left: 14px; border-left: 1px solid var(--pp-line); }
+.pp-three dt { color: var(--pp-muted); font-size: 12px; font-weight: 700; }
+.pp-three dd { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--pp-ink); font-size: 22px; font-weight: 900; line-height: 1.05; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pp-three dd.is-gold { color: var(--zc-accent); }
+.pp-three dd.is-muted { color: var(--pp-muted); }
+.pp-three dd.is-up { color: var(--zc-on); }
+.pp-three dd.is-down { color: var(--zc-danger); }
+.pp-three dd .inline-app-icon { width: 20px; height: 20px; }
+
+.pp-bar { margin-top: 14px; }
+.pp-track { display: flex; gap: 3px; height: 6px; }
+.pp-track > i { min-width: 6px; border-radius: 999px; }
+.pp-track .pp-won { background: var(--zc-on); }
+.pp-track .pp-lost { background: var(--zc-danger); opacity: 0.85; }
+.pp-track.is-empty { border-radius: 999px; background: var(--zc-off-bg); }
+.pp-legend { display: flex; justify-content: space-between; margin-top: 7px; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pp-legend .is-up { color: var(--zc-on); }
+.pp-legend .is-down { color: var(--zc-danger); }
 
 .pp-form {
   display: flex;
@@ -250,31 +261,26 @@
   justify-content: space-between;
   gap: 12px;
   margin: 0 var(--pp-inset);
-  padding: 14px 0 16px;
+  padding: 12px 0 14px;
   border-top: 1px solid var(--pp-line);
   color: var(--pp-muted);
   font-size: 12px;
   font-weight: 700;
 }
-.pp-badges:not(#_) { gap: 6px; }
-.pp-badges .form-badge:not(#_):not(#_) { width: 26px; height: 26px; min-width: 26px; font-size: 11px; }
+.pp-badges:not(#_) { gap: 5px; }
+.pp-badges .form-badge:not(#_):not(#_) { width: 24px; height: 24px; min-width: 24px; font-size: 10.5px; }
 
-/* Foot: two equal halves under one hairline, a hairline between them. */
+/* Foot, one line: Zalo and its state take the room, sign-out sits at the end past a hairline. */
 .pp-card > .pp-foot:not(#_) { margin: 0 !important; }
-.pp-foot {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border-top: 1px solid var(--pp-line);
-}
+.pp-foot { display: flex; border-top: 1px solid var(--pp-line); }
 .pp-action:not(#_):not(#_) {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
-  height: 58px;
+  height: 54px;
   margin: 0;
-  padding: 0 12px;
+  padding: 0 20px;
   border: 0;
   border-radius: 0;
   background: none;
@@ -283,18 +289,29 @@
   font: inherit;
   font-size: 14px;
   font-weight: 800;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 160ms ease;
 }
+.pp-zalo-row:not(#_):not(#_) { flex: 1; padding-right: 14px; }
 .pp-action + .pp-action:not(#_):not(#_) { border-left: 1px solid var(--pp-line); }
-.pp-action:only-child:not(#_):not(#_) { grid-column: 1 / -1; }
+.pp-action:only-child:not(#_):not(#_) { flex: 1; justify-content: center; }
 .pp-action:not(#_):not(#_):hover { background: var(--zc-off-bg); }
 .pp-action:not(#_):not(#_):focus-visible { outline: 2px solid var(--zc-accent); outline-offset: -2px; }
-.pp-zalo { flex: none; width: 28px; height: 28px; object-fit: contain; }
-.pp-act-text { display: grid; justify-items: start; gap: 2px; min-width: 0; line-height: 1.15; text-align: left; }
-.pp-action small { display: inline-flex; align-items: center; gap: 7px; padding-left: 3px; color: var(--pp-muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.pp-zalo { flex: none; width: 26px; height: 26px; object-fit: contain; }
+.pp-action small { display: inline-flex; align-items: center; gap: 7px; padding-left: 5px; overflow: visible; color: var(--pp-muted); font-size: 12.5px; font-weight: 700; }
 .pp-action small.is-on:not(#_):not(#_) { color: var(--zc-on) !important; }
-.pp-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--pp-muted); opacity: 0.6; }
+.pp-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--pp-muted); opacity: 0.6; }
 .pp-dot.is-on { background: var(--zc-on); opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, var(--zc-on) 22%, transparent); }
-.pp-logout:not(#_):not(#_) { color: var(--pp-muted); }
+.pp-chev { flex: none; width: 16px; height: 16px; margin-left: auto; color: var(--pp-muted); opacity: 0.7; }
+.pp-logout:not(#_):not(#_) { flex: none; color: var(--pp-muted); }
 .pp-logout .app-icon { flex: none; width: 22px; height: 22px; }
+.pp-legend.is-empty span:not(#_) { color: var(--pp-muted); }
+
+/* Narrow phones: the Zalo mark speaks for itself, so its name goes and the line keeps room for the state and sign-out. */
+@media (max-width: 380px) {
+  .pp-zalo-name { display: none; }
+  .pp-action:not(#_):not(#_) { gap: 8px; padding-inline: 14px; }
+  .pp-zalo-row:not(#_):not(#_) { padding-left: var(--pp-inset); padding-right: 10px; }
+  .pp-logout:not(#_):not(#_) { padding-right: var(--pp-inset); }
+}
