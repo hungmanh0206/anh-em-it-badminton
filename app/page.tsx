@@ -1572,7 +1572,7 @@ export default function Home() {
         {loginError && <div className="warning">{loginError}</div>}
         {attendanceChangeNotice && <div className="warning">{attendanceChangeNotice}</div>}
         <SessionRulesContext.Provider value={sessionDateKey}>
-        {step === 0 && <CheckIn header={stepper} drawOpen={drawOpen} members={members} setMembers={setMembers} onContinue={() => setConfirmation({ title: "Xác nhận điểm danh", message: "Mở chọn số sau khi xác nhận toàn bộ thành viên đã phản hồi?", action: confirmAttendanceAndOpenDraw })} canSchedule={canSchedule} canManageSession={canManageSession} currentUser={currentUser} isCheckinWindowOpen={isCheckinWindowOpen} isCheckinTestMode={isCheckinTestMode} attendanceLocked={attendanceLocked} openSelfCheckin={() => { if (attendanceLocked) return; setCheckinPopupMode("manual"); setShowCheckin(true); }} />}
+        {step === 0 && <CheckIn header={stepper} drawOpen={drawOpen} members={members} setMembers={setMembers} onContinue={() => setConfirmation({ title: "Xác nhận điểm danh", message: "Mở chọn số sau khi xác nhận toàn bộ thành viên đã phản hồi?", action: confirmAttendanceAndOpenDraw })} canSchedule={canSchedule} canManageSession={canManageSession} currentUser={currentUser} isCheckinWindowOpen={isCheckinWindowOpen} isCheckinTestMode={isCheckinTestMode} attendanceLocked={attendanceLocked} openSelfCheckin={() => { if (attendanceLocked) return; setCheckinPopupMode("manual"); setShowCheckin(true); }} onAnswer={(attending) => { if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} />}
         {step === 1 && <Draw header={stepper} scenario={currentScheduleScenario} scheduleOpen={scheduleOpen} members={present} drawn={validDrawn} allDrawn={allDrawn} drawSelf={drawSelf} spinning={spinning} spinTarget={spinTarget} currentUser={currentUser} canManageSession={canManageSession} onContinue={() => setConfirmation({ title: "Xác nhận tạo lịch", message: "Tạo lịch thi đấu từ kết quả chọn số hiện tại?", action: confirmScheduleFromDraw })} />}
         {step === 2 && <Schedule eloByName={eloByName} header={stepper} monthClosed={canManageSession && sessionMonthClosed ? sessionMonthLabel : null} members={members} onEditingChange={(rows) => { editingScoreRows.current = new Set(rows); }} scenario={currentScheduleScenario} drawn={validDrawn} scores={scores} setScores={setScores} confirmedMatches={confirmedMatches} setConfirmedMatches={setConfirmedMatches} sessionId={sessionId} canManageScores={canManageScores} rankingRows={liveRankingRows} rankingMonth={sessionMonthLabel} onSaved={(completed) => { setSessionStatus(completed ? "completed" : "scheduled"); if (completed) setHistoryRefreshTick((tick) => tick + 1); setRankingMonth(ENABLE_TEST_FLOW ? sessionMonthLabel : currentMonthLabel); setRankingRefreshTick((tick) => tick + 1); }} />}
         </SessionRulesContext.Provider>
@@ -1589,7 +1589,7 @@ export default function Home() {
       </footer>
     </section>
     <Presence show={isAdmin && Boolean(deletingMember)}>{isAdmin && deletingMember && <DeleteMemberModal member={deletingMember} onCancel={() => setDeletingMember(null)} onDeleted={() => { window.history.replaceState(null, "", "#members"); window.location.reload(); }} />}</Presence>
-    <Presence show={Boolean(showCheckin)}>{showCheckin && <CheckinModal member={activeUser} onAnswer={(attending) => { closeCheckinPopup(); if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} onSkip={dismissCheckinPopupToAttendance} />}</Presence>
+    <Presence show={Boolean(showCheckin)}>{showCheckin && <CheckinModal member={activeUser} members={members} onAnswer={(attending) => { closeCheckinPopup(); if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} onSkip={dismissCheckinPopupToAttendance} />}</Presence>
     <Presence show={Boolean(confirmation)}>{confirmation && <ConfirmActionModal title={confirmation.title} message={confirmation.message} onCancel={() => setConfirmation(null)} onConfirm={async () => { await confirmation.action(); setConfirmation(null); }} />}</Presence>
     <Presence show={celebrating && Boolean(champion)}>{champion && <ChampionCelebration name={champion.name} crown={<AppIcon name="crown" />} avatar={<div className={avatarClassName("avatar", champion)} style={avatarStyle(champion)}>{champion.initials}</div>} runnersUp={championRankingRows.slice(1, 3).map((row, index) => ({ rank: index + 2, name: row.name, avatar: <div className={avatarClassName("avatar", row)} style={avatarStyle(row)}>{row.initials}</div> }))} onClose={closeCelebration} />}</Presence>
     <Presence show={Boolean(showProfileCard)}>{showProfileCard && <><div className="modal-backdrop profile-backdrop" /><ProfilePopover member={currentUser} rank={profileRank} achievement={profileAchievement} achievementMonth={profileAchievementMonth} rankClass={profileRankClass} hasRankingData={profileHasRankingData} elo={profileElo} form={formByUsername[currentUser.username]} onClose={() => setShowProfileCard(false)} onLogout={() => { setShowProfileCard(false); setLogoutConfirmOpen(true); }} zalo={supabase ? { status: zaloStatus, onOpen: () => { setShowProfileCard(false); setZaloOpen(true); } } : undefined} /></>}</Presence>
@@ -1707,15 +1707,72 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
   </aside>;
 }
 
-function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManageSession, currentUser, isCheckinWindowOpen, attendanceLocked, openSelfCheckin }: { header?: ReactNode; attendanceLocked?: boolean; drawOpen: boolean; members: Member[]; setMembers: (m: Member[]) => void; onContinue: () => void; canSchedule: boolean; canManageSession: boolean; currentUser: Member; isCheckinWindowOpen: boolean; isCheckinTestMode: boolean; openSelfCheckin: () => void }) {
+// Bước 1 · Điểm danh: your own answer on top, then everyone in two columns by Level (the draw pairs a Level 1 with a
+// Level 2, so the two counts side by side say at a glance whether the session balances), and one line saying what the
+// session is waiting for. Each person shows their answer as a mark: a green tick (coming), a red cross (not coming), a
+// dashed ring (not answered yet).
+function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManageSession, currentUser, isCheckinWindowOpen, attendanceLocked, openSelfCheckin, onAnswer }: { header?: ReactNode; attendanceLocked?: boolean; drawOpen: boolean; members: Member[]; setMembers: (m: Member[]) => void; onContinue: () => void; canSchedule: boolean; canManageSession: boolean; currentUser: Member; isCheckinWindowOpen: boolean; isCheckinTestMode: boolean; openSelfCheckin: () => void; onAnswer: (attending: boolean) => void }) {
   const n = members.filter((m) => m.present).length;
   const l1 = members.filter((m) => m.present && m.level === 1).length;
   const l2 = n - l1;
-  const allResponded = members.every((m) => m.responded);
-  return <section className="panel checkin">{header}
-    <div className="panel-head checkin-head"><div><h2>Điểm danh thành viên</h2>{attendanceLocked && <p className="match-closed-line" role="status"><span className="ranking-closed-note" title="Buổi đã có tỉ số được lưu nên không thể đổi điểm danh nữa. Liên hệ Admin nếu cần điều chỉnh.">Đã có tỉ số · không đổi điểm danh được</span></p>}{isCheckinWindowOpen && !canSchedule && !attendanceLocked && <p className="checkin-hint">{n < 5 ? "Cần tối thiểu 5 người có mặt để tạo lịch thi đấu tự động." : `Chưa có mẫu lịch phù hợp cho ${n} người (${l1} Level 1 + ${l2} Level 2).`}</p>}</div><div className="count-pill attendance-count-pill"><b>{n}</b><span>có mặt</span></div></div>
-    <div className="member-grid">{members.map((m) => <div className={"member-card readonly" + (!m.responded ? "" : m.present ? " is-attending" : " is-absent")} key={m.name}><div className={avatarClassName("avatar", m)} style={avatarStyle(m)}>{m.initials}</div><div><b>{m.name}{m.name === currentUser.name && <em>Bạn</em>}</b><small><span className={`attend-level lv-text lv-${m.level === 1 ? 1 : 2}`}>Level {m.level}</span><span className="attend-sep"> · </span>{m.responded ? <span className={"attendance-status " + (m.present ? "present" : "absent")}>{m.present ? "Tham gia" : "Không tham gia"}</span> : <span className="attendance-status pending">Chưa phản hồi</span>}</small></div></div>)}</div>
-    <div className="panel-foot checkin-actions-foot"><div className="attendance-actions"><button className="soft-btn" disabled={!isCheckinWindowOpen || attendanceLocked} title={attendanceLocked ? "Buổi đã có tỉ số nên không thể đổi điểm danh" : isCheckinWindowOpen ? undefined : "Mở vào thứ Tư"} onClick={openSelfCheckin}>{currentUser.responded ? "Cập nhật điểm danh của tôi" : "Điểm danh của tôi"}</button>{canManageSession && <button className="primary" disabled={drawOpen || !isCheckinWindowOpen || !canSchedule || !allResponded} title={drawOpen ? "Đã mở chọn số" : undefined} onClick={onContinue}>Xác nhận điểm danh & mở chọn số</button>}</div></div>
+  const waiting = members.filter((m) => !m.responded).length;
+  const absent = members.filter((m) => m.responded && !m.present).length;
+  const me = members.find((m) => m.username === currentUser.username) ?? currentUser;
+  const state = (m: Member) => (!m.responded ? "wait" : m.present ? "in" : "out");
+  const order = { in: 0, wait: 1, out: 2 };
+  // A person whose answer has just changed plays the old card's sweep once: their colour washes across the row from
+  // the left and fades, and the new mark pops in. Answers already there when the step opens don't play.
+  const answers = members.map((m) => `${m.username || m.name}:${state(m)}`).join(",");
+  const lastAnswers = useRef<Map<string, string> | null>(null);
+  const [changed, setChanged] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    const now = new Map(answers ? answers.split(",").map((pair) => pair.split(":") as [string, string]) : []);
+    const before = lastAnswers.current;
+    lastAnswers.current = now;
+    if (!before) return;
+    const moved = [...now].filter(([key, value]) => before.has(key) && before.get(key) !== value).map(([key]) => key);
+    if (!moved.length) return;
+    setChanged((current) => new Set([...current, ...moved]));
+    const timer = window.setTimeout(() => setChanged((current) => new Set([...current].filter((key) => !moved.includes(key)))), 1100);
+    return () => window.clearTimeout(timer);
+  }, [answers]);
+  const mark = { in: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4L18 8" /></svg>, wait: null, out: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8" /></svg> };
+  const said = { in: "Tham gia", wait: "Chưa điểm danh", out: "Không tham gia" };
+  const lockIcon = <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5" /></svg>;
+  const clockIcon = <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>;
+  const myCard = attendanceLocked
+    ? <div className={`ci-me ${me.responded ? (me.present ? "is-in" : "is-out") : "is-idle"}`}>{me.responded ? mark[me.present ? "in" : "out"] : lockIcon}<span>{me.responded ? (me.present ? "Bạn đã tham gia" : "Bạn đã báo không tham gia") : "Đã có tỉ số · không đổi điểm danh được"}</span>{me.responded && <i className="ci-me-lock" title="Buổi đã có tỉ số nên không thể đổi điểm danh">{lockIcon}</i>}</div>
+    : !isCheckinWindowOpen
+      ? <div className={`ci-me ${me.responded ? (me.present ? "is-in" : "is-out") : "is-idle"}`}>{me.responded ? mark[me.present ? "in" : "out"] : clockIcon}<span>{me.responded ? `Bạn đã điểm danh: ${me.present ? "Tham gia" : "Không tham gia"}` : "Điểm danh mở vào thứ Tư"}</span></div>
+      : me.responded
+        ? <div className={`ci-me ${me.present ? "is-in" : "is-out"}`}>{mark[me.present ? "in" : "out"]}<span>Bạn đã điểm danh: {me.present ? "Tham gia" : "Không tham gia"}</span><button type="button" className="ci-me-change" onClick={openSelfCheckin}>Đổi</button></div>
+        : <div className="ci-me is-ask"><p>Bạn có đi buổi này không?</p><small>Điểm danh để admin chốt danh sách</small><div className="ci-me-actions"><button type="button" className="primary" onClick={() => onAnswer(true)}>Tham gia</button><button type="button" className="secondary" onClick={() => onAnswer(false)}>Không tham gia</button></div></div>;
+  const status = attendanceLocked
+    ? <p className="ci-status">{lockIcon}<span>Đã có tỉ số · không đổi điểm danh được</span></p>
+    : waiting > 0
+      ? isCheckinWindowOpen ? <p className="ci-status">{clockIcon}<span>Còn <b>{waiting} người</b> chưa điểm danh</span></p> : null
+      : n < 5
+        ? <p className="ci-status is-warn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z" /><path d="M12 10v4.5M12 17.5v.1" /></svg><span>Cần tối thiểu 5 người có mặt để tạo lịch thi đấu tự động.</span></p>
+        : !canSchedule
+          ? <p className="ci-status is-warn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z" /><path d="M12 10v4.5M12 17.5v.1" /></svg><span>Chưa có mẫu lịch phù hợp cho {n} người ({l1} Level 1 + {l2} Level 2).</span></p>
+          : <p className="ci-status is-ok">{mark.in}<span>Có lịch cho <b>{n} người</b> · <span className="lv-text lv-1">{l1} Level 1</span> + <span className="lv-text lv-2">{l2} Level 2</span></span></p>;
+  const action = !canManageSession ? null
+    : drawOpen ? <button type="button" className="primary ci-done" disabled>{mark.in}Đã mở chọn số</button>
+      : !isCheckinWindowOpen ? <button type="button" className="primary" disabled>Mở vào thứ Tư</button>
+        : waiting > 0 ? <button type="button" className="primary" disabled>Chờ {waiting} người điểm danh</button>
+          : n < 5 ? <button type="button" className="primary" disabled>Chưa đủ người</button>
+            : !canSchedule ? <button type="button" className="primary" disabled>Chưa có mẫu lịch</button>
+              : <button type="button" className="primary" onClick={onContinue}>Xác nhận điểm danh & mở chọn số</button>;
+  return <section className="panel checkin ci">{header}
+    <div className="panel-head ci-head"><div><h2>Điểm danh thành viên</h2><p className="ci-kick"><b>{n}</b> có mặt{waiting > 0 && ` · ${waiting} chưa điểm danh`}{absent > 0 && ` · ${absent} vắng`}</p></div>{myCard}</div>
+    <div className="ci-cols">{([1, 2] as const).map((level) => {
+      const group = members.filter((m) => m.level === level).sort((a, b) => order[state(a)] - order[state(b)]);
+      return <section key={level} className={`ci-col lv-${level}`} aria-label={`Level ${level}`}>
+        <h3><span className={`lv-text lv-${level}`}>Level {level}</span><b>{group.filter((m) => m.present).length}<small>/{group.length}</small></b></h3>
+        <ul>{group.map((m) => <li key={m.username || m.name} className={`ci-person is-${state(m)}${changed.has(m.username || m.name) ? " is-changed" : ""}`} aria-label={`${m.name}: ${said[state(m)]}`}><div className={avatarClassName("avatar", m)} style={avatarStyle(m)}>{m.initials}</div><span className="ci-name">{m.name}</span>{m.username === currentUser.username && <em>Bạn</em>}<i key={state(m)} className="ci-mark">{mark[state(m)]}</i></li>)}</ul>
+      </section>;
+    })}</div>
+    <div className={`ci-foot${action ? " has-action" : ""}`}>{status}{action && <div className="ci-action">{action}</div>}</div>
   </section>;
 }
 function Draw({ header, scenario, scheduleOpen, members, drawn, allDrawn, drawSelf, spinning, spinTarget, currentUser, canManageSession, onContinue }: { header?: ReactNode; scenario: ScheduleScenario | null | undefined; scheduleOpen: boolean; members: Member[]; drawn: Record<string, number>; allDrawn: boolean; drawSelf: () => void; spinning: boolean; spinTarget: number | null; currentUser: Member; canManageSession: boolean; onContinue: () => void }) {
@@ -3509,8 +3566,16 @@ function Login({ onLogin, error }: { onLogin: (username: string, password: strin
   return <LoginScreen error={error} onSubmit={(username, password, remember) => { setRememberLogin(remember); return onLogin(username, password); }} />;
 }
 
-function CheckinModal({ member, onAnswer, onSkip }: { member: Member; onAnswer: (attending: boolean) => void; onSkip: () => void }) {
-  return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Điểm danh buổi chơi" {...backdropDismissProps(onSkip)}><section className="checkin-modal"><button className="modal-close" onClick={onSkip} aria-label="Đóng">×</button><p className="eyebrow">BUỔI CHƠI THỨ BẢY</p><h2>Chào {member.name}, bạn có tham gia không?</h2><p>Chưa quyết định? Bấm × để điểm danh sau ở Trang chủ.</p><div className="modal-actions"><button className="primary" onClick={() => onAnswer(true)}>Tôi tham gia</button><button className="secondary" onClick={() => onAnswer(false)}>Tôi không tham gia</button></div></section></div>;
+// The check-in prompt: who you are (your Level on the ring), the question, who has said yes so far, and the answer.
+function CheckinModal({ member, members, onAnswer, onSkip }: { member: Member; members: Member[]; onAnswer: (attending: boolean) => void; onSkip: () => void }) {
+  const level = member.level === 1 ? 1 : 2;
+  const coming = members.filter((m) => m.present && m.username !== member.username);
+  const comingL1 = coming.filter((m) => m.level === 1).length;
+  return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Điểm danh buổi chơi" {...backdropDismissProps(onSkip)}><section className="checkin-modal"><button className="modal-close" onClick={onSkip} aria-label="Đóng">×</button>
+    <div className={`cm-me lv-${level}`}><div className={avatarClassName("avatar", member)} style={avatarStyle(member)}>{member.initials}</div><b>Level {level}</b></div>
+    <p className="eyebrow">BUỔI CHƠI THỨ BẢY</p><h2>Chào {member.name}, bạn có tham gia không?</h2><p>Chưa quyết định? Bấm × để điểm danh sau ở Trang chủ.</p>
+    {coming.length > 0 && <div className="cm-who"><span className="cm-who-faces" aria-hidden="true">{coming.slice(0, 4).map((m) => <span key={m.username || m.name} className={avatarClassName("avatar", m)} style={avatarStyle(m)}>{m.initials}</span>)}</span><span><b>{coming.length} người</b> đã tham gia · <span className="lv-text lv-1">{comingL1} L1</span> · <span className="lv-text lv-2">{coming.length - comingL1} L2</span></span></div>}
+    <div className="modal-actions"><button className="primary" onClick={() => onAnswer(true)}>Tôi tham gia</button><button className="secondary" onClick={() => onAnswer(false)}>Tôi không tham gia</button></div></section></div>;
 }
 function ConfirmActionModal({ title, message, onCancel, onConfirm, icon = "confirm", confirmLabel = "Có, xác nhận", cancelLabel = "Hủy" }: { title: string; message: string; onCancel: () => void; onConfirm: () => void | Promise<void>; icon?: AppIconName; confirmLabel?: string; cancelLabel?: string }) {
   const [busy, setBusy] = useState(false);
