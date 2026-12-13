@@ -165,6 +165,7 @@ html:has(.lg-page):not(#_):not(#_) { scrollbar-gutter: auto; }
 
 /* ---- The form ---- */
 .lg-side {
+  position: relative;
   grid-area: 1 / 2;
   display: grid;
   place-items: center;
@@ -268,7 +269,8 @@ html:has(.lg-page):not(#_):not(#_) { scrollbar-gutter: auto; }
 .lg-submit:not(#_):not(#_):active { translate: 0 1px; }
 .lg-submit:not(#_):not(#_):disabled { opacity: 0.7; cursor: progress; translate: none; }
 
-.lg-restoring { display: grid; justify-items: center; gap: 16px; color: var(--lg-muted); font-size: 14px; font-weight: 600; text-align: center; }
+.lg-form.is-hidden { visibility: hidden; }
+.lg-restoring { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; color: var(--lg-muted); font-size: 14px; font-weight: 600; text-align: center; }
 .lg-restoring p { margin: 0; }
 .lg-spinner {
   width: 34px;
