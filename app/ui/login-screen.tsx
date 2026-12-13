@@ -115,16 +115,14 @@ export function LoginShell({ children }: { children: ReactNode }) {
   </main>;
 }
 
-/** While the saved session is restored: the form is laid out but hidden under the spinner, so the card keeps the size
- *  it will have and nothing moves when the form appears (a bare spinner card on phones dropped the headline onto the court). */
+/** While the saved session is restored: a spinner under the headline (on phones without a card, kept above the court). */
 export function LoginRestoring() {
-  return <LoginScreen restoring onSubmit={() => {}} error="" />;
+  return <LoginShell><div className="lg-restoring" role="status"><i className="lg-spinner" aria-hidden="true" /><p>Đang khôi phục phiên đăng nhập...</p></div></LoginShell>;
 }
 
-export function LoginScreen({ onSubmit, error, restoring = false }: {
+export function LoginScreen({ onSubmit, error }: {
   onSubmit: (username: string, password: string, remember: boolean) => void | Promise<void>;
   error: string;
-  restoring?: boolean;
 }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -137,7 +135,7 @@ export function LoginScreen({ onSubmit, error, restoring = false }: {
     try { await onSubmit(username, password, remember); } finally { setBusy(false); }
   };
   return <LoginShell>
-    <form className={restoring ? "lg-form is-hidden" : "lg-form"} inert={restoring} aria-hidden={restoring || undefined} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+    <form className="lg-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <div className="lg-title"><p className="lg-eyebrow">XIN CHÀO!</p><h1>Vào sân thôi 🏸</h1><p>Đăng nhập để điểm danh và theo dõi lịch thi đấu.</p></div>
       <label className="lg-label">Tên đăng nhập
         <span className="lg-field"><Icon d={USER} /><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Nhập tên đăng nhập" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></span>
@@ -151,6 +149,5 @@ export function LoginScreen({ onSubmit, error, restoring = false }: {
       {error && !busy && <p className="lg-error" role="alert">{error}</p>}
       <button className="lg-submit" type="submit" disabled={busy} aria-busy={busy}>{busy ? "Đang đăng nhập..." : <>Đăng nhập <Icon d={ARROW} /></>}</button>
     </form>
-    {restoring && <div className="lg-restoring" role="status"><i className="lg-spinner" aria-hidden="true" /><p>Đang khôi phục phiên đăng nhập...</p></div>}
   </LoginShell>;
 }
