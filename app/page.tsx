@@ -1748,7 +1748,7 @@ function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManage
             : !canSchedule ? <button type="button" className="primary" disabled>Chưa có mẫu lịch</button>
               : <button type="button" className="primary" onClick={onContinue}>Xác nhận điểm danh & mở chọn số</button>;
   return <section className="panel checkin ci">{header}
-    <div className="panel-head ci-head"><div><h2>Điểm danh thành viên</h2><p className="ci-kick"><b>{n}</b> có mặt{waiting > 0 && ` · ${waiting} chưa điểm danh`}{absent > 0 && ` · ${absent} vắng`}</p></div>{myCard}</div>
+    <div className="panel-head ci-head"><div><h2>Điểm danh thành viên</h2><p className="ci-kick"><b className="is-in">{n} có mặt</b>{waiting > 0 && ` · ${waiting} chưa điểm danh`}{absent > 0 && <> · <b className="is-out">{absent} vắng</b></>}</p></div>{myCard}</div>
     <div className="ci-cols">{([1, 2] as const).map((level) => {
       const group = members.filter((m) => m.level === level).sort((a, b) => order[state(a)] - order[state(b)]);
       return <section key={level} className={`ci-col lv-${level}`} aria-label={`Level ${level}`}>

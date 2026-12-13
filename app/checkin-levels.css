@@ -49,6 +49,14 @@
   font-weight: 700;
 }
 
+.ci-kick b.is-in {
+  color: var(--ci-ok-text);
+}
+
+.ci-kick b.is-out {
+  color: var(--ci-no-text);
+}
+
 .ci-me {
   position: relative;
   isolation: isolate;
