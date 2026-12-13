@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 // The sign-in screen: a night (dark theme) or daylight (light theme) hall with a badminton court drawn to BWF
 // measurements on the left, the form on the right; on phones the court sits on top and the form slides up over it.
@@ -78,7 +78,7 @@ const FIRST_COURT = courtSvg(FIRST_W, FIRST_H, true);
 
 function Court() {
   const ref = useRef<SVGSVGElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const svg = ref.current;
     if (!svg) return;
     const draw = () => {
@@ -86,6 +86,7 @@ function Court() {
       if (!width || !height) return;
       svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
       svg.innerHTML = courtSvg(width, height, window.matchMedia(COMPACT).matches);
+      svg.dataset.drawn = "";
     };
     draw();
     const observer = new ResizeObserver(draw);
@@ -93,7 +94,8 @@ function Court() {
     return () => observer.disconnect();
   }, []);
   // Drawn on the server too, for a phone-sized screen, so the court is there from the first paint (the loading screen
-  // shows before the app's script has run); the effect then redraws it for the real size.
+  // shows before the app's script has run); before the first paint the effect redraws it for the real size. Other screens
+  // keep it hidden until then (app/login.css).
   return <svg ref={ref} className="lg-court" aria-hidden="true" viewBox={`0 0 ${FIRST_W} ${FIRST_H}`} preserveAspectRatio="xMidYMax slice" dangerouslySetInnerHTML={{ __html: FIRST_COURT }} />;
 }
 

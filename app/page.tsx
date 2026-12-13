@@ -2070,6 +2070,10 @@ function usePrefetchInsight({ sessionId, matchNo, score, teamA, teamB, namesBySl
 function MatchDetails({ ref, sessionId, matchNo, score, played, teamA, teamB, namesBySlot, people, eloByName }: { ref?: Ref<HTMLDivElement>; sessionId: string | null; matchNo: number; score: string; played: boolean; teamA: readonly [number, number]; teamB: readonly [number, number]; namesBySlot: Record<number, string>; people: Map<string, MatchPerson>; eloByName: Record<string, number> }) {
   const cacheKey = insightKey(sessionId, matchNo, [...teamA, ...teamB], namesBySlot, score);
   const [insight, setInsight] = useState<MatchInsight | null>(() => insightCache.get(cacheKey) ?? null);
+  // The AI words already written when the row opened (kept, or read from the server with the facts) show at once with the
+  // row; only words written while it is open play word by word, so nothing moves inside the row while it grows.
+  const [known, setKnown] = useState<ReadonlySet<string>>(() => new Set([insight?.afterMatch, insight?.prediction].filter((text): text is string => Boolean(text))));
+  const reveal = (text: string) => <RevealText text={text} animate={!known.has(text)} />;
   useEffect(() => { if (insight) insightCache.set(cacheKey, insight); }, [cacheKey, insight]);
   const afterMatchRef = useRef<string | null>(null);
   useEffect(() => { afterMatchRef.current = insight?.afterMatch ?? null; }, [insight]);
@@ -2093,7 +2097,7 @@ function MatchDetails({ ref, sessionId, matchNo, score, played, teamA, teamB, na
       // The facts first, so they show at once; then the AI: a guess before the match, congratulations once it is played.
       const facts = await ask("none");
       if (cancelled) return;
-      if (facts) setInsight(facts);
+      if (facts) { setInsight(facts); setKnown((current) => new Set([...current, ...[facts.afterMatch, facts.prediction].filter((text): text is string => Boolean(text))])); }
       setFailed(false);
       const mode = facts?.result ? (facts.afterMatch ? null : "result") : played || facts?.prediction ? null : "predict";
       if (!mode) return;
@@ -2158,12 +2162,12 @@ function MatchDetails({ ref, sessionId, matchNo, score, played, teamA, teamB, na
     {/* After the match: the AI's congratulations and comfort, with its guess from before kept below for comparison. */}
     {played && ready && (insight?.afterMatch || predicting || failed) && <p className={`match-guess${predicting && !insight?.afterMatch ? " is-busy" : ""}`}>
       <span className="app-icon app-icon-ai" aria-hidden="true" />
-      <span>{insight?.afterMatch ? <RevealText text={insight.afterMatch} /> : predicting ? "AI đang xem kết quả trận này…" : "Chưa có lời bình sau trận, mở lại sau ít phút nhé."}</span>
+      <span>{insight?.afterMatch ? reveal(insight.afterMatch) : predicting ? "AI đang xem kết quả trận này…" : "Chưa có lời bình sau trận, mở lại sau ít phút nhé."}</span>
     </p>}
-    {played && insight?.prediction && <p className="match-guess is-before"><span className="match-guess-label">Trước trận</span><span><RevealText text={insight.prediction} /></span></p>}
+    {played && insight?.prediction && <p className="match-guess is-before"><span className="match-guess-label">Trước trận</span><span>{reveal(insight.prediction)}</span></p>}
     {!played && ready && (insight?.prediction || predicting || failed) && <p className={`match-guess${predicting && !insight?.prediction ? " is-busy" : ""}`}>
       <span className="app-icon app-icon-ai" aria-hidden="true" />
-      <span>{insight?.prediction ? <RevealText text={insight.prediction} /> : predicting ? "AI đang dự đoán trận này…" : "Chưa dự đoán được, mở lại sau ít phút nhé."}</span>
+      <span>{insight?.prediction ? reveal(insight.prediction) : predicting ? "AI đang dự đoán trận này…" : "Chưa dự đoán được, mở lại sau ít phút nhé."}</span>
     </p>}
   </div>;
 }

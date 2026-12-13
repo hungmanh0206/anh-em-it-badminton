@@ -96,7 +96,11 @@ html:has(.lg-page):not(#_):not(#_) { scrollbar-gutter: auto; }
   pointer-events: none;
 }
 
-.lg-court { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.lg-court { position: absolute; inset: 0; display: block; width: 100%; height: 100%; transition: opacity 240ms ease; }
+/* The court drawn on the server has a phone's shape: show it before the script only on a phone held upright; any other screen
+   waits for the drawing made for its own size, or the court shows huge over the headline. */
+.lg-court:not([data-drawn]) { opacity: 0; }
+@media (max-width: 600px) and (max-aspect-ratio: 3/4) { .lg-court:not([data-drawn]) { opacity: 1; } }
 .lg-court .lg-floor-fade { stop-color: var(--lg-floor-far); stop-opacity: 0; }
 .lg-court .lg-floor-far { stop-color: var(--lg-floor-far); }
 .lg-court .lg-floor-near { stop-color: var(--lg-floor-near); }

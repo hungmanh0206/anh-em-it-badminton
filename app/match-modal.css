@@ -841,18 +841,34 @@
     --row-pad: 14px;
     --row-lead: 28px;
     --row-tail: 0px;
+    --strip-bg: rgba(255, 183, 0, 0.07);
+    --strip-line: rgba(138, 101, 6, 0.12);
     padding-inline: var(--row-pad) !important;
+  }
+
+  /* The strip is drawn on the row itself, so it runs the row's whole height with the details open too; the number and
+     the chevron stay put on the line-up's row. Out over the row's 1px transparent border, or a light rim shows. */
+  .result-entry-panel .match-result-row.match-open-row::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    left: -1px;
+    z-index: -1;
+    width: calc(var(--row-lead) + var(--row-pad) + 1px);
+    border-right: 1px solid var(--strip-line);
+    border-radius: 15px 0 0 15px;
+    background: var(--strip-bg);
+    pointer-events: none;
   }
 
   .match-open-row .match-result-meta:not(#_):not(#_):not(#_) {
     align-self: stretch;
     justify-content: center;
-    /* Out over the row's 1px transparent border too, or a light rim shows round the strip. */
     width: calc(var(--row-lead) + var(--row-pad) + 1px);
     margin: -9px 0 -9px calc(-1 * var(--row-pad) - 1px);
-    border-right: 1px solid rgba(138, 101, 6, 0.12);
-    border-radius: 15px 0 0 15px;
-    background: rgba(255, 183, 0, 0.07);
+    border: 0;
+    background: none;
     color: #8a6506;
   }
 
@@ -862,16 +878,22 @@
     letter-spacing: -0.04em;
   }
 
+  :root[data-theme="dark"] .result-entry-panel .match-result-row.match-open-row:not(#_):not(#_) {
+    --strip-bg: rgba(0, 0, 0, 0.16);
+    --strip-line: rgba(255, 220, 116, 0.1);
+  }
+
   :root[data-theme="dark"] .match-open-row .match-result-meta:not(#_):not(#_):not(#_) {
-    border-right-color: rgba(255, 220, 116, 0.1);
-    background: rgba(0, 0, 0, 0.16);
     color: #ffd66b;
   }
 
   /* On a played match the strip sits on the winner's colour: a white number reads on green and red alike. */
+  .result-entry-panel .match-result-row.match-open-row:is(.result-a-wins, .result-b-wins):not(#_):not(#_) {
+    --strip-bg: rgba(0, 0, 0, 0.1);
+    --strip-line: rgba(255, 255, 255, 0.16);
+  }
+
   .match-open-row:is(.result-a-wins, .result-b-wins) .match-result-meta:not(#_):not(#_):not(#_) {
-    border-right-color: rgba(255, 255, 255, 0.16);
-    background: rgba(0, 0, 0, 0.1);
     color: #fff;
   }
 }

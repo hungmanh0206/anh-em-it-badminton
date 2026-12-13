@@ -19,11 +19,6 @@ export function RevealText({ text, animate = true }: { text: string; animate?: b
 
 const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 
-// While any block is opening or closing, <html> carries "is-reflowing": the blocks that slide along below it get their
-// own compositor layers (app/motion.css), so moving them each frame is a cheap shift instead of a full repaint.
-let reflowing = 0;
-const startReflow = () => { if (reflowing++ === 0) document.documentElement.classList.add("is-reflowing"); };
-const endReflow = () => { if (--reflowing === 0) document.documentElement.classList.remove("is-reflowing"); };
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Opening and closing a block smoothly: its height (and margins) grow from nothing or shrink to it, and while it is open
@@ -53,18 +48,14 @@ export function useCollapse<T extends HTMLElement>(open: boolean) {
     el.style.overflow = "hidden";
     const animation = el.animate(frames, options);
     running.current = animation;
-    startReflow();
-    let ended = false;
-    const end = () => { if (!ended) { ended = true; endReflow(); } };
-    animation.oncancel = end;
     animation.onfinish = () => {
-      end();
+      // A close keeps its held frame (and overflow) until the block goes; a quick reopen cancels it through `running`.
+      if (to === null) { done?.(); return; }
       running.current = null;
       el.style.overflow = "";
       const height = el.offsetHeight;
       natural.current = height;
-      if (to !== null && shown.current && Math.abs(height - to) > 1) play(el, [{ height: `${to}px` }, { height: `${height}px` }], { duration: 240, easing: EASE_OUT }, height);
-      done?.();
+      if (shown.current && Math.abs(height - to) > 1) play(el, [{ height: `${to}px` }, { height: `${height}px` }], { duration: 240, easing: EASE_OUT }, height);
     };
   };
 
@@ -81,7 +72,9 @@ export function useCollapse<T extends HTMLElement>(open: boolean) {
     fadeTo(el, open, still);
     // Both ways start fast and settle (ease-out): the block answers the tap at once instead of lingering first.
     if (open) play(el, [none, full], { duration: still ? 0 : 280, easing: EASE_OUT }, height);
-    else play(el, [{ ...full, height: `${el.offsetHeight}px` }, none], { duration: still ? 0 : 200, easing: EASE_OUT }, null, () => { fade.current?.cancel(); fade.current = null; setMounted(false); });
+    // Closing holds its last frame (height 0, faded out) until React removes the block: letting the animations go first
+    // would show the whole block again for a frame.
+    else play(el, [{ ...full, height: `${el.offsetHeight}px` }, none], { duration: still ? 0 : 200, easing: EASE_OUT, fill: "forwards" }, null, () => setMounted(false));
     // play() is recreated each render but only uses refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mounted]);

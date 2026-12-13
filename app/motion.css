@@ -268,21 +268,3 @@ textarea {
   .reveal-text > span { animation: none; }
 }
 
-/* A match row's details fading in as they load (the row's height eases with them, app/ui/reveal-text.tsx). */
-.match-details > .match-facts,
-.match-details > .match-guess {
-  animation: motionFadeIn 320ms var(--motion-ease-out) backwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .match-details > .match-facts,
-  .match-details > .match-guess { animation: none; }
-}
-
-/* While a block opens or closes (app/ui/reveal-text.tsx useCollapse): the rows and the footer below it get their own
-   compositor layers, so sliding them each frame only moves layers and never repaints their pictures and shadows. */
-.is-reflowing .result-list > .result-row,
-.is-reflowing .site-footer,
-.is-reflowing .zc-sec {
-  will-change: transform;
-}
