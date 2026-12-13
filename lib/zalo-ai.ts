@@ -54,11 +54,12 @@ Quy tắc:
 Chỉ trả về một dòng JSON, ví dụ: {"command":"member_elo","subject":"Quý","sure":true} hoặc {"command":"checkout","sure":false} hoặc {"command":"clarify","ask":"Bạn muốn ...?"}.`;
 
 /** The command a message most likely asks for, or null when the AI is unavailable or unsure. */
-export async function routeZaloMessage(text: string, { members, sender, sessionDate, history = [] }: { members: string[]; sender?: string | null; sessionDate: string; history?: ChatTurn[] }): Promise<ZaloRoute | null> {
+export async function routeZaloMessage(text: string, { members, sender, sessionDate, history = [], lessons = "" }: { members: string[]; sender?: string | null; sessionDate: string; history?: ChatTurn[]; lessons?: string }): Promise<ZaloRoute | null> {
   const context = [
     `DANH SÁCH THÀNH VIÊN: ${members.join(", ") || "(trống)"}`,
     `NGƯỜI NHẮN: ${sender || "chưa liên kết tài khoản"}`,
     `BUỔI CHƠI TỚI: ${sessionDate}`,
+    ...(lessons ? [lessons] : []),
     ...(history.length ? ["HỘI THOẠI GẦN ĐÂY (để hiểu câu hỏi tiếp nối như «thế còn Quý?», «tháng trước thì sao?»):",
       ...history.slice(-6).map((turn) => `${turn.role === "user" ? "Người nhắn" : "Bot"}: ${turn.content.slice(0, 300).replace(/\s+/g, " ")}`)] : []),
     `TIN NHẮN: ${text.slice(0, 500)}`,

@@ -30,7 +30,7 @@ const corpus = [
   ["lịch chơi", ["date"]], ["tuần này đánh ngày nào", ["date"]], ["khi nào đánh", ["date","question"]], ["mấy giờ đánh", ["question"]], ["đánh ở sân nào", ["question"]],
   // score entry
   ["trận 3 21-15", ["score_entry"]], ["nhập tỉ số trận 2: 21 18", ["score_entry"]], ["trận 1 tỉ số 21-19", ["score_entry"]], ["sửa trận 3 thành 21-17", ["score_entry"]], ["lưu trận 3 21-15", ["score_entry"]], ["t3 21-15", ["score_entry"]], ["nhập điểm cho trận 3 21-15 giúp anh", ["score_entry"]],
-  ["đúng", ["confirm"]], ["ok", ["confirm"]], ["hủy", ["cancel"]], ["ừ", ["confirm"]], ["có", ["confirm"]], ["dạ vâng", ["confirm"]], ["ok làm đi", ["confirm"]], ["không", ["deny"]], ["thôi khỏi", ["deny"]], ["ko đâu", ["deny"]],
+  ["đúng", ["confirm"]], ["ok", ["confirm"]], ["hủy", ["cancel"]], ["ừ", ["confirm"]], ["nhớ là anh zai là Hùng", ["teach"]], ["ghi nhớ: hỏi kèo là dự đoán trận", ["teach"]], ["từ giờ hiểu là trận 4 là trận sắp đánh", ["teach"]], ["nhớ giúp em là thứ 7 này nghỉ", ["question","checkout"]], ["có", ["confirm"]], ["dạ vâng", ["confirm"]], ["ok làm đi", ["confirm"]], ["không", ["deny"]], ["thôi khỏi", ["deny"]], ["ko đâu", ["deny"]],
   // ranking / elo
   ["bxh", ["ranking"]], ["xem bảng xếp hạng", ["ranking"]], ["ai đang dẫn đầu", ["ranking"]], ["bxh tháng trước", ["ranking"]],
   ["tôi xếp hạng mấy", ["member_ranking"]], ["Quý đứng thứ mấy", ["member_ranking"]], ["hạng của Thành là bao nhiêu", ["member_ranking"]],

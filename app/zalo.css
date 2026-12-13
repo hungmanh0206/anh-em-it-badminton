@@ -184,6 +184,33 @@
 .zc-q-remove:not(#_):not(#_):hover { background: var(--zc-off-bg); color: var(--zc-ink); }
 .zc-q-remove svg { width: 14px; height: 14px; }
 
+/* Admins: the bot's lessons. A waiting one is tinted until it is approved; its approve button sits beside the remove. */
+.zc .zc-lesson-input:not(#_):not(#_):not(#_):not(#_) {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: var(--field-bg) !important;
+  box-shadow: var(--field-lift) !important;
+  color: var(--field-ink) !important;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  outline: 0;
+}
+.zc .zc-lesson-input:not(#_):not(#_):not(#_):not(#_):focus { box-shadow: var(--field-focus) !important; }
+.zc .zc-lesson-input:not(#_):not(#_):not(#_):not(#_)::placeholder { color: var(--field-placeholder); font-weight: 500; }
+.zc-lesson-error:not(#_) { margin: 0; color: var(--zc-danger); font-size: 13px; font-weight: 700; }
+.zc-qs li.is-waiting { background: var(--zc-accent-bg); }
+.zc-q-tag.is-approved { background: var(--zc-on-bg); color: var(--zc-on); }
+.zc-q-ctx:not(#_) { margin: 4px 0 0; color: var(--zc-muted); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.zc-q-actions { display: flex; align-items: center; gap: 4px; }
+.zc-q-approve:not(#_):not(#_) { height: 28px; margin: 0; padding: 0 10px; border: 0; border-radius: 8px; background: var(--zc-on-bg); box-shadow: none; color: var(--zc-on); font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+.zc-q-approve:not(#_):not(#_):hover { filter: brightness(0.96); }
+
 .zc-feedback:not(#_) { margin: 0; padding: 0 24px 20px; color: var(--zc-on); font-size: 13.5px; font-weight: 700; }
 .zc-feedback.is-error:not(#_) { color: var(--zc-danger); }
 

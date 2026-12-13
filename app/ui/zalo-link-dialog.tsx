@@ -120,10 +120,85 @@ export function ZaloLinkDialog({ memberName, status, onClose, onChanged }: {
         </div>}
       </div>}
 
+      {bot && <LessonsSection />}
+
       {bot && <UnansweredSection />}
 
       {feedback && <p className={`zc-feedback${feedback.error ? " is-error" : ""}`} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
     </section>
+  </div>;
+}
+
+type Lesson = { id: number; lesson: string; source: "taught" | "correction"; author: string | null; context: string | null; approved: boolean; created_at: string };
+
+// Admins: what the bot has learnt. Lessons the admin teaches (here or «nhớ là …» in Zalo) apply at once; the others
+// (members' «nhớ là …», lessons the bot drew from a correction) wait here for «Duyệt».
+function LessonsSection() {
+  const [items, setItems] = useState<Lesson[] | null>(null);
+  const [ready, setReady] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
+
+  const load = () => authed("/api/zalo/lessons").then((payload) => {
+    setItems(Array.isArray(payload.items) ? payload.items as Lesson[] : []);
+    setReady(payload.ready !== false);
+  });
+  useEffect(() => {
+    let live = true;
+    authed("/api/zalo/lessons").then((payload) => {
+      if (!live) return;
+      setItems(Array.isArray(payload.items) ? payload.items as Lesson[] : []);
+      setReady(payload.ready !== false);
+    }).catch(() => { if (live) setItems([]); });
+    return () => { live = false; };
+  }, []);
+
+  const act = async (method: "POST" | "PATCH" | "DELETE", body: Record<string, unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await authed("/api/zalo/lessons", { method, body: JSON.stringify(body) });
+      if (method === "POST") setDraft("");
+      await load();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Chưa lưu được, thử lại nhé.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const waiting = items?.filter((item) => !item.approved).length ?? 0;
+  const lesson = draft.trim();
+
+  return <div className="zc-sec">
+    <div className="zc-sec-head"><h3>Bot đã học</h3>{waiting > 0 && <span className="zc-q-tag">{waiting} chờ duyệt</span>}</div>
+    {!items ? <p className="zc-muted">Đang tải…</p> : !ready ? <p className="zc-text">Chạy migration 027 trong Supabase để bật mục này.</p> : <>
+      <p className="zc-text">Dạy bot bằng cách nhắc bot rồi nói <b>nhớ là …</b>, hoặc gõ ở dưới. Bài học của Admin dùng ngay; của thành viên và bài bot tự rút khi bị sửa thì chờ bạn duyệt.</p>
+      <form className="zc-code" onSubmit={(event) => { event.preventDefault(); if (lesson.length >= 3) void act("POST", { lesson }); }}>
+        <input className="mq-in zc-lesson-input" value={draft} onChange={(event) => setDraft(event.target.value.slice(0, 300))}
+          placeholder="Ví dụ: «anh zai» là Hùng" aria-label="Bài học mới" disabled={busy} />
+        <button type="submit" className="primary" disabled={lesson.length < 3 || busy}>Lưu</button>
+      </form>
+      {error && <p className="zc-lesson-error" role="alert">{error}</p>}
+      {items.length > 0 && <ul className="zc-qs">
+        {items.map((item) => <li key={item.id} className={item.approved ? undefined : "is-waiting"}>
+          <div>
+            <p className="zc-q">{item.lesson}</p>
+            {item.context && <p className="zc-q-ctx">{item.context}</p>}
+            <p className="zc-q-meta">
+              <span className={`zc-q-tag${item.approved ? " is-approved" : ""}`}>{item.approved ? "Đang dùng" : "Chờ duyệt"}</span>
+              {item.source === "correction" ? "Bot tự rút" : item.author ? `${item.author} dạy` : "Được dạy"} · {when(item.created_at)}
+            </p>
+          </div>
+          <div className="zc-q-actions">
+            {!item.approved && <button type="button" className="zc-q-approve" onClick={() => void act("PATCH", { id: item.id })} disabled={busy}>Duyệt</button>}
+            <button type="button" className="zc-q-remove" onClick={() => void act("DELETE", { id: item.id })} disabled={busy} aria-label="Xóa bài học này"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg></button>
+          </div>
+        </li>)}
+      </ul>}
+    </>}
   </div>;
 }
 

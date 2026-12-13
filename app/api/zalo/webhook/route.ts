@@ -14,6 +14,7 @@ import { clearSessionRecap } from "@/lib/session-recap";
 import { refreshAiAfterScores } from "@/lib/ai-refresh";
 import { createSessionSchedule } from "@/lib/session-schedule-server";
 import { openSessionDraw } from "@/lib/session-draw-open-server";
+import { addLesson, draftCorrectionLesson, lessonsText } from "@/lib/zalo-lessons";
 import { announceCheckinComplete, announceDrawOpened, attendanceChangeText, postToClubGroup, announceMonthClosed, announceSchedule, announceSessionResults } from "@/lib/zalo-announce";
 import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, parseZaloReadIntent, pickByName } from "@/lib/zalo-command";
 import { drawMemberSlot } from "@/lib/draw-slot-server";
@@ -417,6 +418,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
       const { data: members } = await admin.from("profiles").select("full_name").eq("is_active", true);
       const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
       const routed = await routeZaloMessage(question, {
+        lessons: await lessonsText(admin),
         members: (members ?? []).map((row) => String(row.full_name ?? "").trim()).filter(Boolean),
         sender: profile?.is_active ? profile.full_name : guessedName ?? null,
         sessionDate: normalizeSessionDateKey(targetSessionDateKey(now)).split("-").reverse().join("/"),
@@ -648,6 +650,21 @@ async function handleMessage(message: { text: string; date?: number; displayName
       if (!result.alreadyClosed) await result.recap();
       return;
     }
+    // «Nhớ là …»: the admin's lesson is used at once; anyone else's waits for the admin in the app.
+    if (kind === "teach") {
+      const isAdmin = Boolean(link && profile?.is_active && effectiveMemberRole(profile.role, profile.description) === "admin");
+      const lesson = parsed.lesson ?? "";
+      const status = await addLesson(admin, {
+        text: lesson, source: "taught", approved: isAdmin,
+        author: profile?.is_active && profile.full_name ? profile.full_name : guessedName ?? message.displayName ?? null,
+      });
+      await reply(status === "not_ready" ? "Mình chưa học được: Admin cần chạy migration 027 trong Supabase trước."
+        : status === "too_short" ? "Bạn muốn mình nhớ điều gì? Nói rõ giúp mình nhé, ví dụ «nhớ là …»."
+        : status === "exists" ? `Mình đã biết điều này rồi${isAdmin ? "" : " (hoặc nó đang chờ Admin duyệt)"}.`
+        : isAdmin ? `Đã nhớ: «${lesson}». Từ giờ mình trả lời theo điều này.`
+        : `Mình đã ghi lại: «${lesson}». Admin duyệt trong app (mục Zalo) là mình dùng luôn nhé.`);
+      return;
+    }
     if (kind === "reported_wrong") {
       const lastQuestion = history.findLast((turn) => turn.role === "user");
       const lastAnswer = history.findLast((turn) => turn.role === "assistant");
@@ -851,6 +868,24 @@ async function handleMessage(message: { text: string; date?: number; displayName
       }
       answer = plainZaloText(answer);
       await reply(answer.length > 2000 ? `${answer.slice(0, 1997)}...` : answer);
+      // «Không phải, … mới đúng» right after an answer: the bot drafts a lesson from the correction, for the admin to approve.
+      const plainQuestion = normalizeZaloText(question);
+      if (history.some((turn) => turn.role === "assistant") && plainQuestion.split(" ").length >= 3
+        && /^(?:sai|nham|khong phai|ko phai|k phai|khong dung|ko dung|chua dung|khong,|ko,)\b/.test(plainQuestion)) {
+        try {
+          const drafted = await draftCorrectionLesson([...history, { role: "user", content: question }]);
+          if (drafted) {
+            const last = history.findLast((turn) => turn.role === "user")?.content ?? "";
+            await addLesson(admin, {
+              text: drafted, source: "correction", approved: false,
+              author: profile?.is_active && profile.full_name ? profile.full_name : guessedName ?? null,
+              context: `Hỏi: ${last.slice(0, 200)} | Sửa: ${question.slice(0, 300)}`,
+            });
+          }
+        } catch {
+          // A lesson is a bonus: the answer has gone out already.
+        }
+      }
     } else if (!privateChat) {
       if (period) {
         await reply("Mình hiểu mốc thời gian, nhưng chưa rõ bạn muốn xem mục nào. Bạn hỏi cụ thể BXH, một trận đấu hoặc lịch chơi nhé.");
