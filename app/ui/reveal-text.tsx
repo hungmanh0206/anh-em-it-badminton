@@ -18,6 +18,12 @@ export function RevealText({ text, animate = true }: { text: string; animate?: b
 }
 
 const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+// While any block is opening or closing, <html> carries "is-reflowing": the blocks that slide along below it get their
+// own compositor layers (app/motion.css), so moving them each frame is a cheap shift instead of a full repaint.
+let reflowing = 0;
+const startReflow = () => { if (reflowing++ === 0) document.documentElement.classList.add("is-reflowing"); };
+const endReflow = () => { if (--reflowing === 0) document.documentElement.classList.remove("is-reflowing"); };
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Opening and closing a block smoothly: its height (and margins) grow from nothing or shrink to it, and while it is open
@@ -37,7 +43,12 @@ export function useCollapse<T extends HTMLElement>(open: boolean) {
     el.style.overflow = "hidden";
     const animation = el.animate(frames, options);
     running.current = animation;
+    startReflow();
+    let ended = false;
+    const end = () => { if (!ended) { ended = true; endReflow(); } };
+    animation.oncancel = end;
     animation.onfinish = () => {
+      end();
       running.current = null;
       el.style.overflow = "";
       const height = el.offsetHeight;

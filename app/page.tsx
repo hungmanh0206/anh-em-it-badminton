@@ -1976,9 +1976,27 @@ type MatchInsight = {
 };
 
 // A row's details, opening and closing smoothly (the row grows and shrinks; app/ui/reveal-text.tsx).
-function RowDetails({ open, ...props }: { open: boolean } & Omit<Parameters<typeof MatchDetails>[0], "ref">) {
+function RowDetails({ open, ...props }: { open: boolean } & MatchDetailsProps) {
   const { mounted, ref } = useCollapse<HTMLDivElement>(open);
   return mounted ? <MatchDetails ref={ref} {...props} /> : null;
+}
+
+type MatchDetailsProps = Omit<Parameters<typeof MatchDetails>[0], "ref">;
+
+// One row of Lịch thi đấu. It keeps its own open/closed state, so opening it redraws this row only, not the whole list.
+function MatchRow({ index, className, label, onOpenMatch, details, children }: { index: number; className: string; label: string; onOpenMatch: (index: number) => void; details: MatchDetailsProps; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  usePrefetchInsight(details);
+  return <div role="button" tabIndex={0} className={className} aria-label={label} onClick={() => onOpenMatch(index)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenMatch(index); } }}>
+    <div className="match-result-meta"><b>{index + 1}</b>
+      <button type="button" className={`match-expand${expanded ? " is-open" : ""}`} aria-expanded={expanded} aria-label={`${expanded ? "Thu gọn" : "Mở"} thông tin trận ${index + 1}`}
+        onClick={(event) => { event.stopPropagation(); setExpanded(!expanded); }} onKeyDown={(event) => event.stopPropagation()}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+    </div>
+    {children}
+    <RowDetails open={expanded} {...details} />
+  </div>;
 }
 
 // How long an open row waits for the server's words after a match before asking for them itself.
@@ -1988,9 +2006,39 @@ const RESULT_WAIT_MS = 25_000;
 // these two pairs, and the AI's one-line guess (not played yet; written once per match, /api/match-insight).
 // What each opened row last showed, so opening it again shows it at once at its full height (it still refreshes).
 const insightCache = new Map<string, MatchInsight>();
+const insightKey = (sessionId: string | null, matchNo: number, slots: readonly number[], namesBySlot: Record<number, string>, score: string) =>
+  `${sessionId}:${matchNo}:${slots.map((slot) => namesBySlot[slot] ?? "").join(",")}:${score}`;
+
+// Rows fetch their facts (and any AI words already written) while the browser is idle, so opening one grows it once to
+// its full height instead of in steps as they arrive.
+function usePrefetchInsight({ sessionId, matchNo, score, teamA, teamB, namesBySlot, people }: MatchDetailsProps) {
+  const slots = [...teamA, ...teamB];
+  const usernames = slots.map((slot) => people.get(namesBySlot[slot] ?? "")?.username);
+  const cacheKey = insightKey(sessionId, matchNo, slots, namesBySlot, score);
+  const names = usernames.join(",");
+  useEffect(() => {
+    if (!sessionId || !supabase || usernames.some((name) => !name) || insightCache.has(cacheKey)) return;
+    const client = supabase;
+    let cancelled = false;
+    const run = async () => {
+      const { data: { session } } = await client.auth.getSession();
+      if (cancelled || !session?.access_token) return;
+      const response = await fetch("/api/match-insight", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ sessionId, matchNo, a: usernames.slice(0, 2), b: usernames.slice(2), mode: "none" }) }).catch(() => null);
+      const result = await response?.json().catch(() => null) as { insight?: MatchInsight } | null;
+      if (!cancelled && response?.ok && result?.insight && !insightCache.has(cacheKey)) insightCache.set(cacheKey, result.insight);
+    };
+    // Spread out, after the screen has settled: one row at a time while the browser is idle.
+    const delay = 600 + matchNo * 250;
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+    const timer = window.setTimeout(() => { if (idle) idle(() => void run(), { timeout: 2000 }); else void run(); }, delay);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+    // names stands for the four usernames.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, matchNo, cacheKey, names]);
+}
 
 function MatchDetails({ ref, sessionId, matchNo, score, played, teamA, teamB, namesBySlot, people, eloByName }: { ref?: Ref<HTMLDivElement>; sessionId: string | null; matchNo: number; score: string; played: boolean; teamA: readonly [number, number]; teamB: readonly [number, number]; namesBySlot: Record<number, string>; people: Map<string, MatchPerson>; eloByName: Record<string, number> }) {
-  const cacheKey = `${sessionId}:${matchNo}:${[...teamA, ...teamB].map((slot) => namesBySlot[slot] ?? "").join(",")}:${score}`;
+  const cacheKey = insightKey(sessionId, matchNo, [...teamA, ...teamB], namesBySlot, score);
   const [insight, setInsight] = useState<MatchInsight | null>(() => insightCache.get(cacheKey) ?? null);
   useEffect(() => { if (insight) insightCache.set(cacheKey, insight); }, [cacheKey, insight]);
   const afterMatchRef = useRef<string | null>(null);
@@ -2103,8 +2151,6 @@ function Match({ match, i, namesBySlot }: { match: ScheduleMatch; i: number; nam
 function Results({ eloByName, header, monthClosed, scenario, onEditingChange, matches, drawn, people, scores, setScores, confirmedMatches, setConfirmedMatches, sessionId, canManageScores, onSaved }: { eloByName: Record<string, number>; header?: ReactNode; monthClosed?: string | null; scenario: ScheduleScenario; onEditingChange: (rows: number[]) => void; matches: ScheduleMatch[]; drawn: Record<string, number>; people: Map<string, MatchPerson>; scores: Record<number, [string, string]>; setScores: Dispatch<SetStateAction<Record<number, [string, string]>>>; confirmedMatches: Record<number, boolean>; setConfirmedMatches: Dispatch<SetStateAction<Record<number, boolean>>>; sessionId: string | null; canManageScores: boolean; onSaved: (completed: boolean) => void }) {
   const [openMatch, setOpenMatch] = useState<number | null>(null);
   // Rows whose details are open (win chances, pair records, meetings, the AI's guess).
-  const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
-  const toggleExpanded = (index: number) => setExpanded((current) => { const next = new Set(current); if (next.has(index)) next.delete(index); else next.add(index); return next; });
   const [saving, setSaving] = useState<number | null>(null);
   const { toast, showToast, dismissToast } = useToast();
   const [clearing, setClearing] = useState<number | null>(null);
@@ -2189,18 +2235,12 @@ function Results({ eloByName, header, monthClosed, scenario, onEditingChange, ma
       const hasResultColor = confirmed && isScoreText(scoreAText) && isScoreText(scoreBText) && Number(scoreAText) !== Number(scoreBText);
       const resultClassName = hasResultColor ? (Number(scoreAText) > Number(scoreBText) ? " result-a-wins" : " result-b-wins") : "";
       const open = match.type === "MỞ";
-      return <div role="button" tabIndex={0} className={"result-row schedule-result-row match-result-row match-open-row " + (confirmed ? "confirmed" : "") + resultClassName} key={i} aria-label={`Trận ${i + 1}${confirmed ? `, tỉ số ${scoreAText}–${scoreBText}` : ", chưa có điểm"}`} onClick={() => setOpenMatch(i)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setOpenMatch(i); } }}>
-        <div className="match-result-meta"><b>{i + 1}</b>
-          <button type="button" className={`match-expand${expanded.has(i) ? " is-open" : ""}`} aria-expanded={expanded.has(i)} aria-label={`${expanded.has(i) ? "Thu gọn" : "Mở"} thông tin trận ${i + 1}`}
-            onClick={(event) => { event.stopPropagation(); toggleExpanded(i); }} onKeyDown={(event) => event.stopPropagation()}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-          </button>
-        </div>
+      return <MatchRow key={i} index={i} className={"result-row schedule-result-row match-result-row match-open-row " + (confirmed ? "confirmed" : "") + resultClassName} label={`Trận ${i + 1}${confirmed ? `, tỉ số ${scoreAText}–${scoreBText}` : ", chưa có điểm"}`} onOpenMatch={setOpenMatch}
+        details={{ sessionId, matchNo: i + 1, score: confirmed ? `${scoreAText}-${scoreBText}` : "", played: confirmed, teamA: match.teamA, teamB: match.teamB, namesBySlot, people, eloByName }}>
         <div className="match-result-team match-result-team-a"><TeamPair team={match.teamA} namesBySlot={namesBySlot} open={open} people={people} /></div>
         <div className="match-score-controls" aria-hidden="true"><input readOnly disabled tabIndex={-1} value={scoreAText} /><em>:</em><input readOnly disabled tabIndex={-1} value={scoreBText} /></div>
         <div className="match-result-team match-result-team-b"><TeamPair team={match.teamB} namesBySlot={namesBySlot} open={open} people={people} /></div>
-        <RowDetails open={expanded.has(i)} sessionId={sessionId} matchNo={i + 1} score={confirmed ? `${scoreAText}-${scoreBText}` : ""} played={confirmed} teamA={match.teamA} teamB={match.teamB} namesBySlot={namesBySlot} people={people} eloByName={eloByName} />
-      </div>;
+      </MatchRow>;
     })}</div><Toast toast={toast} onClose={dismissToast} />
     <Presence show={openMatch !== null}>{openMatch !== null && matches[openMatch] && <MatchModal key={openMatch} sessionId={sessionId} eloByName={eloByName} index={openMatch} match={matches[openMatch]} namesBySlot={namesBySlot} people={people} saved={savedScore(openMatch)} confirmed={Boolean(confirmedMatches[openMatch])} canManage={canManageScores} saving={saving === openMatch} showToast={showToast} onClose={() => setOpenMatch(null)} onSave={async (a, b) => { if (await saveMatch(matches[openMatch], openMatch, a, b)) setOpenMatch(null); }} onClear={() => setClearing(openMatch)} />}</Presence>
     <Presence show={clearing !== null}>{clearing !== null && <ConfirmActionModal title={`Xóa điểm trận ${clearing + 1}?`} message={`Kết quả ${savedScore(clearing).join("–")} sẽ bị xóa, trận trở về chưa có điểm. BXH, ELO và Phong độ được tính lại ngay.`} confirmLabel="Xóa điểm" cancelLabel="Hủy" onCancel={() => setClearing(null)} onConfirm={async () => { const index = clearing; setClearing(null); if (await clearMatch(index)) setOpenMatch(null); }} />}</Presence>

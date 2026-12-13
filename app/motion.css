@@ -278,3 +278,11 @@ textarea {
   .match-details > .match-facts,
   .match-details > .match-guess { animation: none; }
 }
+
+/* While a block opens or closes (app/ui/reveal-text.tsx useCollapse): the rows and the footer below it get their own
+   compositor layers, so sliding them each frame only moves layers and never repaints their pictures and shadows. */
+.is-reflowing .result-list > .result-row,
+.is-reflowing .site-footer,
+.is-reflowing .zc-sec {
+  will-change: transform;
+}

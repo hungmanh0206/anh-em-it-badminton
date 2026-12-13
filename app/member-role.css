@@ -248,3 +248,24 @@
     display: inline;
   }
 }
+
+/* List mode, drawn like the ranking table: the list keeps the block's side margin (so its lines start and end with the
+   heading above, not at the block's edges), a hairline between rows only, none above the first or below the last. */
+.panel:not(.page-hero) > .member-table:not(#_):not(#_):not(#_) {
+  margin-inline: var(--block-inset) !important;
+  border: 0 !important;
+}
+
+.member-table > div:not(.empty-ranking):not(#_):not(#_):not(#_) {
+  padding-inline: 0;
+  border-top: 0 !important;
+  border-bottom: 1px solid var(--glass-line, rgba(30, 25, 18, 0.07)) !important;
+}
+
+.member-table > div:not(.empty-ranking):last-child:not(#_):not(#_):not(#_) {
+  border-bottom: 0 !important;
+}
+
+.member-table > .empty-ranking:not(#_):not(#_) {
+  padding-inline: 0;
+}

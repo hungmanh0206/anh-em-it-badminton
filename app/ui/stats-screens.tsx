@@ -452,7 +452,7 @@ export function MemberStatsPage({ data, error, meId, avatar, onOpenMember, membe
       </div></div>
       <div className="page-hero-stats" style={{ "--hero-stat-count": 3 } as CSSProperties}>
         <div><span>ELO</span><b>{nf.format(Math.round(member.elo))}</b></div>
-        <div><span>Hạng ELO</span><b>{rank ? `#${rank}` : "–"}</b></div>
+        <div><span>Hạng ELO</span><b>{rank || "–"}</b></div>
         <div><span>4 tuần qua</span><b className={delta >= 0 ? "st-pos" : "st-neg"}>{signed(delta)}</b></div>
       </div>
     </section>
