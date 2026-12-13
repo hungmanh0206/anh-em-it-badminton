@@ -138,27 +138,9 @@
 }
 
 /* ---------- ELO: two Level groups instead of a podium ---------- */
-/* Level 1 (the top four ELO) in blue, Level 2 in green, shown only in the rank, the rating and the Level. */
-.elo-row.level-1 {
-  --elo-group: 59, 130, 246;
-  --elo-group-ink: #1d4ed8;
-}
-
-.elo-row.level-2 {
-  --elo-group: 34, 197, 94;
-  --elo-group-ink: #15803d;
-}
-
-:root[data-theme="dark"] .elo-row.level-1 {
-  --elo-group-ink: #93c5fd;
-}
-
-:root[data-theme="dark"] .elo-row.level-2 {
-  --elo-group-ink: #86efac;
-}
-
+/* Each Level in its colour (app/levels.css: --elo-group-ink, --elo-group-bg), shown only in the rank, the rating and the Level. */
 .elo-row:is(.level-1, .level-2) .elo-rank:not(#_):not(#_) {
-  background: rgba(var(--elo-group), 0.14) !important;
+  background: var(--elo-group-bg) !important;
   color: var(--elo-group-ink) !important;
 }
 

@@ -3060,7 +3060,7 @@ function EloRanking({ rows, status }: { rows: EloRankingRow[]; status: EloStatus
       <div className="elo-list">
         {rows.length > 0 && <div className="elo-head" aria-hidden="true"><span>Hạng</span><span>Thành viên</span><span>ELO</span><span>Số trận</span><span>Level</span></div>}
         {rows.length ? rows.map((row, index) => {
-          // Not a podium: the top four ELO are Level 1 (blue), everyone else Level 2 (green).
+          // Not a podium: the top four ELO are Level 1 (purple), everyone else Level 2 (blue); colours: app/levels.css.
           return <article className={`elo-row level-${row.level === 1 ? 1 : 2}`} key={row.memberId}>
             <div className="elo-rank" aria-label={`Hạng ${row.rank}`}>{row.rank}</div>
             <div className="person elo-person"><div className={avatarClassName("avatar small", row)} style={avatarStyle(row)}>{row.initials}</div><div><b>{row.name}</b></div></div>

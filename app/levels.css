@@ -68,10 +68,10 @@
 :is(.rank-row, .bxh-table) .level.level-chip-2:not(#_):not(#_):not(#_):not(#_) { background: var(--lv2-bg) !important; color: var(--lv2) !important; }
 
 /* ELO list: each group's colour. */
-.elo-row.level-1:not(#_):not(#_) { --elo-group-ink: var(--lv1); }
-.elo-row.level-2:not(#_):not(#_) { --elo-group-ink: var(--lv2); }
-.elo-m tr.elo-level-1:not(#_):not(#_) { --elo-ink: var(--lv1); }
-.elo-m tr.elo-level-2:not(#_):not(#_) { --elo-ink: var(--lv2); }
+.elo-row.level-1:not(#_):not(#_) { --elo-group-ink: var(--lv1); --elo-group-bg: var(--lv1-bg); }
+.elo-row.level-2:not(#_):not(#_) { --elo-group-ink: var(--lv2); --elo-group-bg: var(--lv2-bg); }
+.elo-m tr.elo-level-1:not(#_):not(#_) { --elo-ink: var(--lv1); --elo-bg: var(--lv1-bg); }
+.elo-m tr.elo-level-2:not(#_):not(#_) { --elo-ink: var(--lv2); --elo-bg: var(--lv2-bg); }
 
 /* Draw wheel: the numbers on its buttons and their glow when picked. */
 .prize-badge:not(.level-2, .level-open):not(#_):not(#_) { --badge-glow: var(--lv1-glow); --badge-text: #7c3aed; }
