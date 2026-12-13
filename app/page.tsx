@@ -2209,6 +2209,7 @@ function MatchModal({ index, match, namesBySlot, people, saved, confirmed, canMa
   const levelTwoFirstSlot = useLevelTwoFirstSlot();
   const [draft, setDraft] = useState<[string, string]>(saved);
   const [red, setRed] = useState({ a: false, b: false });
+  const [detailsOpen, setDetailsOpen] = useState(true);
   const shown = canManage ? draft : saved;
   const winner = confirmed && isScoreText(saved[0]) && isScoreText(saved[1]) && Number(saved[0]) !== Number(saved[1]) ? (Number(saved[0]) > Number(saved[1]) ? "a" : "b") : null;
   const change = (box: 0 | 1, value: string) => {
@@ -2257,8 +2258,14 @@ function MatchModal({ index, match, namesBySlot, people, saved, confirmed, canMa
           </div>
           {team("b")}
         </div>
-        {/* The same details as the row's "Chi tiết": chances, pair records, meetings and the AI's guess. */}
-        <MatchDetails sessionId={sessionId} matchNo={index + 1} score={confirmed ? saved.join("-") : ""} played={confirmed} teamA={match.teamA} teamB={match.teamB} namesBySlot={namesBySlot} people={people} eloByName={eloByName} />
+        {/* The same details as the row's: chances, pair records, meetings and the AI's guess; they open and close smoothly. */}
+        <div className="mm-details-block">
+        <button type="button" className={`mm-details-toggle${detailsOpen ? " is-open" : ""}`} aria-expanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)}>
+          {detailsOpen ? "Thu gọn chi tiết" : "Xem chi tiết trận"}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+        <RowDetails open={detailsOpen} sessionId={sessionId} matchNo={index + 1} score={confirmed ? saved.join("-") : ""} played={confirmed} teamA={match.teamA} teamB={match.teamB} namesBySlot={namesBySlot} people={people} eloByName={eloByName} />
+        </div>
       </div>
       {canManage && <div className="editor-actions mm-actions">
         {confirmed ? <button type="button" className="soft-btn member-avatar-remove" disabled={saving} onClick={onClear}>Xóa điểm</button> : <button type="button" className="soft-btn" disabled={saving} onClick={onClose}>Hủy</button>}

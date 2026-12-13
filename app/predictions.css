@@ -312,7 +312,7 @@
 .match-modal .match-details:not(#_):not(#_) {
   display: grid;
   gap: 8px;
-  margin: 4px 0 0;
+  margin: 12px 0 0;
   padding: 0;
   background: none;
   text-align: left;
@@ -339,3 +339,32 @@
   font-weight: 700;
   line-height: 1.6;
 }
+
+/* The switch and the details in one block, so the details closing to nothing leaves no gap of the window's behind. */
+.mm-details-block { display: grid; min-width: 0; }
+
+/* The score window's switch for its details (MatchModal): a quiet pill under the board, its arrow turning as on the rows. */
+.mm-details-toggle:not(#_):not(#_):not(#_) {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: 6px;
+  width: auto;
+  height: 30px;
+  margin: 0;
+  padding: 0 12px 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--odds-chip);
+  box-shadow: none;
+  color: var(--odds-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+.mm-details-toggle:not(#_):not(#_):not(#_):hover { background: var(--odds-chip-hover); }
+.mm-details-toggle svg { width: 14px; height: 14px; transition: rotate 220ms ease; }
+.mm-details-toggle.is-open svg { rotate: 180deg; }
