@@ -179,3 +179,122 @@
 .member-avatar-actions .member-avatar-remove {
   color: #c2413b !important;
 }
+
+/* ---------- The member's own card (topbar avatar), ProfilePopover's "pp-" markup ----------
+   One inset (20px) for every part; a gold head, a 2 × 2 grid split by a centred cross of hairlines, the form, and a foot
+   split in two equal halves (Zalo · Đăng xuất). Colours come from the Zalo window's tokens (app/zalo.css), light and dark. */
+.member-profile-popover.pp-card {
+  --pp-inset: 20px;
+  --pp-ink: var(--zc-ink);
+  --pp-muted: var(--zc-muted);
+  --pp-line: var(--zc-line);
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: hidden auto;
+}
+/* One flat colour (the modals' glass carries tinted spots); beats glass.css's `.member-profile-popover:not(#_)`. */
+.member-profile-popover.pp-card:not(#_):not(#_) { background: var(--glass-solid) !important; }
+/* One colour for the whole card: no band or wash from the older popover. */
+.member-profile-popover.pp-card::before,
+.member-profile-popover.pp-card::after { content: none !important; display: none !important; }
+
+.pp-card > .profile-close:not(#_):not(#_) { top: 16px !important; right: 16px !important; background: var(--zc-off-bg) !important; box-shadow: none !important; color: var(--pp-ink) !important; }
+
+/* Head: avatar and name on the card's own surface. */
+.pp-card .pp-top:not(#_):not(#_) {
+  display: grid !important;
+  grid-template-columns: 64px minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 16px !important;
+  margin: 0 !important;
+  padding: 24px 60px 20px var(--pp-inset) !important;
+  background: none !important;
+}
+
+.pp-avatar:not(#_):not(#_):not(#_) {
+  width: 64px;
+  height: 64px;
+  font-size: 22px;
+  box-shadow: 0 0 0 3px rgba(255, 214, 109, 0.55), 0 10px 22px rgba(0, 0, 0, 0.22);
+}
+
+.pp-id { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+.pp-id h2:not(#_):not(#_) { overflow: hidden; max-width: 100%; margin: 0; color: var(--pp-ink); font-size: 24px; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; text-overflow: ellipsis; white-space: nowrap; }
+.pp-id p:not(#_):not(#_) { margin: 0; color: var(--pp-muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.pp-elo { display: inline-flex; align-items: center; gap: 4px; height: 26px; margin-top: 4px; padding: 0 11px; border-radius: 999px; background: var(--zc-accent-bg); color: var(--zc-accent); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.pp-elo b { font-weight: 900; font-variant-numeric: tabular-nums; }
+
+/* The month: four equal cells, a hairline cross between them, every number on one baseline. */
+.pp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0 var(--pp-inset);
+  border-top: 1px solid var(--pp-line);
+}
+.pp-grid > div { display: grid; gap: 4px; padding: 16px 0; }
+.pp-grid > div:nth-child(even) { padding-left: 20px; border-left: 1px solid var(--pp-line); }
+.pp-grid > div:nth-child(n + 3) { border-top: 1px solid var(--pp-line); }
+.pp-grid dt { color: var(--pp-muted); font-size: 12px; font-weight: 700; }
+.pp-grid dd { display: flex; align-items: baseline; gap: 6px; margin: 0; color: var(--pp-ink); font-size: 24px; font-weight: 900; line-height: 1.1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.pp-grid dd i { color: var(--pp-muted); font-style: normal; font-weight: 700; }
+.pp-grid dd small { color: var(--pp-muted); font-size: 12.5px; font-weight: 700; letter-spacing: 0; }
+.pp-grid dd.is-gold { color: var(--zc-accent); }
+.pp-grid dd.is-muted { color: var(--pp-muted); }
+.pp-grid dd.is-up { color: var(--zc-on); }
+.pp-grid dd.is-down { color: var(--zc-danger); }
+.pp-grid dd .inline-app-icon { width: 20px; height: 20px; }
+
+.pp-form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 var(--pp-inset);
+  padding: 14px 0 16px;
+  border-top: 1px solid var(--pp-line);
+  color: var(--pp-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.pp-badges:not(#_) { gap: 6px; }
+.pp-badges .form-badge:not(#_):not(#_) { width: 26px; height: 26px; min-width: 26px; font-size: 11px; }
+
+/* Foot: two equal halves under one hairline, a hairline between them. */
+.pp-card > .pp-foot:not(#_) { margin: 0 !important; }
+.pp-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--pp-line);
+}
+.pp-action:not(#_):not(#_) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  height: 58px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--pp-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+.pp-action + .pp-action:not(#_):not(#_) { border-left: 1px solid var(--pp-line); }
+.pp-action:only-child:not(#_):not(#_) { grid-column: 1 / -1; }
+.pp-action:not(#_):not(#_):hover { background: var(--zc-off-bg); }
+.pp-action:not(#_):not(#_):focus-visible { outline: 2px solid var(--zc-accent); outline-offset: -2px; }
+.pp-zalo { flex: none; width: 28px; height: 28px; object-fit: contain; }
+.pp-act-text { display: grid; justify-items: start; gap: 2px; min-width: 0; line-height: 1.15; text-align: left; }
+.pp-action small { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow: hidden; color: var(--pp-muted); font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.pp-action small.is-on { color: var(--zc-on); }
+.pp-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--pp-muted); opacity: 0.6; }
+.pp-dot.is-on { background: var(--zc-on); opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, var(--zc-on) 22%, transparent); }
+.pp-logout:not(#_):not(#_) { color: var(--pp-muted); }
+.pp-logout .app-icon { flex: none; width: 22px; height: 22px; }

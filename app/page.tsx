@@ -1624,6 +1624,38 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
   const roleLabel = memberRoleLabel(member.role);
   const eloDisplay = typeof elo?.eloRating === "number" ? elo.eloRating.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "1.000,0";
   const eloRankDisplay = typeof elo?.rank === "number" ? `Top ${elo.rank} ELO` : "ELO hiện tại";
+  // The member's own card (topbar avatar): a gold head (avatar, name, role, ELO), the month in a 2 × 2 grid, the form,
+  // then Zalo and sign-out side by side. Styles: app/member-profile.css ("pp-").
+  if (!detail) {
+    const linked = zalo?.status?.linked;
+    return <aside className={`member-profile-popover pp-card profile-${rankClass}`} role="dialog" aria-modal="true" aria-label={`Thông tin hồ sơ ${member.name}`}>
+      <button className="modal-close profile-close" onClick={onClose} aria-label="Đóng">×</button>
+      <header className="pp-top">
+        <span className={avatarClassName("avatar pp-avatar", member)} style={avatarStyle(member)} aria-hidden="true">{member.initials}</span>
+        <div className="pp-id">
+          <h2>{member.name}</h2>
+          <p>{roleLabel} · <span className={`lv-text lv-${member.level === 1 ? 1 : 2}`}>Level {member.level}</span></p>
+          <span className="pp-elo"><b>ELO {eloDisplay}</b>{typeof elo?.rank === "number" && <> · Top {elo.rank}</>}</span>
+        </div>
+      </header>
+      <dl className="pp-grid">
+        <div><dt>Điểm tháng {achievementMonth.match(/\d{1,2}/)?.[0] ?? ""}</dt><dd>{points}</dd></div>
+        <div><dt>Hạng tháng</dt><dd className={hasRankingData && rank > 0 ? "is-gold" : "is-muted"}>{positionDisplay}</dd></div>
+        <div><dt>Thắng – thua</dt><dd>{pointsWon}<i>–</i>{pointsLost}</dd></div>
+        <div><dt>Hiệu số</dt><dd className={typeof pointDiff === "number" && pointDiff !== 0 ? pointDiff > 0 ? "is-up" : "is-down" : undefined}>{pointDiffLabel}<small>{matches} trận</small></dd></div>
+      </dl>
+      <div className="pp-form"><span>Phong độ</span><FormBadges form={form} className="pp-badges" /></div>
+      {(zalo || onLogout) && <div className="pp-foot">
+        {zalo && <button type="button" className="pp-action" onClick={zalo.onOpen} aria-label={`Zalo: ${linked ? "đã kết nối" : "chưa kết nối"}`}>
+          <ZaloMark className="pp-zalo" />
+          <span className="pp-act-text"><span>Zalo</span>
+            {zalo.status && <small className={linked ? "is-on" : undefined}><i className={`pp-dot${linked ? " is-on" : ""}`} aria-hidden="true" />{linked ? "Đã kết nối" : "Chưa kết nối"}</small>}
+          </span>
+        </button>}
+        {onLogout && <button type="button" className="pp-action pp-logout" onClick={onLogout}><AppIcon name="logout" /><span>Đăng xuất</span></button>}
+      </div>}
+    </aside>;
+  }
   return <aside className={`member-profile-popover profile-${rankClass}${detail ? " member-detail-modal" : ""}`} role="dialog" aria-modal="true" aria-label={`Thông tin hồ sơ ${member.name}`}>
     <button className="modal-close profile-close" onClick={onClose} aria-label="Đóng">×</button>
     {detail && <div className="profile-modal-head"><p className="eyebrow">HỒ SƠ THÀNH VIÊN</p><h2>Thành tích & phong độ</h2></div>}
@@ -1635,7 +1667,6 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
         <span className="profile-meta-line">{showUsername && <span className="profile-username">@{member.username}</span>}<span>{roleLabel} · <span className={`lv-text lv-${member.level === 1 ? 1 : 2}`}>Level {member.level}</span></span></span>
         <span className="profile-chip-row"><span className="profile-month-chip">{hasRankingData && rank > 0 ? `${positionLabel} · ${shortMonthLabel(achievementMonth)}` : "Hồ sơ tháng hiện tại"}</span><span className="profile-elo-badge"><strong>ELO {eloDisplay}</strong><em>{eloRankDisplay}</em></span></span>
       </div> : <div className="profile-identity">
-        <p>{hasRankingData && rank > 0 ? `${positionLabel} · ${shortMonthLabel(achievementMonth)}` : "Hồ sơ tháng hiện tại"}</p>
         <h2>{member.name}</h2>
         <span className="profile-role-line">{roleLabel} · <span className={`lv-text lv-${member.level === 1 ? 1 : 2}`}>Level {member.level}</span></span>
         <span className="profile-elo-badge"><strong>ELO {eloDisplay}</strong><em>{eloRankDisplay}</em></span>
@@ -1665,7 +1696,6 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
       <span className="profile-zalo-text"><b>Zalo</b><small>{zalo.status?.linked ? "Dùng bot trong nhóm" : "Kết nối để dùng bot"}</small></span>
       {zalo.status && <ZaloStatusPill on={zalo.status.linked} />}
     </button>}
-    {onLogout && <button type="button" className="profile-logout" onClick={onLogout}><AppIcon name="logout" />Đăng xuất</button>}
   </aside>;
 }
 
