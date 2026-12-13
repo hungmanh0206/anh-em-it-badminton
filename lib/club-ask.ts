@@ -88,6 +88,6 @@ export async function askClub(admin: SupabaseClient, asker: string, turns: ChatT
   // First the exact figures this question needs (worked out in code), then the answer written from them.
   const lookups = await clubLookups(data, turns, asker, today);
   const system = `${SYSTEM_PROMPT}\n\nNGƯỜI HỎI: ${asker}\n\n${CLUB_RULES}\n\n${APP_GUIDE}\n\nDỮ LIỆU CLB:\n${clubData(data, months, today)}${liveContext ? `\n\nĐIỂM DANH HIỆN TẠI:\n${liveContext}` : ""}${lookups ? `\n\nKẾT QUẢ TRA CỨU CHÍNH XÁC CHO CÂU HỎI NÀY:\n${lookups}` : ""}`;
-  // A long context: each try gets 16 s (the route allows 90 s).
-  return chatWithAI(system, turns, { timeoutMs: 16_000 });
+  // A long context, thought through on the first try (22 s), then 16 s for each fallback: within the 90 s of /api/ask.
+  return chatWithAI(system, turns, { timeoutMs: 16_000, deeper: true });
 }

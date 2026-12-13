@@ -145,7 +145,11 @@ export async function sessionMatches(admin: SupabaseClient, date: string) {
   const scores = new Map((saved ?? []).filter((row) => row.score_a != null && row.score_b != null).map((row) => [row.match_no, `${row.score_a}–${row.score_b}`]));
   const matches = lineup.scenario.matches.map((match, index) => {
     const name = (slot: number) => lineup.bySlot.get(slot)?.name ?? `số ${slot}`;
-    return { no: index + 1, a: match.teamA.map(name), b: match.teamB.map(name), score: scores.get(index + 1) };
+    // The first team's chance by ELO (as in «soi kèo»), when all four players are known.
+    const players = [...match.teamA, ...match.teamB].map((slot) => lineup.bySlot.get(slot));
+    const elo = (team: typeof players) => team.reduce((sum, player) => sum + (player?.elo ?? 0), 0) / team.length;
+    const chanceA = players.every(Boolean) ? 1 / (1 + 10 ** ((elo(players.slice(2)) - elo(players.slice(0, 2))) / ELO_SCALE)) : null;
+    return { no: index + 1, a: match.teamA.map(name), b: match.teamB.map(name), score: scores.get(index + 1), chanceA };
   });
   return { date, matches };
 }
@@ -173,13 +177,17 @@ export async function zaloMemberMatches(admin: SupabaseClient, name: string | nu
   ].join("\n");
 }
 
-/** This week's schedule as plain lines, for the AI's free answers. */
-export async function zaloWeekScheduleText(admin: SupabaseClient) {
+/** This week's schedule as plain lines, for the AI's free answers: each match with its score, or its ELO forecast. */
+export async function zaloWeekScheduleText(admin: SupabaseClient, asker?: string | null) {
   const week = await weekMatches(admin).catch(() => null);
   if (!week) return "";
   if (!week.matches) return `Lịch thi đấu buổi ${dayLabel(week.date)}: chưa tạo.`;
-  return [`Lịch thi đấu buổi ${dayLabel(week.date)} (${week.matches.length} trận; đội trước – đội sau):`,
-    ...week.matches.map((match) => `Trận ${match.no}: ${match.a.join(" + ")} gặp ${match.b.join(" + ")}${match.score ? `, tỉ số ${match.score}` : ", chưa có tỉ số"}`)].join("\n");
+  const percent = (chance: number) => `${Math.round(chance * 100)}%`;
+  const own = asker ? week.matches.filter((match) => [...match.a, ...match.b].includes(asker)).map(({ no }) => no) : [];
+  return [`Lịch thi đấu buổi ${dayLabel(week.date)} (${week.matches.length} trận; đội trước – đội sau; khả năng thắng dự đoán theo ELO như mục «soi kèo» của app):`,
+    ...week.matches.map((match) => `Trận ${match.no}: ${match.a.join(" + ")} gặp ${match.b.join(" + ")}${match.score ? `, tỉ số ${match.score}`
+      : `, chưa có tỉ số${match.chanceA !== null ? `; dự đoán ${match.a.join(" + ")} ${percent(match.chanceA)} – ${match.b.join(" + ")} ${percent(1 - match.chanceA)}` : ""}`}`),
+    asker ? (own.length ? `${asker} (người hỏi) đánh các trận: ${own.join(", ")}.` : `${asker} (người hỏi) không có trận nào trong lịch này.`) : ""].filter(Boolean).join("\n");
 }
 
 type PreviewMatch = { date: string; no: number; a: string[]; b: string[]; sa: number; sb: number };

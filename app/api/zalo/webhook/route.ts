@@ -810,10 +810,12 @@ async function handleMessage(message: { text: string; date?: number; displayName
       // Anything else: answered from the club's data in the club's voice, in the group as in a private chat.
       let answer: string;
       try {
-        const [live, numbers, schedule] = await Promise.all([
+        const askerName = profile?.is_active && profile.full_name ? profile.full_name : selfName ?? null;
+        const [live, numbers, schedule, groupTalk] = await Promise.all([
           currentAttendance(admin),
           drawStatusReply(admin, false).catch(() => ""),
-          zaloWeekScheduleText(admin),
+          zaloWeekScheduleText(admin, askerName),
+          privateChat ? "" : recentGroupTalk(admin, chatId, senderId).catch(() => ""),
         ]);
         const namesFor = (choice: string) => live.members.filter((member) => member.choice === choice).map(({ name }) => name).join(", ") || "không có";
         const context = [
@@ -823,6 +825,11 @@ async function handleMessage(message: { text: string; date?: number; displayName
           `Chưa phản hồi: ${namesFor("pending")}.`,
           numbers,
           schedule,
+          groupTalk,
+          "Hiểu ngữ cảnh: «trận N», «hôm nay», «tối nay», «tuần này», «lịch» không kèm ngày là buổi tuần này (lịch ở trên), kể cả trước khi buổi diễn ra; chỉ nói về buổi trước khi người hỏi nói rõ («tuần trước», «hôm 05/12»). Câu nói về một trận mà người hỏi có tên trong đó thì trả lời dưới góc nhìn của họ.",
+          "Hỏi xác suất / tỉ lệ / kèo / cửa thắng các trận thì dùng dự đoán theo ELO trong lịch ở trên, và nêu rõ là ước tính theo ELO.",
+          "Câu hỏi tiếp nối («thế còn Quý?», «trận sau thì sao?», «vậy à», «tại sao») thì dựa vào HỘI THOẠI phía trên để biết đang nói về gì.",
+          "Không dùng markdown (không **in đậm**, không #, không bảng): Zalo hiển thị nguyên ký hiệu. Liệt kê thì dùng «•» hoặc gạch đầu dòng.",
           privateChat ? "" : "Đây là tin nhắn trong nhóm Zalo của CLB: trả lời ngắn gọn (tối đa khoảng 6 dòng), thân thiện.",
           "Chào hỏi, cảm ơn, trêu đùa, tán gẫu vui trong nhóm thì cứ đáp lại vui vẻ, dí dỏm như một thành viên của CLB (thay cho việc từ chối câu không liên quan); chỉ không bịa số liệu CLB và không bàn chuyện nhạy cảm.",
           "Bot làm được: điểm danh / báo vắng / bốc số cho chính người nhắn (bot nhận ra thành viên qua tên Zalo, không cần kết nối); tra BXH, ELO, kết quả và dự đoán trận, ai đã / chưa điểm danh, thể lệ. Admin và Sub-admin nhờ bot mở chọn số, tạo lịch, nhập tỉ số («trận 3 21-15») và xóa tỉ số; riêng Admin nhờ bot chốt BXH. Bot tự báo trong nhóm khi đủ người điểm danh, khi mở chọn số, có lịch, nhập xong điểm, và nhắc lúc 9h sáng từ thứ Tư. Bot không điểm danh / bốc số hộ người khác.",
@@ -842,6 +849,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
         const fixed = await groupQuestion(admin, question).catch(() => [groupHelp]);
         answer = fixed[0] !== groupHelp ? fixed.join("\n\n") : "Mình đang hơi chậm, chưa trả lời kịp câu này. Bạn hỏi lại giúp mình sau ít phút nhé.";
       }
+      answer = plainZaloText(answer);
       await reply(answer.length > 2000 ? `${answer.slice(0, 1997)}...` : answer);
     } else if (!privateChat) {
       if (period) {
@@ -868,6 +876,38 @@ async function handleMessage(message: { text: string; date?: number; displayName
       { role: "assistant", content: sent.join("\n").slice(0, 1500) },
     ], offer);
   }
+}
+
+/** Zalo shows text as it is: the model's markdown (**bold**, # headings, `code`, * bullets) becomes plain text. */
+function plainZaloText(text: string) {
+  return text
+    .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+    .replace(/__([^_\n]+)__/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/`([^`\n]+)`/g, "$1")
+    .replace(/^\s*[*-]\s+/gm, "• ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** What other members asked the bot in this group lately (and what it said), so «như anh Quý vừa hỏi» makes sense. */
+async function recentGroupTalk(admin: ReturnType<typeof createSupabaseAdmin>, chatId: string, senderId: string) {
+  const { data, error } = await admin.from("zalo_conversations").select("sender_id, turns, expires_at")
+    .eq("chat_id", chatId).neq("sender_id", senderId).gt("expires_at", new Date(Date.now() + (CONVERSATION_MINUTES - 20) * 60_000).toISOString())
+    .order("expires_at", { ascending: false }).limit(3);
+  if (error || !data?.length) return "";
+  const { data: links } = await admin.from("zalo_member_links").select("zalo_id, profiles!inner(full_name)").in("zalo_id", data.map((row) => row.sender_id));
+  const nameOf = new Map((links ?? []).map((row) => {
+    const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+    return [row.zalo_id as string, String(profile?.full_name || "Một thành viên")];
+  }));
+  const lines = data.reverse().flatMap((row) => {
+    const turns = (Array.isArray(row.turns) ? row.turns : []).filter((turn: { role?: string; content?: unknown }) =>
+      (turn?.role === "user" || turn?.role === "assistant") && typeof turn.content === "string").slice(-2) as ChatTurn[];
+    const who = nameOf.get(row.sender_id) ?? "Một thành viên";
+    return turns.map((turn) => `${turn.role === "user" ? who : "Bot"}: ${turn.content.replace(/\s+/g, " ").slice(0, 200)}`);
+  });
+  return lines.length ? ["Trao đổi gần đây của người khác với bot trong nhóm (trong khoảng 20 phút; chỉ để hiểu ngữ cảnh, không trả lời lại):", ...lines].join("\n") : "";
 }
 
 // The last exchanges with this member in this chat (group and private chats are kept apart), for 30 minutes.

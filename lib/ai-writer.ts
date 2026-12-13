@@ -81,13 +81,16 @@ async function askModel({ baseUrl, apiKey, reasoningEffort, model }: Provider, s
 
 // Tries each model in turn (aiAttempts). Any failure moves on to the next one: a busy main model, but also a
 // renamed one or a bad key, which the backup can still cover. `turns` is the conversation, ending with the user.
-export async function chatWithAI(system: string, turns: ChatTurn[], { timeoutMs = 10_000 } = {}) {
+// `deeper`: the first try reasons more ("medium" where the provider takes a reasoning effort), for answers that need
+// thinking (questions about the club), with 6 s more for it; the fallbacks stay quick.
+export async function chatWithAI(system: string, turns: ChatTurn[], { timeoutMs = 10_000, deeper = false } = {}) {
   const errors: { busy: boolean; error: string }[] = [];
   for (const [index, attempt] of aiAttempts().entries()) {
     if (index === 1) await wait(1500);
     let result;
     try {
-      result = await askModel(attempt, system, turns, timeoutMs);
+      const think = deeper && index === 0 && Boolean(attempt.reasoningEffort);
+      result = await askModel(think ? { ...attempt, reasoningEffort: "medium" } : attempt, system, turns, think ? timeoutMs + 6000 : timeoutMs);
     } catch (error) {
       // Timed out or the connection dropped: treat like a busy model.
       result = { busy: true, error: `${attempt.model}: ${error instanceof Error ? error.message : String(error)}` };
