@@ -252,15 +252,16 @@ textarea {
   }
 }
 
-/* The AI's words written out one by one (app/ui/reveal-text.tsx): each word fades in, unblurs and settles. */
+/* The AI's words written out one by one (app/ui/reveal-text.tsx): each word fades in and settles. */
 .reveal-text > span {
   display: inline-block;
   animation: revealWord 460ms var(--motion-ease-out) backwards;
   animation-delay: calc(var(--i) * var(--reveal-step, 30ms));
 }
 
+/* Opacity and a small rise only: both stay on the compositor, so the words cost nothing while a row is opening. */
 @keyframes revealWord {
-  from { opacity: 0; filter: blur(3px); translate: 0 0.3em; }
+  from { opacity: 0; translate: 0 0.35em; }
 }
 
 @media (prefers-reduced-motion: reduce) {

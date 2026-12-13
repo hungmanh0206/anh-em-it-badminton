@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { backdropDismissProps, Presence } from "@/app/ui/modal";
 import { PageHero } from "@/app/ui/page-hero";
 import { RevealText, useCollapse } from "@/app/ui/reveal-text";
-import { loadZaloStatus, ZaloLinkDialog, ZaloStatusPill, type ZaloStatus } from "@/app/ui/zalo-link-dialog";
+import { loadZaloStatus, ZaloLinkDialog, ZaloMark, ZaloStatusPill, type ZaloStatus } from "@/app/ui/zalo-link-dialog";
 import { cardArtImage, roundAvatarImage } from "@/app/ui/avatar-image";
 import { useCollapsingTopbar } from "@/app/ui/use-collapsing-topbar";
 import { useModalScrollLock } from "@/app/ui/use-modal-scroll-lock";
@@ -1661,8 +1661,8 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
       <div className="profile-stat"><span>Số trận</span><b>{matches}</b></div>
     </div>
     {zalo && <button type="button" className="profile-zalo" onClick={zalo.onOpen}>
-      <span className="profile-zalo-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 20l1.6-4.4A7.5 7.5 0 1 1 20 11.5Z" /><path d="M9 11.5h.01M12.5 11.5h.01M16 11.5h.01" strokeWidth="2.6" /></svg></span>
-      <span className="profile-zalo-text"><b>Zalo</b><small>{zalo.status?.linked ? "Điểm danh, tra cứu ngay trong nhóm" : "Kết nối để dùng bot trong nhóm"}</small></span>
+      <ZaloMark className="profile-zalo-icon" />
+      <span className="profile-zalo-text"><b>Zalo</b><small>{zalo.status?.linked ? "Dùng bot trong nhóm" : "Kết nối để dùng bot"}</small></span>
       {zalo.status && <ZaloStatusPill on={zalo.status.linked} />}
     </button>}
     {onLogout && <button type="button" className="profile-logout" onClick={onLogout}><AppIcon name="logout" />Đăng xuất</button>}
@@ -1986,8 +1986,13 @@ const RESULT_WAIT_MS = 25_000;
 
 // A match row opened up: the win chances (not played yet), how each pair has done together, every earlier meeting of
 // these two pairs, and the AI's one-line guess (not played yet; written once per match, /api/match-insight).
+// What each opened row last showed, so opening it again shows it at once at its full height (it still refreshes).
+const insightCache = new Map<string, MatchInsight>();
+
 function MatchDetails({ ref, sessionId, matchNo, score, played, teamA, teamB, namesBySlot, people, eloByName }: { ref?: Ref<HTMLDivElement>; sessionId: string | null; matchNo: number; score: string; played: boolean; teamA: readonly [number, number]; teamB: readonly [number, number]; namesBySlot: Record<number, string>; people: Map<string, MatchPerson>; eloByName: Record<string, number> }) {
-  const [insight, setInsight] = useState<MatchInsight | null>(null);
+  const cacheKey = `${sessionId}:${matchNo}:${[...teamA, ...teamB].map((slot) => namesBySlot[slot] ?? "").join(",")}:${score}`;
+  const [insight, setInsight] = useState<MatchInsight | null>(() => insightCache.get(cacheKey) ?? null);
+  useEffect(() => { if (insight) insightCache.set(cacheKey, insight); }, [cacheKey, insight]);
   const afterMatchRef = useRef<string | null>(null);
   useEffect(() => { afterMatchRef.current = insight?.afterMatch ?? null; }, [insight]);
   const [predicting, setPredicting] = useState(false);

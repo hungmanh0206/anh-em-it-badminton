@@ -445,8 +445,6 @@
     border-color: transparent !important;
     background: rgba(255, 255, 255, 0.8) !important;
     box-shadow: 0 4px 10px rgba(42, 34, 18, 0.1) !important;
-    -webkit-backdrop-filter: blur(8px) saturate(140%);
-    backdrop-filter: blur(8px) saturate(140%);
   }
 }
 
@@ -454,9 +452,7 @@
   .result-entry-panel .match-result-row.result-a-wins:not(#_) .match-score-controls,
   .result-entry-panel .match-result-row.result-b-wins:not(#_) .match-score-controls {
     border-color: transparent;
-    background: rgba(255, 255, 255, 0.6);
-    -webkit-backdrop-filter: blur(8px) saturate(140%);
-    backdrop-filter: blur(8px) saturate(140%);
+    background: rgba(255, 255, 255, 0.66);
   }
 }
 

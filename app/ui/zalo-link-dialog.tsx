@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { backdropDismissProps } from "./modal";
+import { useCollapse } from "./reveal-text";
 
 // Kết nối Zalo, opened from the profile card: whether this member's Zalo is connected to the club bot, the two steps to
 // connect (message the bot «liên kết», enter the code it sends back) or a way to disconnect; an admin also sees whether
@@ -32,7 +33,21 @@ export async function loadZaloStatus(): Promise<ZaloStatus | null> {
   }
 }
 
-const ChatIcon = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 20l1.6-4.4A7.5 7.5 0 1 1 20 11.5Z" /><path d="M9 11.5h.01M12.5 11.5h.01M16 11.5h.01" strokeWidth="2.6" /></svg>;
+/** Zalo's mark (public/app-icons/zalo.png), here and on the profile card's Zalo row. */
+export const ZaloMark = ({ className }: { className: string }) => <img className={className} src="/app-icons/zalo.png" alt="" aria-hidden="true" decoding="async" />;
+
+/** An admin part that opens and closes smoothly: a title, a count, the arrow; closed at first to keep the window short. */
+function Fold({ title, badge, children }: { title: string; badge?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const { mounted, ref } = useCollapse<HTMLDivElement>(open);
+  return <div className="zc-sec zc-fold">
+    <button type="button" className={`zc-fold-head${open ? " is-open" : ""}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <h3>{title}</h3>{badge}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+    </button>
+    {mounted && <div ref={ref} className="zc-fold-body">{children}</div>}
+  </div>;
+}
 
 export function ZaloStatusPill({ on, onLabel = "Đã kết nối", offLabel = "Chưa kết nối" }: { on: boolean; onLabel?: string; offLabel?: string }) {
   return <span className={`zc-pill${on ? " is-on" : ""}`}><i aria-hidden="true" />{on ? onLabel : offLabel}</span>;
@@ -80,29 +95,29 @@ export function ZaloLinkDialog({ memberName, status, onClose, onChanged }: {
   return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="zc-title" {...backdropDismissProps(() => { if (!busy) onClose(); })}>
     <section className="zc">
       <header className="zc-head">
-        <span className="zc-icon"><ChatIcon /></span>
+        <ZaloMark className="zc-icon" />
         <div>
           <h2 id="zc-title">Kết nối Zalo</h2>
-          <p>Điểm danh, chọn số và tra cứu ngay trong nhóm Zalo của CLB.</p>
+          <p>Dùng bot CLB trong nhóm Zalo</p>
         </div>
         <button type="button" className="zc-close" onClick={onClose} disabled={Boolean(busy)} aria-label="Đóng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
       </header>
 
       <div className="zc-sec">
-        <div className="zc-sec-head"><h3>Tài khoản của bạn</h3>{status && <ZaloStatusPill on={linked} />}</div>
+        <div className="zc-sec-head"><h3>Tài khoản</h3>{status && <ZaloStatusPill on={linked} />}</div>
         {!status ? <p className="zc-muted">Đang kiểm tra trạng thái…</p> : linked ? <>
-          <p className="zc-text">Zalo của bạn đang gắn với tài khoản <b>{memberName}</b>. Trong nhóm, nhắc tên bot rồi gõ <b>tham gia</b>, <b>chọn số</b>, <b>BXH</b>…</p>
-          <div className="zc-actions">
-            {confirmUnlink ? <>
-              <span className="zc-muted">Hủy kết nối Zalo với tài khoản này?</span>
-              <button type="button" className="soft-btn" onClick={() => setConfirmUnlink(false)} disabled={Boolean(busy)}>Hủy</button>
-              <button type="button" className="zc-danger" onClick={() => void run("unlink")} disabled={Boolean(busy)}>{busy === "unlink" ? "Đang hủy…" : "Đồng ý"}</button>
-            </> : <button type="button" className="zc-link-danger" onClick={() => setConfirmUnlink(true)}>Hủy kết nối</button>}
-          </div>
+          {confirmUnlink ? <div className="zc-actions">
+            <span className="zc-muted zc-hint">Hủy kết nối Zalo?</span>
+            <button type="button" className="soft-btn" onClick={() => setConfirmUnlink(false)} disabled={Boolean(busy)}>Hủy</button>
+            <button type="button" className="zc-danger" onClick={() => void run("unlink")} disabled={Boolean(busy)}>{busy === "unlink" ? "Đang hủy…" : "Đồng ý"}</button>
+          </div> : <div className="zc-row">
+            <p className="zc-text">Đang gắn với <b>{memberName}</b></p>
+            <button type="button" className="zc-link-danger" onClick={() => setConfirmUnlink(true)}>Hủy kết nối</button>
+          </div>}
         </> : <>
           <ol className="zc-steps">
-            <li><span>1</span><p>Nhắn riêng cho bot của CLB chữ <b>liên kết</b>.</p></li>
-            <li><span>2</span><p>Nhập mã 12 ký tự bot gửi lại (dùng được trong 10 phút).</p></li>
+            <li><span>1</span><p>Nhắn riêng bot: <b>liên kết</b></p></li>
+            <li><span>2</span><p>Nhập mã bot gửi lại</p></li>
           </ol>
           <form className="zc-code" onSubmit={(event) => { event.preventDefault(); if (validCode) void run("link"); }}>
             <input className="mq-in zc-code-input" value={code} onChange={(event) => setCode(event.target.value.toUpperCase().replace(/[^0-9A-F]/g, "").slice(0, 12))}
@@ -113,9 +128,9 @@ export function ZaloLinkDialog({ memberName, status, onClose, onChanged }: {
       </div>
 
       {bot && <div className="zc-sec">
-        <div className="zc-sec-head"><h3>Bot của CLB</h3><ZaloStatusPill on={bot.active} onLabel="Đang hoạt động" offLabel={bot.configured ? "Chưa kích hoạt" : "Chưa cấu hình"} /></div>
-        <p className="zc-text">{bot.active ? <>Bot đang nhận tin nhắn từ Zalo. Admin và Sub-admin nhập tỉ số bằng cách nhắc bot rồi gõ <b>trận 3 21-15</b>, sau đó trả lời <b>đúng</b>. Kích hoạt lại nếu bot không phản hồi.</> : bot.configured ? "Kích hoạt để bot bắt đầu nhận tin nhắn từ Zalo." : "Cần thêm ZALO_BOT_TOKEN và ZALO_WEBHOOK_SECRET trên Vercel."}</p>
-        {bot.configured && <div className="zc-actions">
+        <div className="zc-sec-head"><h3>Bot CLB</h3><ZaloStatusPill on={bot.active} onLabel="Đang hoạt động" offLabel={bot.configured ? "Chưa kích hoạt" : "Chưa cấu hình"} /></div>
+        {!bot.configured ? <p className="zc-text">Thiếu ZALO_BOT_TOKEN, ZALO_WEBHOOK_SECRET trên Vercel.</p> : <div className="zc-actions">
+          {bot.active && <span className="zc-muted zc-hint">Bot không trả lời thì kích hoạt lại.</span>}
           <button type="button" className="soft-btn" onClick={() => void run("setup")} disabled={Boolean(busy)}>{busy === "setup" ? "Đang kích hoạt…" : bot.active ? "Kích hoạt lại" : "Kích hoạt"}</button>
         </div>}
       </div>}
@@ -172,10 +187,9 @@ function LessonsSection() {
   const waiting = items?.filter((item) => !item.approved).length ?? 0;
   const lesson = draft.trim();
 
-  return <div className="zc-sec">
-    <div className="zc-sec-head"><h3>Bot đã học</h3>{waiting > 0 && <span className="zc-q-tag">{waiting} chờ duyệt</span>}</div>
+  return <Fold title="Bot đã học" badge={waiting > 0 ? <span className="zc-q-tag">{waiting} chờ duyệt</span> : items?.length ? <span className="zc-count">{items.length}</span> : null}>
     {!items ? <p className="zc-muted">Đang tải…</p> : !ready ? <p className="zc-text">Chạy migration 027 trong Supabase để bật mục này.</p> : <>
-      <p className="zc-text">Dạy bot bằng cách nhắc bot rồi nói <b>nhớ là …</b>, hoặc gõ ở dưới. Bài học của Admin dùng ngay; của thành viên và bài bot tự rút khi bị sửa thì chờ bạn duyệt.</p>
+      <p className="zc-text">Trong nhóm: nhắc bot, nói <b>nhớ là …</b></p>
       <form className="zc-code" onSubmit={(event) => { event.preventDefault(); if (lesson.length >= 3) void act("POST", { lesson }); }}>
         <input className="mq-in zc-lesson-input" value={draft} onChange={(event) => setDraft(event.target.value.slice(0, 300))}
           placeholder="Ví dụ: «anh zai» là Hùng" aria-label="Bài học mới" disabled={busy} />
@@ -199,7 +213,7 @@ function LessonsSection() {
         </li>)}
       </ul>}
     </>}
-  </div>;
+  </Fold>;
 }
 
 type Unanswered = { id: number; question: string; reason: "not_understood" | "no_data" | "reported_wrong"; answer: string | null; created_at: string };
@@ -239,9 +253,8 @@ function UnansweredSection() {
     }
   };
 
-  return <div className="zc-sec">
-    <div className="zc-sec-head"><h3>Câu bot chưa trả lời tốt</h3>{items && items.length > 0 && <button type="button" className="zc-link-danger" onClick={() => void remove()} disabled={busy}>Xóa hết</button>}</div>
-    {!items ? <p className="zc-muted">Đang tải…</p> : !ready ? <p className="zc-text">Chạy migration 025 trong Supabase để bật mục này.</p> : !items.length ? <p className="zc-text">Chưa có câu nào. Khi bot không hiểu, thiếu dữ liệu hoặc bị báo «sai rồi», câu hỏi sẽ hiện ở đây (không lưu ai hỏi, giữ 30 ngày).</p> : <ul className="zc-qs">
+  return <Fold title="Câu bot trả lời chưa tốt" badge={items?.length ? <span className="zc-count">{items.length}</span> : null}>
+    {!items ? <p className="zc-muted">Đang tải…</p> : !ready ? <p className="zc-text">Chạy migration 025 trong Supabase để bật mục này.</p> : !items.length ? <p className="zc-text">Chưa có câu nào.</p> : <><div className="zc-actions"><button type="button" className="zc-link-danger" onClick={() => void remove()} disabled={busy}>Xóa hết</button></div><ul className="zc-qs">
       {items.map((item) => <li key={item.id}>
         <div>
           <p className="zc-q">{item.question}</p>
@@ -249,6 +262,6 @@ function UnansweredSection() {
         </div>
         <button type="button" className="zc-q-remove" onClick={() => void remove(item.id)} disabled={busy} aria-label="Xóa câu này"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg></button>
       </li>)}
-    </ul>}
-  </div>;
+    </ul></>}
+  </Fold>;
 }
