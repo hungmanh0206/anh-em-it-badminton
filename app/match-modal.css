@@ -925,19 +925,18 @@
   line-height: 0;
 }
 
-/* The "+" drawn, not typed: the font's own is small and thin at this size. */
-.match-open-row .team-pair > i::before {
+/* The "+" drawn, not typed (the font's own is small and thin at this size): two bars with rounded ends. */
+.match-open-row .team-pair > i::before,
+.match-open-row .team-pair > i::after {
   content: "";
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 10px;
-  height: 10px;
-  background:
-    linear-gradient(currentColor, currentColor) center / 100% 2.5px no-repeat,
-    linear-gradient(currentColor, currentColor) center / 2.5px 100% no-repeat;
-  border-radius: 1px;
+  border-radius: 999px;
+  background: currentColor;
 }
+.match-open-row .team-pair > i::before { width: 11px; height: 3px; }
+.match-open-row .team-pair > i::after { width: 3px; height: 11px; }
 
 :root[data-theme="dark"] .match-open-row .team-pair > i:not(#_):not(#_):not(#_) {
   background: rgba(10, 8, 4, 0.55);
