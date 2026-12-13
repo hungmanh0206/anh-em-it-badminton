@@ -91,20 +91,29 @@ export function ClubNews({ avatarOf, children }: { avatarOf: (username: string) 
         {news.badges.note && <p className="news-note"><span className="app-icon app-icon-ai" aria-hidden="true" />{news.badges.note}</p>}
       </div>
     </section>}
-    {news && news.milestones.length > 0 && <section className="panel news-panel">
-      <div className="panel-head"><div>
-        <h2>Cột mốc sắp tới</h2>
-        <p>Kỷ lục và các mốc chỉ còn một chút nữa là chạm tới.</p>
-      </div></div>
-      <ul className="news-body news-list">
-        {news.milestones.map((item, index) => <li key={`${item.kind}-${index}`} className={`news-item news-milestone news-milestone-${item.kind}`}>
-          {item.people.length ? avatars(item.people) : <img className="news-club" src="/club-logo.png" alt="" />}
-          <div>{item.people.length > 0 && <b>{names(item.people)}</b>}<p>{item.text}</p></div>
-          {item.kind === "record" && <span className="news-tag">Kỷ lục</span>}
-        </li>)}
-      </ul>
-    </section>}
+    {news && news.milestones.length > 0 && <Milestones milestones={news.milestones} avatars={avatars} />}
   </>;
+}
+
+// The club's own milestones (no one person) read as the section's line under its title, not as a card of their own; the
+// list below holds the members' milestones.
+function Milestones({ milestones, avatars }: { milestones: News["milestones"]; avatars: (people: Person[]) => ReactNode }) {
+  const club = milestones.filter((item) => !item.people.length);
+  const members = milestones.filter((item) => item.people.length);
+  return <section className="panel news-panel">
+    <div className="panel-head"><div>
+      <h2>Cột mốc sắp tới</h2>
+      {club.length ? club.map((item, index) => <p key={index}>{item.text}</p>)
+        : <p>Kỷ lục và các mốc chỉ còn một chút nữa là chạm tới.</p>}
+    </div></div>
+    {members.length > 0 && <ul className="news-body news-list">
+      {members.map((item, index) => <li key={`${item.kind}-${index}`} className={`news-item news-milestone news-milestone-${item.kind}`}>
+        {avatars(item.people)}
+        <div><b>{names(item.people)}</b><p>{item.text}</p></div>
+        {item.kind === "record" && <span className="news-tag">Kỷ lục</span>}
+      </li>)}
+    </ul>}
+  </section>;
 }
 
 function NumbersCard({ numbers, avatars }: { numbers: NonNullable<News["numbers"]>; avatars: (people: Person[]) => ReactNode }) {
