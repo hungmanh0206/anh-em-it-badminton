@@ -71,6 +71,11 @@
   stroke-width: 2.6;
 }
 
+/* Your answer is told by the card's colour alone, so it carries no tick or cross. */
+.ci-me:is(.is-in, .is-out) {
+  padding-left: 14px;
+}
+
 .ci-me.is-in {
   background: var(--ci-ok-bg);
   color: var(--ci-ok-text);

@@ -1741,11 +1741,11 @@ function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManage
   const lockIcon = <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5" /></svg>;
   const clockIcon = <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>;
   const myCard = attendanceLocked
-    ? <div className={`ci-me ${me.responded ? (me.present ? "is-in" : "is-out") : "is-idle"}`}>{me.responded ? mark[me.present ? "in" : "out"] : lockIcon}<span>{me.responded ? (me.present ? "Bạn đã tham gia" : "Bạn đã báo không tham gia") : "Đã có tỉ số · không đổi điểm danh được"}</span>{me.responded && <i className="ci-me-lock" title="Buổi đã có tỉ số nên không thể đổi điểm danh">{lockIcon}</i>}</div>
+    ? <div className={`ci-me ${me.responded ? (me.present ? "is-in" : "is-out") : "is-idle"}`}>{!me.responded && lockIcon}<span>{me.responded ? (me.present ? "Bạn đã tham gia" : "Bạn đã báo không tham gia") : "Đã có tỉ số · không đổi điểm danh được"}</span>{me.responded && <i className="ci-me-lock" title="Buổi đã có tỉ số nên không thể đổi điểm danh">{lockIcon}</i>}</div>
     : !isCheckinWindowOpen
-      ? <div className={`ci-me ${me.responded ? (me.present ? "is-in" : "is-out") : "is-idle"}`}>{me.responded ? mark[me.present ? "in" : "out"] : clockIcon}<span>{me.responded ? `Bạn đã điểm danh: ${me.present ? "Tham gia" : "Không tham gia"}` : "Điểm danh mở vào thứ Tư"}</span></div>
+      ? <div className={`ci-me ${me.responded ? (me.present ? "is-in" : "is-out") : "is-idle"}`}>{!me.responded && clockIcon}<span>{me.responded ? `Bạn đã điểm danh: ${me.present ? "Tham gia" : "Không tham gia"}` : "Điểm danh mở vào thứ Tư"}</span></div>
       : me.responded
-        ? <div className={`ci-me ${me.present ? "is-in" : "is-out"}`}>{mark[me.present ? "in" : "out"]}<span>Bạn đã điểm danh: {me.present ? "Tham gia" : "Không tham gia"}</span><button type="button" className="ci-me-change" onClick={openSelfCheckin}>Đổi</button></div>
+        ? <div className={`ci-me ${me.present ? "is-in" : "is-out"}`}><span>Bạn đã điểm danh: {me.present ? "Tham gia" : "Không tham gia"}</span><button type="button" className="ci-me-change" onClick={openSelfCheckin}>Đổi</button></div>
         : <div className="ci-me is-ask"><p>Bạn có đi buổi này không?</p><small>Điểm danh để admin chốt danh sách</small><div className="ci-me-actions"><button type="button" className="primary" onClick={() => onAnswer(true)}>Tham gia</button><button type="button" className="secondary" onClick={() => onAnswer(false)}>Không tham gia</button></div></div>;
   const status = attendanceLocked
     ? <p className="ci-status">{lockIcon}<span>Đã có tỉ số · không đổi điểm danh được</span></p>
