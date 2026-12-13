@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 // The sign-in screen: a night (dark theme) or daylight (light theme) hall with a badminton court drawn to BWF
 // measurements on the left, the form on the right; on phones the court sits on top and the form slides up over it.
@@ -76,27 +76,33 @@ function courtSvg(w: number, h: number, compact: boolean) {
 const FIRST_W = 390, FIRST_H = 844;
 const FIRST_COURT = courtSvg(FIRST_W, FIRST_H, true);
 
+type CourtSize = { w: number; h: number; compact: boolean };
+
 function Court() {
   const ref = useRef<SVGSVGElement>(null);
+  // The drawing lives in React state, never written into the page behind React's back: any re-render (a key typed in
+  // the form) then keeps the court drawn for the real size instead of putting the first, phone-sized drawing back.
+  const [size, setSize] = useState<CourtSize | null>(null);
   useLayoutEffect(() => {
     const svg = ref.current;
     if (!svg) return;
-    const draw = () => {
+    const measure = () => {
       const { width, height } = svg.getBoundingClientRect();
       if (!width || !height) return;
-      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-      svg.innerHTML = courtSvg(width, height, window.matchMedia(COMPACT).matches);
-      svg.dataset.drawn = "";
+      const next = { w: Math.round(width), h: Math.round(height), compact: window.matchMedia(COMPACT).matches };
+      setSize((current) => (current && current.w === next.w && current.h === next.h && current.compact === next.compact ? current : next));
     };
-    draw();
-    const observer = new ResizeObserver(draw);
+    // Measured before the first paint, so the real drawing is what shows.
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(svg);
     return () => observer.disconnect();
   }, []);
-  // Drawn on the server too, for a phone-sized screen, so the court is there from the first paint (the loading screen
-  // shows before the app's script has run); before the first paint the effect redraws it for the real size. Other screens
-  // keep it hidden until then (app/login.css).
-  return <svg ref={ref} className="lg-court" aria-hidden="true" viewBox={`0 0 ${FIRST_W} ${FIRST_H}`} preserveAspectRatio="xMidYMax slice" dangerouslySetInnerHTML={{ __html: FIRST_COURT }} />;
+  const svg = useMemo(() => (size ? courtSvg(size.w, size.h, size.compact) : FIRST_COURT), [size]);
+  // Until measured (and on the server) it is drawn for a phone held upright, so the court is there from the first paint
+  // (the loading screen shows before the app's script has run); other screens keep it hidden until then (app/login.css).
+  return <svg ref={ref} className="lg-court" aria-hidden="true" data-drawn={size ? "" : undefined}
+    viewBox={size ? `0 0 ${size.w} ${size.h}` : `0 0 ${FIRST_W} ${FIRST_H}`} preserveAspectRatio="xMidYMax slice" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
 const Icon = ({ d }: { d: ReactNode }) => <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
