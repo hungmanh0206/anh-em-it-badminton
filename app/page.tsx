@@ -1709,8 +1709,8 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
 
 // Bước 1 · Điểm danh: your own answer on top, then everyone in two columns by Level (the draw pairs a Level 1 with a
 // Level 2, so the two counts side by side say at a glance whether the session balances), and one line saying what the
-// session is waiting for. Each person shows their answer as a mark: a green tick (coming), a red cross (not coming), a
-// dashed ring (not answered yet).
+// session is waiting for. Each person's card takes the green wash when they are coming and the red one when they are
+// not (it sweeps in when an answer changes); a card still waiting stays plain.
 function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManageSession, currentUser, isCheckinWindowOpen, attendanceLocked, openSelfCheckin, onAnswer }: { header?: ReactNode; attendanceLocked?: boolean; drawOpen: boolean; members: Member[]; setMembers: (m: Member[]) => void; onContinue: () => void; canSchedule: boolean; canManageSession: boolean; currentUser: Member; isCheckinWindowOpen: boolean; isCheckinTestMode: boolean; openSelfCheckin: () => void; onAnswer: (attending: boolean) => void }) {
   const n = members.filter((m) => m.present).length;
   const l1 = members.filter((m) => m.present && m.level === 1).length;
@@ -1720,22 +1720,6 @@ function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManage
   const me = members.find((m) => m.username === currentUser.username) ?? currentUser;
   const state = (m: Member) => (!m.responded ? "wait" : m.present ? "in" : "out");
   const order = { in: 0, wait: 1, out: 2 };
-  // A person whose answer has just changed plays the old card's sweep once: their colour washes across the row from
-  // the left and fades, and the new mark pops in. Answers already there when the step opens don't play.
-  const answers = members.map((m) => `${m.username || m.name}:${state(m)}`).join(",");
-  const lastAnswers = useRef<Map<string, string> | null>(null);
-  const [changed, setChanged] = useState<Set<string>>(() => new Set());
-  useEffect(() => {
-    const now = new Map(answers ? answers.split(",").map((pair) => pair.split(":") as [string, string]) : []);
-    const before = lastAnswers.current;
-    lastAnswers.current = now;
-    if (!before) return;
-    const moved = [...now].filter(([key, value]) => before.has(key) && before.get(key) !== value).map(([key]) => key);
-    if (!moved.length) return;
-    setChanged((current) => new Set([...current, ...moved]));
-    const timer = window.setTimeout(() => setChanged((current) => new Set([...current].filter((key) => !moved.includes(key)))), 1100);
-    return () => window.clearTimeout(timer);
-  }, [answers]);
   const mark = { in: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4L18 8" /></svg>, wait: null, out: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8" /></svg> };
   const said = { in: "Tham gia", wait: "Chưa điểm danh", out: "Không tham gia" };
   const lockIcon = <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5" /></svg>;
@@ -1769,7 +1753,7 @@ function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManage
       const group = members.filter((m) => m.level === level).sort((a, b) => order[state(a)] - order[state(b)]);
       return <section key={level} className={`ci-col lv-${level}`} aria-label={`Level ${level}`}>
         <h3><span className={`lv-text lv-${level}`}>Level {level}</span><b>{group.filter((m) => m.present).length}<small>/{group.length}</small></b></h3>
-        <ul>{group.map((m) => <li key={m.username || m.name} className={`ci-person is-${state(m)}${changed.has(m.username || m.name) ? " is-changed" : ""}`} aria-label={`${m.name}: ${said[state(m)]}`}><div className={avatarClassName("avatar", m)} style={avatarStyle(m)}>{m.initials}</div><span className="ci-name">{m.name}</span>{m.username === currentUser.username && <em>Bạn</em>}<i key={state(m)} className="ci-mark">{mark[state(m)]}</i></li>)}</ul>
+        <ul>{group.map((m) => <li key={m.username || m.name} className={`ci-person is-${state(m)}`} aria-label={`${m.name}: ${said[state(m)]}`}><div className={avatarClassName("avatar", m)} style={avatarStyle(m)}>{m.initials}</div><span className="ci-name">{m.name}</span>{m.username === currentUser.username && <em>Bạn</em>}</li>)}</ul>
       </section>;
     })}</div>
     <div className={`ci-foot${action ? " has-action" : ""}`}>{status}{action && <div className="ci-action">{action}</div>}</div>
