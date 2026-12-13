@@ -48,9 +48,8 @@
   translate: none;
 }
 
-.result-entry-panel .match-open-row:has(> .match-details) > .match-result-meta:not(#_):not(#_):not(#_) {
-  grid-row: 1 / span 2;
-}
+/* The number and chevron stay on the line-up's row whether the details are open or not: nothing in the row jumps while
+   it opens or closes (and no :has() makes the browser restyle the list as the details' content changes). */
 
 .result-entry-panel .match-open-row > .match-result-team-a:not(#_):not(#_):not(#_) { grid-area: auto; grid-column: 2; grid-row: 1; }
 .result-entry-panel .match-open-row > .match-score-controls:not(#_):not(#_):not(#_) { grid-area: auto; grid-column: 3; grid-row: 1; margin-top: 0; }
@@ -273,11 +272,6 @@
   .result-entry-panel .match-open-row > .match-result-meta:not(#_):not(#_):not(#_) {
     justify-content: center;
   }
-
-  .result-entry-panel .match-open-row:has(.match-details) > .match-result-meta:not(#_):not(#_):not(#_) {
-    justify-content: flex-start;
-    padding-top: 14px;
-  }
 }
 
 /* Phones: a slim left column (number, chevron), the teams and the score beside it. */
@@ -290,11 +284,6 @@
   .result-entry-panel .match-open-row > .match-result-meta:not(#_):not(#_):not(#_) {
     align-self: center;
     font-size: 12px;
-  }
-
-  .result-entry-panel .match-open-row:has(> .match-details) > .match-result-meta:not(#_):not(#_):not(#_) {
-    align-self: start;
-    padding-top: 6px;
   }
 
   .match-expand:not(#_):not(#_):not(#_) {

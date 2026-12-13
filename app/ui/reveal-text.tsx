@@ -36,6 +36,16 @@ export function useCollapse<T extends HTMLElement>(open: boolean) {
   const shown = useRef(open);
   const running = useRef<Animation | null>(null);
   const natural = useRef(0);
+  const fade = useRef<Animation | null>(null);
+
+  // The content's own fade, apart from the height: out at once when closing (nothing lingers while the block shrinks),
+  // in just behind the height when opening.
+  const fadeTo = (el: T, visible: boolean, still: boolean) => {
+    fade.current?.cancel();
+    fade.current = still ? null : el.animate([{ opacity: visible ? 0 : 1 }, { opacity: visible ? 1 : 0 }], visible
+      ? { duration: 220, delay: 70, easing: EASE_OUT, fill: "backwards" }
+      : { duration: 90, easing: "linear", fill: "forwards" });
+  };
 
   // Plays one height animation; when it ends and the content has grown or shrunk meanwhile, eases on to the new height.
   const play = (el: T, frames: Keyframe[], options: KeyframeAnimationOptions, to: number | null, done?: () => void) => {
@@ -66,10 +76,12 @@ export function useCollapse<T extends HTMLElement>(open: boolean) {
     const still = reducedMotion();
     const style = getComputedStyle(el);
     const height = running.current ? natural.current || el.scrollHeight : el.offsetHeight;
-    const full = { height: `${height}px`, marginTop: style.marginTop, marginBottom: style.marginBottom, opacity: 1 };
-    const none = { height: "0px", marginTop: "0px", marginBottom: "0px", opacity: 0 };
-    if (open) play(el, [none, full], { duration: still ? 0 : 300, easing: EASE_OUT }, height);
-    else play(el, [{ ...full, height: `${el.offsetHeight}px` }, none], { duration: still ? 0 : 220, easing: "cubic-bezier(0.4, 0, 1, 1)" }, null, () => setMounted(false));
+    const full = { height: `${height}px`, marginTop: style.marginTop, marginBottom: style.marginBottom };
+    const none = { height: "0px", marginTop: "0px", marginBottom: "0px" };
+    fadeTo(el, open, still);
+    // Both ways start fast and settle (ease-out): the block answers the tap at once instead of lingering first.
+    if (open) play(el, [none, full], { duration: still ? 0 : 280, easing: EASE_OUT }, height);
+    else play(el, [{ ...full, height: `${el.offsetHeight}px` }, none], { duration: still ? 0 : 200, easing: EASE_OUT }, null, () => { fade.current?.cancel(); fade.current = null; setMounted(false); });
     // play() is recreated each render but only uses refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mounted]);
@@ -87,7 +99,7 @@ export function useCollapse<T extends HTMLElement>(open: boolean) {
       if (Math.abs(to - from) > 1 && !reducedMotion()) play(el, [{ height: `${from}px` }, { height: `${to}px` }], { duration: 240, easing: EASE_OUT }, to);
     });
     observer.observe(el);
-    return () => { observer.disconnect(); running.current?.cancel(); };
+    return () => { observer.disconnect(); running.current?.cancel(); fade.current?.cancel(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted]);
 
