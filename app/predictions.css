@@ -277,8 +277,23 @@
 /* Phones: a slim left column (number, chevron), the teams and the score beside it. */
 @media (max-width: 560px) {
   .result-entry-panel .match-result-row.match-open-row:not(#_):not(#_):not(#_) {
-    grid-template-columns: 24px minmax(0, 1fr) 52px minmax(0, 1fr) !important;
+    grid-template-columns: 24px minmax(0, 1fr) 64px minmax(0, 1fr) !important;
     padding-left: 4px !important;
+  }
+
+  /* The score pill: both numbers and the colon fit inside it with even room at its ends (8px), never at its edge. */
+  .result-entry-panel .match-open-row > .match-score-controls:not(#_):not(#_):not(#_) {
+    grid-template-columns: 20px 6px 20px !important;
+    gap: 1px !important;
+    justify-self: center;
+    width: 64px !important;
+    padding: 4px 8px !important;
+  }
+
+  .result-entry-panel .match-open-row > .match-score-controls input:not(#_):not(#_):not(#_) {
+    width: 20px !important;
+    min-width: 20px !important;
+    margin: 0 !important;
   }
 
   .result-entry-panel .match-open-row > .match-result-meta:not(#_):not(#_):not(#_) {
