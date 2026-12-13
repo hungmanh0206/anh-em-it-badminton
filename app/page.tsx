@@ -1813,7 +1813,7 @@ function Draw({ header, scenario, scheduleOpen, members, drawn, allDrawn, drawSe
     <div className="draw-layout">
      <div className="draw-stage">
       <DrawWheel slots={wheelSlots} slotClass={(slot) => drawNumberClass(slot, participantCount, levelTwoFirstSlot)} spinTarget={spinTarget} holding={isHoldingSlot} value={hubValue} label={hubLabel} />
-      <div className="draw-copy"><span className="tag draw-range-tag">Chọn số · {rangeLabel}</span><h2>{isWheelSpinning ? "Vòng quay đang chọn số…" : isHoldingSlot ? "Đang giữ số hợp lệ…" : mine ? "Bạn đã chọn xong" : currentUser.present ? (autoLastSlot ? "Bạn là người cuối trong dải số này" : "Đến lượt bạn chọn số") : currentUser.responded ? "Bạn không tham gia buổi này" : "Bạn chưa điểm danh"}</h2><button className="primary" disabled={spinning || !currentUser.present || Boolean(mine)} onClick={drawSelf}>{spinning ? "Đang xử lý…" : mine ? `Đã có số ${mine}` : autoLastSlot ? "Nhận số cuối cùng" : "Chọn số của tôi"}</button></div>
+      <div className="draw-copy"><span className="tag draw-range-tag">Chọn số · {rangeLabel}</span><h2>{isWheelSpinning ? "Vòng quay đang chọn số…" : isHoldingSlot ? "Đang giữ số hợp lệ…" : mine ? "Bạn đã chọn xong" : currentUser.present ? (autoLastSlot ? "Bạn là người cuối trong dải số này" : "Đến lượt bạn chọn số") : "Bạn không tham gia buổi này"}</h2><button className="primary" disabled={spinning || !currentUser.present || Boolean(mine)} onClick={drawSelf}>{spinning ? "Đang xử lý…" : mine ? `Đã có số ${mine}` : autoLastSlot ? "Nhận số cuối cùng" : "Chọn số của tôi"}</button></div>
      </div>
      <div className="draw-board" style={{ "--draw-cols": boardColumns } as CSSProperties}>
       <div className="draw-board-top">
