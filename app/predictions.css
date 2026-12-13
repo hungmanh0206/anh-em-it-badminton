@@ -88,6 +88,15 @@
   rotate: 180deg;
 }
 
+/* Phones: the closed row is taller than its content (min-height 76px), so its one grid row is stretched to 58px; with
+   the details open the row's height comes from the content instead and that first grid row shrank to its 44px content,
+   pulling the players and the score up. Keeping the first grid row at least the closed height holds them still. */
+@media (max-width: 560px) {
+  .result-entry-panel .match-open-row:not(#_):not(#_) {
+    grid-template-rows: minmax(58px, auto);
+  }
+}
+
 .result-entry-panel .match-open-row .match-details:not(#_):not(#_) {
   display: grid;
   grid-column: 2 / -1;
