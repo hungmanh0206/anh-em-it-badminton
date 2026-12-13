@@ -82,10 +82,13 @@
 .mm-no.level-2:not(#_):not(#_) { color: var(--lv2); }
 .mm-team:is(.is-win, .is-lose) .mm-no:not(#_):not(#_):not(#_) { color: #fff; }
 
-/* Score entry and schedule: the drawn numbers in a match row. */
+/* Score entry and schedule: the drawn numbers in a match row. Only a lone number (no avatar yet) sits on a soft disc;
+   beside a name it is plain coloured text, with nothing behind it. */
 @media (max-width: 560px) {
-  .result-entry-panel .slot-token.level-1 b:not(#_):not(#_):not(#_) { background: var(--lv1-soft) !important; color: var(--lv1) !important; }
-  .result-entry-panel .slot-token.level-2 b:not(#_):not(#_):not(#_) { background: var(--lv2-soft) !important; color: var(--lv2) !important; }
+  .result-entry-panel .slot-token.level-1 b:not(#_):not(#_):not(#_) { color: var(--lv1) !important; }
+  .result-entry-panel .slot-token.level-2 b:not(#_):not(#_):not(#_) { color: var(--lv2) !important; }
+  .result-entry-panel .slot-token.level-1 > b:not(#_):not(#_):not(#_) { background: var(--lv1-soft) !important; }
+  .result-entry-panel .slot-token.level-2 > b:not(#_):not(#_):not(#_) { background: var(--lv2-soft) !important; }
 }
 :root[data-theme="dark"]:not(#_):not(#_) .slot-token.level-1:not(.result-a-wins *, .result-b-wins *) b { color: var(--lv1) !important; }
 :root[data-theme="dark"]:not(#_):not(#_) .slot-token.level-2:not(.result-a-wins *, .result-b-wins *) b { color: var(--lv2) !important; }
