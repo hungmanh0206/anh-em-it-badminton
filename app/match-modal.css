@@ -910,15 +910,18 @@
   }
 }
 
-/* iPad and desktop: the players and the "+" spread evenly across each team's half, so the first player sits as
-   close to the match number as the players sit to each other, instead of centred in a quarter of the row. */
+/* iPad and desktop: each team's half is two equal cells with the "+" between, and every player sits in the middle of
+   their cell, so the players line up in columns down the list however long their names are. */
 @media (min-width: 561px) {
   .match-open-row .team-pair:not(#_):not(#_):not(#_) {
-    justify-content: space-evenly !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    justify-items: center;
   }
 
   .match-open-row .slot-token.has-avatar:not(#_):not(#_):not(#_) {
-    flex: 0 1 auto;
+    max-width: 100%;
   }
 }
 
