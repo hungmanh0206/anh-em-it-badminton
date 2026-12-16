@@ -20,6 +20,7 @@ import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCo
 import { drawMemberSlot } from "@/lib/draw-slot-server";
 import { saveCheckin } from "@/lib/checkin-server";
 import { monthRace } from "@/lib/month-race-server";
+import { venueReply } from "@/lib/venue-server";
 import { normalizeSessionDateKey, rescheduledOriginalDateKey, targetSessionDateKey } from "@/lib/session-dates";
 import { ApiError, createSupabaseAdmin, effectiveMemberRole } from "@/lib/supabase-admin";
 import { zaloMonthKey } from "@/lib/zalo-period";
@@ -674,7 +675,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
     }
 
     if (kind === "identity") {
-      await reply("Mình là bot của CLB Cầu lông Anh Em IT. Mình điểm danh, báo vắng, bốc số cho bạn; tra BXH, ELO, đối đầu, cặp đôi, kết quả và dự đoán trận; trả lời mọi câu hỏi về CLB. Admin nhờ mình mở chọn số, tạo lịch, nhập / xóa tỉ số và chốt BXH được. Hỏi cách dùng app (nút nào ở đâu) mình cũng chỉ. Cứ nhắc tên mình rồi hỏi tự nhiên nhé.");
+      await reply("Mình là bot của CLB Cầu lông Anh Em IT. Mình điểm danh, báo vắng, bốc số cho bạn; tra BXH, ELO, đối đầu, cặp đôi, kết quả và dự đoán trận; chỉ sân và đường đến sân; trả lời mọi câu hỏi về CLB. Admin nhờ mình mở chọn số, tạo lịch, nhập / xóa tỉ số và chốt BXH được. Hỏi cách dùng app (nút nào ở đâu) mình cũng chỉ. Cứ nhắc tên mình rồi hỏi tự nhiên nhé.");
       return;
     }
     if (kind === "rules") {
@@ -683,6 +684,11 @@ async function handleMessage(message: { text: string; date?: number; displayName
     }
     if (kind === "clarify_period") {
       await reply("Mình chưa rõ mốc thời gian. Bạn nói lại ngày cụ thể hoặc tháng muốn tra nhé.");
+      return;
+    }
+    if (kind === "venue") {
+      // «Tuần sau»: that week's session; any other wording is about the coming one.
+      await reply(await venueReply(admin, (period?.unit === "week" && period.offset ? zaloSessionDay(period) : null) ?? undefined));
       return;
     }
     if (kind === "date") {
@@ -849,7 +855,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
           "Không dùng markdown (không **in đậm**, không #, không bảng): Zalo hiển thị nguyên ký hiệu. Liệt kê thì dùng «•» hoặc gạch đầu dòng.",
           privateChat ? "" : "Đây là tin nhắn trong nhóm Zalo của CLB: trả lời ngắn gọn (tối đa khoảng 6 dòng), thân thiện.",
           "Chào hỏi, cảm ơn, trêu đùa, tán gẫu vui trong nhóm thì cứ đáp lại vui vẻ, dí dỏm như một thành viên của CLB (thay cho việc từ chối câu không liên quan); chỉ không bịa số liệu CLB và không bàn chuyện nhạy cảm.",
-          "Bot làm được: điểm danh / báo vắng / bốc số cho chính người nhắn (bot nhận ra thành viên qua tên Zalo, không cần kết nối); tra BXH, ELO, kết quả và dự đoán trận, ai đã / chưa điểm danh, thể lệ. Admin và Sub-admin nhờ bot mở chọn số, tạo lịch, nhập tỉ số («trận 3 21-15») và xóa tỉ số; riêng Admin nhờ bot chốt BXH. Bot tự báo trong nhóm khi đủ người điểm danh, khi mở chọn số, có lịch, nhập xong điểm, và nhắc lúc 9h sáng từ thứ Tư. Bot không điểm danh / bốc số hộ người khác.",
+          "Bot làm được: điểm danh / báo vắng / bốc số cho chính người nhắn (bot nhận ra thành viên qua tên Zalo, không cần kết nối); tra BXH, ELO, kết quả và dự đoán trận, ai đã / chưa điểm danh, sân thi đấu (địa chỉ, link chỉ đường), thể lệ. Admin và Sub-admin nhờ bot mở chọn số, tạo lịch, nhập tỉ số («trận 3 21-15») và xóa tỉ số; riêng Admin nhờ bot chốt BXH. Bot tự báo trong nhóm khi đủ người điểm danh, khi mở chọn số, có lịch, nhập xong điểm, và nhắc lúc 9h sáng từ thứ Tư. Bot không điểm danh / bốc số hộ người khác.",
           profile?.is_active && link ? `Người nhắn có vai trò ${effectiveMemberRole(profile.role, profile.description) === "admin" ? "Admin" : effectiveMemberRole(profile.role, profile.description) === "sub-admin" ? "Sub-admin" : "thành viên"} trong app.` : "",
           "Nếu người hỏi chưa liên kết, không suy đoán họ là thành viên nào.",
         ].filter(Boolean).join("\n");

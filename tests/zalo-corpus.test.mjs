@@ -27,7 +27,11 @@ const corpus = [
   ["trận 3 ai đánh", ["match_lookup"]], ["trận 2 đội nào", ["match_lookup"]], ["kết quả trận 1", ["match_lookup"]], ["tỉ số trận 4", ["match_lookup"]], ["trận 5 tuần trước", ["match_lookup","followup_period","question"]],
   ["dự đoán trận 3", ["match_prediction"]], ["trận 2 ai thắng", ["match_prediction","match_lookup"]], ["trận 3 cửa nào trên", ["match_prediction"]], ["soi kèo trận 4", ["match_prediction"]], ["kèo trận 2", ["match_prediction"]],
   // date
-  ["lịch chơi", ["date"]], ["tuần này đánh ngày nào", ["date"]], ["khi nào đánh", ["date","question"]], ["mấy giờ đánh", ["question"]], ["đánh ở sân nào", ["question"]],
+  ["lịch chơi", ["date"]], ["tuần này đánh ngày nào", ["date"]], ["khi nào đánh", ["date","question"]], ["mấy giờ đánh", ["question"]], ["đánh ở sân nào", ["venue"]],
+  // the court
+  ["tuần này đánh sân nào", ["venue"]], ["thứ 7 này đánh ở đâu", ["venue"]], ["hôm nay chơi ở đâu vậy", ["venue"]], ["địa chỉ sân", ["venue"]], ["cho xin địa chỉ", ["venue"]], ["link map sân", ["venue"]], ["cho mình link google map", ["venue"]],
+  ["sân ở đâu thế", ["venue"]], ["sân tên gì", ["venue"]], ["đường đến sân", ["venue"]], ["chỉ đường đến sân", ["venue"]], ["có đổi sân không", ["venue"]], ["tuần sau sân nào", ["venue"]],
+  ["tiền sân bao nhiêu", ["question"]], ["tuần trước đánh sân nào", ["question"]], ["nút sửa sân ở đâu", ["question"]], ["làm sao để đổi sân", ["question"]], ["link app", ["question"]], ["anh em sẵn sàng chưa", ["question"]],
   // score entry
   ["trận 3 21-15", ["score_entry"]], ["nhập tỉ số trận 2: 21 18", ["score_entry"]], ["trận 1 tỉ số 21-19", ["score_entry"]], ["sửa trận 3 thành 21-17", ["score_entry"]], ["lưu trận 3 21-15", ["score_entry"]], ["t3 21-15", ["score_entry"]], ["nhập điểm cho trận 3 21-15 giúp anh", ["score_entry"]],
   ["đúng", ["confirm"]], ["ok", ["confirm"]], ["hủy", ["cancel"]], ["ừ", ["confirm"]], ["nhớ là anh zai là Hùng", ["teach"]], ["ghi nhớ: hỏi kèo là dự đoán trận", ["teach"]], ["từ giờ hiểu là trận 4 là trận sắp đánh", ["teach"]], ["nhớ giúp em là thứ 7 này nghỉ", ["question","checkout"]], ["có", ["confirm"]], ["dạ vâng", ["confirm"]], ["ok làm đi", ["confirm"]], ["không", ["deny"]], ["thôi khỏi", ["deny"]], ["ko đâu", ["deny"]],

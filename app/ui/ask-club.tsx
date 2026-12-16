@@ -36,9 +36,10 @@ const shortDate = (iso: string) => {
     : date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
 };
 
-// The model writes plain text, sometimes with **bold**; show the bold, drop the stars.
+// The model writes plain text, sometimes with **bold**; show the bold, drop the stars. Links (directions to the court) open.
 function AnswerText({ text }: { text: string }) {
-  return <>{text.split(/(\*\*[^*]+\*\*)/g).map((part, index) => (part.startsWith("**") && part.endsWith("**") ? <b key={index}>{part.slice(2, -2)}</b> : part))}</>;
+  return <>{text.split(/(\*\*[^*]+\*\*|https:\/\/[^\s<>()*«»]*[^\s<>()*«».,;:!?])/g).map((part, index) => (part.startsWith("**") && part.endsWith("**") ? <b key={index}>{part.slice(2, -2)}</b>
+    : part.startsWith("https://") ? <a key={index} href={part} target="_blank" rel="noopener noreferrer" style={{ color: "var(--bar-accent)", fontWeight: 700, overflowWrap: "anywhere" }}>{part}</a> : part))}</>;
 }
 
 async function authHeaders() {

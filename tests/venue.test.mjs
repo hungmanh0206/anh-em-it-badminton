@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { googleMapsUrl, parseVenue, venueForSession, venueMapUrl } from "../lib/venue.js";
+
+const usual = { key: "default", name: "Sân A", address: "1 Đường A", map_url: null };
+const own = { key: "2026-12-19", name: "Sân B", address: "2 Đường B", map_url: "https://maps.app.goo.gl/abc" };
+
+test("only Google Maps links are accepted, also inside shared text", () => {
+  assert.equal(googleMapsUrl("Sân A\n1 Đường A\nhttps://maps.app.goo.gl/abc?g_st=ic"), "https://maps.app.goo.gl/abc?g_st=ic");
+  assert.equal(googleMapsUrl("http://goo.gl/maps/xyz"), "https://goo.gl/maps/xyz");
+  assert.ok(googleMapsUrl("https://www.google.com/maps/place/X/@21.0,105.8,17z"));
+  assert.ok(googleMapsUrl("https://maps.google.com/?q=21,105"));
+  for (const bad of ["", "javascript:alert(1)", "https://evil.com/maps", "https://google.com.evil.com/maps", "https://maps.app.goo.gl.evil.com/a", "https://google.com@evil.com/maps", "https://www.google.com/url?q=https://evil.com"]) {
+    assert.equal(googleMapsUrl(bad), null, bad);
+  }
+});
+
+test("name and address are required, the link is optional", () => {
+  assert.ok(parseVenue({ name: " ", address: "x" }).error);
+  assert.ok(parseVenue({ name: "x", address: "" }).error);
+  assert.ok(parseVenue({ name: "x", address: "y", mapUrl: "https://evil.com" }).error);
+  assert.ok(parseVenue({ name: "x".repeat(81), address: "y" }).error);
+  assert.deepEqual(parseVenue({ name: "  Sân   A ", address: "1 Đường A" }), { error: null, venue: { name: "Sân A", address: "1 Đường A", map_url: null } });
+});
+
+test("a session's own court replaces the usual one for that date only", () => {
+  assert.equal(venueForSession([], "2026-12-19"), null);
+  assert.deepEqual(venueForSession([usual, own], "2026-12-19"), { ...own, changed: true });
+  assert.deepEqual(venueForSession([usual, own], "2026-12-26"), { ...usual, changed: false });
+  assert.equal(venueForSession([own], "2026-12-19")?.changed, false);
+});
+
+test("directions use the link, or search for the name and address", () => {
+  assert.equal(venueMapUrl(own), "https://maps.app.goo.gl/abc");
+  assert.equal(venueMapUrl(usual), `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Sân A, 1 Đường A")}`);
+});

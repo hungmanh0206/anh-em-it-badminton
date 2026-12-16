@@ -14,6 +14,7 @@ import { effectiveMemberRole } from "@/lib/supabase-admin";
 import { dateFromKey, dateKey, isCheckinWindowOpenForDate, normalizeSessionDateKey, rescheduledOriginalDateKey, sessionWeekdayLabel, targetSessionDateKey } from "@/lib/session-dates";
 import { zaloApi } from "@/lib/zalo";
 import { monthRace } from "@/lib/month-race-server";
+import { venueReminderLine } from "@/lib/venue-server";
 import { matchdayPreview, sessionMatches } from "@/lib/zalo-competition";
 
 const MIN_PLAYERS = 5;
@@ -263,8 +264,9 @@ export async function dailyReminder(admin: SupabaseClient) {
     if (error) throw error;
     const session = sessions?.find((row) => row.session_date === date) ?? sessions?.[0];
     const label = dayLabel(date);
+    const venue = await venueReminderLine(admin, date);
     if (!session) {
-      await post("checkin", `Điểm danh buổi ${label} đã mở. Vào app điểm danh, hoặc nhắc bot «điểm danh» / «không đi được».`);
+      await post("checkin", `Điểm danh buổi ${label} đã mở. Vào app điểm danh, hoặc nhắc bot «điểm danh» / «không đi được».${venue}`);
     } else if (session.status === "draft") {
       const rows = await attendance(admin, session.id);
       const pending = rows.filter(({ choice }) => choice === "pending");
@@ -273,7 +275,7 @@ export async function dailyReminder(admin: SupabaseClient) {
         await post("checkin", [
           `Buổi ${label}: còn ${pending.length} người chưa điểm danh: ${names(pending)}.`,
           `Đã có ${going.length} người đi. Vào app điểm danh, hoặc nhắc bot «điểm danh» / «không đi được».`,
-        ].join("\n"));
+        ].join("\n") + venue);
       } else if (going.length >= MIN_PLAYERS) {
         await post("open_draw", `Buổi ${label}: mọi người đã điểm danh, ${going.length} người đi. Admin / Sub-admin mở chọn số được rồi (trong app, hoặc nhắc bot «mở chọn số»).`);
       } else {
@@ -281,7 +283,8 @@ export async function dailyReminder(admin: SupabaseClient) {
       }
     } else if (today === date && session.status === "scheduled") {
       const preview = await matchdayPreview(admin, session.session_date);
-      if (preview) await post("matchday", preview);
+      // The court must survive the 2000-character cut.
+      if (preview) await post("matchday", preview.slice(0, 2000 - venue.length) + venue);
     } else if (session.status === "checked_in" || session.status === "drawn") {
       const going = (await attendance(admin, session.id)).filter(({ choice }) => choice === "attending");
       const waiting = going.filter(({ number }) => number === null);

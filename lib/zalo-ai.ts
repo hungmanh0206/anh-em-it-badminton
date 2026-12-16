@@ -10,7 +10,7 @@ export const ZALO_INTENTS = [
   "checkin", "checkout", "draw", "draw_other", "drawn_number", "undrawn", "draw_list",
   "attending", "pending", "absent", "attendance_count", "my_matches",
   "ranking", "member_ranking", "elo_ranking", "member_elo", "title_race",
-  "match_lookup", "match_prediction", "score_entry", "open_draw", "create_schedule", "date", "rules", "member_identity", "identity", "link", "clarify", "question",
+  "match_lookup", "match_prediction", "score_entry", "open_draw", "create_schedule", "date", "venue", "rules", "member_identity", "identity", "link", "clarify", "question",
 ] as const;
 
 export type ZaloIntent = typeof ZALO_INTENTS[number];
@@ -35,7 +35,7 @@ Các lệnh:
 - match_lookup: hỏi kết quả / đội hình trận số N. match_prediction: hỏi dự đoán trận số N.
 - open_draw: (admin) muốn XÁC NHẬN ĐIỂM DANH và MỞ CHỌN SỐ cho buổi này. create_schedule: (admin) muốn TẠO LỊCH THI ĐẤU từ số đã bốc. Hỏi "có lịch chưa", "lịch thế nào" thì KHÔNG phải create_schedule.
 - score_entry: muốn NHẬP / LƯU / SỬA tỉ số trận số N (ví dụ "lưu giúp trận 3 là 21 15"): ghi "match" và "score": [điểm đội đầu, điểm đội sau] theo đúng thứ tự người nhắn viết.
-- date: hỏi ngày / lịch chơi. rules: hỏi thể lệ, luật, cách tính ELO. identity: hỏi BOT là ai. member_identity: người nhắn hỏi bot có biết / nhận ra CHÍNH HỌ là ai ("biết anh là ai không", "mày biết tao là ai không": "anh", "chị", "tao" ở đây là người nhắn).
+- date: hỏi ngày / lịch chơi. venue: hỏi buổi tới đánh SÂN NÀO, Ở ĐÂU, địa chỉ sân, link / bản đồ / đường đến sân, có đổi sân không (không phải tiền sân, sân của buổi đã qua, hay cách sửa sân trong app: đó là question). rules: hỏi thể lệ, luật, cách tính ELO. identity: hỏi BOT là ai. member_identity: người nhắn hỏi bot có biết / nhận ra CHÍNH HỌ là ai ("biết anh là ai không", "mày biết tao là ai không": "anh", "chị", "tao" ở đây là người nhắn).
 - link: muốn liên kết / kết nối Zalo với app.
 - clarify: người nhắn rõ ràng muốn bot LÀM hay TRA một việc, nhưng bạn không hiểu được là việc gì, cho ai, trận / tháng nào, hoặc câu có thể là hai lệnh khác nhau. Khi đó ghi "ask": MỘT câu hỏi lại ngắn bằng tiếng Việt, thân thiện, nêu các khả năng bạn đoán (ví dụ "Bạn muốn mình điểm danh cho bạn, hay xem ai đã điểm danh?").
 - question: hỏi cách dùng app (nút ở đâu, làm sao để …), và mọi câu khác (hỏi tự do về CLB, so sánh, nhận xét, chào hỏi, trò chuyện).
@@ -45,7 +45,7 @@ Quy tắc:
 - "match": số trận (1–99) nếu có.
 - Người nhắn chỉ được điểm danh / bốc số cho chính mình. Nhờ làm cho người khác: bốc số thì draw_other; điểm danh hộ người khác thì question.
 - Câu hỏi tiếp nối thì dựa vào HỘI THOẠI GẦN ĐÂY: "thế còn Quý?" sau khi hỏi ELO của ai đó nghĩa là member_elo với subject Quý.
-- Chỉ chọn một lệnh khi câu hỏi hỏi ĐÚNG điều lệnh đó trả lời. Gần giống nhưng khác ý (chọn số ≠ điểm danh, nghỉ ≠ chưa phản hồi, lịch thi đấu ≠ ngày chơi, giờ / sân / tiền sân) thì chọn question: phần trả lời tự do có đủ dữ liệu buổi này.
+- Chỉ chọn một lệnh khi câu hỏi hỏi ĐÚNG điều lệnh đó trả lời. Gần giống nhưng khác ý (chọn số ≠ điểm danh, nghỉ ≠ chưa phản hồi, lịch thi đấu ≠ ngày chơi, giờ chơi, tiền sân) thì chọn question: phần trả lời tự do có đủ dữ liệu buổi này.
 - Người ta nói rất đa dạng (lịch sự, cộc lốc, viết tắt, không dấu, kèm lý do, đùa): hiểu theo Ý MUỐN, không theo câu chữ. "Cho em xin 1 slot thứ 7", "có em nha", "t vẫn đi nhé" là checkin; "em xin kiếu", "thứ 7 em kẹt rồi", "gạch tên em giúp" là checkout; "quay giúp cái", "lấy số cho em" là draw.
 - "sure": true khi bạn CHẮC CHẮN tin nhắn muốn đúng lệnh đó (ý rõ, không thể hiểu cách khác); false khi bạn đang đoán. Với các lệnh làm thay đổi dữ liệu (checkin, checkout, draw, open_draw, create_schedule, score_entry), chỉ ghi true khi người nhắn rõ ràng NHỜ làm; câu hỏi tình trạng ("tôi đi chưa?") thì không phải nhờ làm.
 - Câu trả lời cho câu bot vừa hỏi lại (xem HỘI THOẠI GẦN ĐÂY) thì hiểu theo câu hỏi đó: bot hỏi "điểm danh hay xem ai đã điểm danh?" mà người nhắn đáp "cái đầu" / "điểm danh" thì là checkin, sure true.

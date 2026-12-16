@@ -8,6 +8,7 @@ import { clubLookups } from "@/lib/club-lookup";
 import { lessonsText } from "@/lib/zalo-lessons";
 import { CLUB_RULES } from "@/lib/club-rules";
 import { analyze, pointDiff, winRate } from "@/lib/stats";
+import { venueFacts } from "@/lib/venue-server";
 import { loadStatsPayload } from "@/lib/stats-server";
 
 type Payload = Awaited<ReturnType<typeof loadStatsPayload>>;
@@ -87,8 +88,8 @@ export async function askClub(admin: SupabaseClient, asker: string, turns: ChatT
   ]);
   const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
   // First the exact figures this question needs (worked out in code), then the answer written from them.
-  const [lookups, lessons] = await Promise.all([clubLookups(data, turns, asker, today), lessonsText(admin).catch(() => "")]);
-  const system = `${SYSTEM_PROMPT}\n\nNGƯỜI HỎI: ${asker}\n\n${CLUB_RULES}\n\n${APP_GUIDE}\n\nDỮ LIỆU CLB:\n${clubData(data, months, today)}${lessons ? `\n\n${lessons}` : ""}${liveContext ? `\n\nĐIỂM DANH HIỆN TẠI:\n${liveContext}` : ""}${lookups ? `\n\nKẾT QUẢ TRA CỨU CHÍNH XÁC CHO CÂU HỎI NÀY:\n${lookups}` : ""}`;
+  const [lookups, lessons, venue] = await Promise.all([clubLookups(data, turns, asker, today), lessonsText(admin).catch(() => ""), venueFacts(admin).catch(() => "")]);
+  const system = `${SYSTEM_PROMPT}\n\nNGƯỜI HỎI: ${asker}\n\n${CLUB_RULES}\n\n${APP_GUIDE}\n\nDỮ LIỆU CLB:\n${clubData(data, months, today)}${venue ? `\n\n${venue}` : ""}${lessons ? `\n\n${lessons}` : ""}${liveContext ? `\n\nĐIỂM DANH HIỆN TẠI:\n${liveContext}` : ""}${lookups ? `\n\nKẾT QUẢ TRA CỨU CHÍNH XÁC CHO CÂU HỎI NÀY:\n${lookups}` : ""}`;
   // A long context, thought through on the first try (22 s), then 16 s for each fallback: within the 90 s of /api/ask.
   return chatWithAI(system, turns, { timeoutMs: 16_000, deeper: true });
 }

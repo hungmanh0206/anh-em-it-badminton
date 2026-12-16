@@ -26,7 +26,8 @@
   .ask-form textarea,
   .mq .mq-in:not(.ro),
   .mq-confirm .mq-in,
-  .mq-pass .password-field input
+  .mq-pass .password-field input,
+  .venue-field input
 ):not(#_):not(#_):not(#_):not(#_) {
   border: 0 !important;
   border-radius: 12px !important;
@@ -47,7 +48,8 @@
   .ask-form textarea,
   .mq .mq-in:not(.ro),
   .mq-confirm .mq-in,
-  .mq-pass .password-field input
+  .mq-pass .password-field input,
+  .venue-field input
 ):not(#_):not(#_):not(#_):not(#_):focus {
   box-shadow: var(--field-focus) !important;
 }
@@ -61,7 +63,8 @@
   .ask-form textarea,
   .mq .mq-in:not(.ro),
   .mq-confirm .mq-in,
-  .mq-pass .password-field input
+  .mq-pass .password-field input,
+  .venue-field input
 ):not(#_):not(#_):not(#_):not(#_)::placeholder {
   color: var(--field-placeholder);
   font-weight: 500;

@@ -16,6 +16,7 @@ import { MonthRace } from "@/app/ui/forecast";
 import { WeekCard } from "@/app/ui/week-card";
 import { ClubNews } from "@/app/ui/club-news";
 import { refreshNews } from "@/app/ui/news-store";
+import { useVenues, VenueCard, VenueLine, VenueModal, type SessionVenue } from "@/app/ui/venue";
 import { useSlidingIndicator } from "@/app/ui/use-sliding-indicator";
 import { unlockFireworkSound } from "@/app/ui/firework-sound";
 import { DRAW_SPIN_MS, DrawWheel } from "@/app/ui/draw-wheel";
@@ -201,6 +202,7 @@ const monthDateFromLabel = (label: string) => {
 const nextMonthStartDate = (date: Date) => new Date(date.getFullYear(), date.getMonth() + 1, 1);
 const shortDateLabel = (date: Date) => date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
 const sessionTitle = (date: Date) => `Buổi ${sessionWeekInMonth(date)} - ${sessionWeekdayLabel(date)} ngày ${shortDateLabel(date)}`;
+const SESSION_TIME = "07:00 – 09:00";
 function homeSession(now: Date) { const date = new Date(`${homeSessionDateKey(now)}T00:00:00`); return { date, state: sessionStateForDate(now) }; }
 function monthlyProgress(now: Date) { const sessions = sessionDatesOfMonth(now); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()); return { total: sessions.length, completed: sessions.filter((date) => date < today).length }; }
 function finalSaturdayOfMonth(date: Date) { const finalSaturday = new Date(date.getFullYear(), date.getMonth() + 1, 0); while (finalSaturday.getDay() !== 6) finalSaturday.setDate(finalSaturday.getDate() - 1); return finalSaturday; }
@@ -462,6 +464,8 @@ export default function Home() {
   // Check-in closes after the session day, but the session itself stays loaded through the next day for score fixes.
   const shouldLoadHomeSession = ENABLE_TEST_FLOW || isLiveCheckinWindow || Boolean(scoreGraceSessionDateKey(now));
   const sessionDateKey = localDateKey(session.date);
+  const venues = useVenues(sessionDateKey, Boolean(activeUser));
+  const [venueOpen, setVenueOpen] = useState(false);
   const currentCheckinPromptKey = `${activeUsername || "guest"}:${sessionId || sessionDateKey}`;
   const signedInMember = activeUsername ? members.find((member) => member.username === activeUsername) : null;
   const signedInMemberPresent = Boolean(signedInMember?.present);
@@ -1554,7 +1558,8 @@ export default function Home() {
         <div className="home-top">
         <div className="next-session">
         <section className="hero">
-          <div className="hero-copy"><span className="live-dot">● {session.state}</span><h2>{sessionTitle(session.date)}</h2><p>07:00 – 09:00</p></div>
+          <div className="hero-copy"><span className="live-dot">● {session.state}</span><h2>{sessionTitle(session.date)}</h2><p>{SESSION_TIME}</p></div>
+          {venues.ready && <VenueCard venue={venues.venue} canManage={canManageSession} onEdit={() => setVenueOpen(true)} />}
           <div className="hero-stats"><div><b>{present.length}</b><small>THAM GIA</small></div><div><b>{notAttending.length}</b><small>KHÔNG THAM GIA</small></div></div>
           <div className="hero-status">
           <div className="hero-progress">
@@ -1582,14 +1587,15 @@ export default function Home() {
       <footer className="site-footer">
         <img src="/club-logo.png" alt="" aria-hidden="true" />
         <b>ANH EM IT Badminton Club</b><i aria-hidden="true">·</i>
-        <span>Sáng Thứ Bảy, 07:00 – 09:00</span><i aria-hidden="true">·</i>
+        <span>Sáng Thứ Bảy, {SESSION_TIME}</span><i aria-hidden="true">·</i>
         <span>Liên hệ: nhóm Zalo CLB</span><i aria-hidden="true">·</i>
         <button type="button" onClick={() => openScreen("rules")}>Thể lệ</button><i aria-hidden="true">·</i>
         <span>© {now.getFullYear()}</span>
       </footer>
     </section>
     <Presence show={isAdmin && Boolean(deletingMember)}>{isAdmin && deletingMember && <DeleteMemberModal member={deletingMember} onCancel={() => setDeletingMember(null)} onDeleted={() => { window.history.replaceState(null, "", "#members"); window.location.reload(); }} />}</Presence>
-    <Presence show={Boolean(showCheckin)}>{showCheckin && <CheckinModal member={activeUser} members={members} onAnswer={(attending) => { closeCheckinPopup(); if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} onSkip={dismissCheckinPopupToAttendance} />}</Presence>
+    <Presence show={Boolean(showCheckin)}>{showCheckin && <CheckinModal member={activeUser} members={members} venue={venues.venue} onAnswer={(attending) => { closeCheckinPopup(); if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} onSkip={dismissCheckinPopupToAttendance} />}</Presence>
+    <Presence show={venueOpen && canManageSession}>{venueOpen && <VenueModal when={`${sessionWeekdayLabel(session.date)} ngày ${shortDateLabel(session.date)}, ${SESSION_TIME}`} usual={venues.usual} own={venues.own} onSave={venues.save} onUseUsual={venues.useUsual} onClose={() => setVenueOpen(false)} />}</Presence>
     <Presence show={Boolean(confirmation)}>{confirmation && <ConfirmActionModal title={confirmation.title} message={confirmation.message} onCancel={() => setConfirmation(null)} onConfirm={async () => { await confirmation.action(); setConfirmation(null); }} />}</Presence>
     <Presence show={celebrating && Boolean(champion)}>{champion && <ChampionCelebration name={champion.name} crown={<AppIcon name="crown" />} avatar={<div className={avatarClassName("avatar", champion)} style={avatarStyle(champion)}>{champion.initials}</div>} runnersUp={championRankingRows.slice(1, 3).map((row, index) => ({ rank: index + 2, name: row.name, avatar: <div className={avatarClassName("avatar", row)} style={avatarStyle(row)}>{row.initials}</div> }))} onClose={closeCelebration} />}</Presence>
     <Presence show={Boolean(showProfileCard)}>{showProfileCard && <><div className="modal-backdrop profile-backdrop" /><ProfilePopover member={currentUser} rank={profileRank} achievement={profileAchievement} achievementMonth={profileAchievementMonth} rankClass={profileRankClass} hasRankingData={profileHasRankingData} elo={profileElo} form={formByUsername[currentUser.username]} onClose={() => setShowProfileCard(false)} onLogout={() => { setShowProfileCard(false); setLogoutConfirmOpen(true); }} zalo={supabase ? { status: zaloStatus, onOpen: () => { setShowProfileCard(false); setZaloOpen(true); } } : undefined} /></>}</Presence>
@@ -3551,13 +3557,13 @@ function Login({ onLogin, error }: { onLogin: (username: string, password: strin
 }
 
 // The check-in prompt: who you are (your Level on the ring), the question, who has said yes so far, and the answer.
-function CheckinModal({ member, members, onAnswer, onSkip }: { member: Member; members: Member[]; onAnswer: (attending: boolean) => void; onSkip: () => void }) {
+function CheckinModal({ member, members, venue, onAnswer, onSkip }: { member: Member; members: Member[]; venue: SessionVenue | null; onAnswer: (attending: boolean) => void; onSkip: () => void }) {
   const level = member.level === 1 ? 1 : 2;
   const coming = members.filter((m) => m.present && m.username !== member.username);
   const comingL1 = coming.filter((m) => m.level === 1).length;
   return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Điểm danh buổi chơi" {...backdropDismissProps(onSkip)}><section className="checkin-modal"><button className="modal-close" onClick={onSkip} aria-label="Đóng">×</button>
     <div className={`cm-me lv-${level}`}><div className={avatarClassName("avatar", member)} style={avatarStyle(member)}>{member.initials}</div><b>Level {level}</b></div>
-    <p className="eyebrow">BUỔI CHƠI THỨ BẢY</p><h2>Chào {member.name}, bạn có tham gia không?</h2><p>Chưa quyết định? Bấm × để điểm danh sau ở Trang chủ.</p>
+    <p className="eyebrow">BUỔI CHƠI THỨ BẢY</p><h2>Chào {member.name}, bạn có tham gia không?</h2>{venue && <VenueLine venue={venue} time={SESSION_TIME} />}<p>Chưa quyết định? Bấm × để điểm danh sau ở Trang chủ.</p>
     {coming.length > 0 && <div className="cm-who"><span className="cm-who-faces" aria-hidden="true">{coming.slice(0, 4).map((m) => <span key={m.username || m.name} className={avatarClassName("avatar", m)} style={avatarStyle(m)}>{m.initials}</span>)}</span><span><b>{coming.length} người</b> đã tham gia · <span className="lv-text lv-1">{comingL1} L1</span> · <span className="lv-text lv-2">{coming.length - comingL1} L2</span></span></div>}
     <div className="modal-actions"><button className="primary" onClick={() => onAnswer(true)}>Tôi tham gia</button><button className="secondary" onClick={() => onAnswer(false)}>Tôi không tham gia</button></div></section></div>;
 }

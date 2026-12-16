@@ -1,0 +1,466 @@
+/* The court a session is played on (app/ui/venue.tsx): the card inside Home's session card, the line in the check-in
+   window and the managers' window. Glass fills, no outlines; spacing follows the app's tokens. Loaded last. */
+:root {
+  --venue-land: #f3e9d3;
+  --venue-road: #fffdf7;
+  --venue-park: #dcebc6;
+  --venue-water: #cfe3f3;
+  --venue-block: #eadcbd;
+  --venue-go: rgba(255, 255, 255, 0.94);
+  --venue-changed: #c2410c;
+  --venue-changed-bg: rgba(234, 88, 12, 0.14);
+}
+
+:root[data-theme="dark"] {
+  --venue-land: #2f2a20;
+  --venue-road: #4a4232;
+  --venue-park: #2f3a26;
+  --venue-water: #26343f;
+  --venue-block: #383124;
+  --venue-go: rgba(28, 25, 19, 0.88);
+  --venue-changed: #fdba74;
+  --venue-changed-bg: rgba(251, 146, 60, 0.18);
+}
+
+.venue-card svg,
+.venue-line svg {
+  display: block;
+  flex: none;
+}
+
+.venue-card {
+  position: relative;
+  z-index: 2;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--card-gap);
+  min-width: 0;
+  min-height: 92px;
+  padding: var(--card-gap) var(--card-gap) var(--card-gap) var(--block-gap);
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--glass-card);
+  color: var(--bar-text);
+  text-align: left;
+}
+
+.venue-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  max-width: 52%;
+}
+
+.venue-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--bar-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.venue-card.is-changed .venue-label {
+  color: var(--venue-changed);
+}
+
+.venue-name {
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.venue-address {
+  color: var(--bar-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+/* Small to look at, with a finger-sized area around it. */
+.venue-edit:not(#_):not(#_) {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  min-width: 0;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pill);
+  box-shadow: none;
+  color: var(--bar-text);
+  cursor: pointer;
+}
+
+.venue-edit::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+
+.venue-edit svg,
+.venue-go svg,
+.venue-line svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.venue-go:not(#_):not(#_) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: flex-end;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  min-height: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--venue-go);
+  box-shadow: 0 2px 8px rgba(70, 50, 10, 0.14);
+  color: var(--bar-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.venue-go svg {
+  width: 15px;
+  height: 15px;
+  color: var(--bar-accent);
+}
+
+:is(.venue-go, .venue-edit, .venue-scope button, .venue-usual):focus-visible {
+  outline: 2px solid rgba(255, 183, 0, 0.7);
+  outline-offset: 2px;
+}
+
+/* The map: the card's right side, fading out towards the text. */
+.venue-map {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: 62%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 55%);
+  mask-image: linear-gradient(90deg, transparent, #000 55%);
+  pointer-events: none;
+}
+
+.venue-streets {
+  width: 100%;
+  height: 100%;
+}
+
+.venue-pin {
+  position: absolute;
+  left: 52%;
+  top: 50%;
+  width: 34px;
+  margin: -34px 0 0 -17px;
+  filter: drop-shadow(0 3px 4px rgba(90, 55, 0, 0.35));
+}
+
+/* ---------- Its place in the session card ---------- */
+@media (min-width: 601px) {
+  .hero:has(.venue-card):not(#_):not(#_):not(#_) {
+    grid-template-areas: "copy status" "venue venue" "stats stats";
+    row-gap: var(--block-gap) !important;
+  }
+
+  .hero > .venue-card {
+    grid-area: venue;
+  }
+}
+
+@media (max-width: 600px) {
+  .hero:has(.venue-card):not(#_):not(#_):not(#_) {
+    grid-template-areas: "copy copy" "venue venue" "status stats";
+    row-gap: var(--block-gap) !important;
+  }
+
+  .hero > .venue-card {
+    grid-area: venue;
+  }
+
+  .venue-card {
+    min-height: 88px;
+  }
+
+  /* The text keeps clear of the pin; a long address takes another line instead. */
+  .venue-text {
+    max-width: calc(100% - 98px);
+  }
+
+  .venue-name {
+    font-size: 15px;
+  }
+
+  .venue-address {
+    font-size: 12px;
+  }
+
+  .venue-map {
+    width: 150px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 8%, #000 62%);
+    mask-image: linear-gradient(90deg, transparent 8%, #000 62%);
+  }
+
+  .venue-pin {
+    left: 70px;
+    top: 48%;
+    width: 30px;
+    margin-left: -8px;
+  }
+
+  .venue-go:not(.is-add):not(#_):not(#_) {
+    width: 38px;
+    padding: 0;
+  }
+
+  .venue-go:not(.is-add) span {
+    display: none;
+  }
+
+  .venue-go svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+/* A phone on its side: «Chỉ đường» stays clear of the floating AI button. */
+@media (max-height: 480px) and (min-width: 601px) and (max-width: 950px) {
+  .venue-go:not(#_):not(#_) {
+    margin-right: 48px;
+  }
+}
+
+/* ---------- The line in the check-in window ---------- */
+.venue-line {
+  margin: var(--card-gap) 0 0;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--bar-text);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.venue-line svg {
+  width: 16px;
+  height: 16px;
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: -3px;
+  color: var(--bar-accent);
+}
+
+.venue-line b {
+  display: inline-block;
+  font-weight: 800;
+}
+
+.venue-line em {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--venue-changed-bg);
+  color: var(--venue-changed);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.venue-line + p:not(#_):not(#_) {
+  margin-top: var(--card-gap) !important;
+}
+
+/* ---------- The managers' window ---------- */
+.venue-modal:not(#_):not(#_):not(#_) {
+  display: block;
+  padding: var(--block-inset) !important;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--bar-text);
+  text-align: left;
+}
+
+.venue-modal h2:not(#_):not(#_) {
+  margin: 0 44px 4px 0 !important;
+  font-size: 20px !important;
+  text-align: left;
+}
+
+.venue-modal .venue-when:not(#_):not(#_) {
+  margin: 0 0 var(--block-gap) !important;
+  color: var(--bar-muted);
+  font-size: 13px !important;
+  text-align: left;
+}
+
+.venue-scope {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: var(--block-gap);
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--pill);
+}
+
+.venue-scope button:not(#_):not(#_) {
+  width: auto;
+  height: 36px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  box-shadow: none;
+  color: var(--bar-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.venue-scope button[aria-pressed="true"]:not(#_):not(#_) {
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(60, 45, 10, 0.12);
+  color: var(--bar-text);
+  font-weight: 800;
+}
+
+:root[data-theme="dark"] .venue-scope button[aria-pressed="true"]:not(#_):not(#_) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.venue-field {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 var(--card-gap);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.venue-field i {
+  color: var(--bar-muted);
+  font-style: normal;
+  font-weight: 500;
+}
+
+.venue-field input:not(#_) {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  font-family: inherit;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+
+.venue-modal .venue-error:not(#_):not(#_) {
+  margin: 0 0 var(--card-gap) !important;
+  color: #c23b3b;
+  font-size: 13px !important;
+  font-weight: 600;
+  text-align: left;
+}
+
+:root[data-theme="dark"] .venue-modal .venue-error:not(#_):not(#_) {
+  color: #f19a9a;
+}
+
+.venue-usual:not(#_):not(#_) {
+  display: block;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--bar-accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.venue-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--card-gap);
+  margin-top: var(--block-gap);
+}
+
+.venue-actions button:not(#_):not(#_) {
+  width: 100%;
+  margin: 0;
+}
+
+/* A phone on its side: name and address share a row, so the window fits with little or no scrolling. */
+@media (max-height: 480px) and (min-width: 601px) {
+  .venue-modal:not(#_):not(#_):not(#_) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--card-gap);
+    width: min(600px, calc(100vw - 32px)) !important;
+    max-width: none;
+    padding: var(--block-gap) var(--block-inset) !important;
+  }
+
+  .venue-modal > :not(.venue-field):not(.modal-close),
+  .venue-field:last-of-type {
+    grid-column: 1 / -1;
+  }
+
+  .venue-modal .venue-when:not(#_):not(#_),
+  .venue-scope {
+    margin-bottom: var(--card-gap) !important;
+  }
+
+  .venue-field {
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+
+  .venue-field input:not(#_) {
+    height: 36px;
+  }
+
+  .venue-actions {
+    position: sticky;
+    bottom: 0;
+    margin-top: 4px;
+  }
+}
