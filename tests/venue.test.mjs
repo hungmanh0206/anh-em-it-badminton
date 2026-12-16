@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { googleMapsUrl, parseVenue, venueForSession, venueMapUrl } from "../lib/venue.js";
+import { googleMapsUrl, parseVenue, venueForSession, venueMapUrl, venueMoved } from "../lib/venue.js";
 
 const usual = { key: "default", name: "Sân A", address: "1 Đường A", map_url: null };
 const own = { key: "2026-12-19", name: "Sân B", address: "2 Đường B", map_url: "https://maps.app.goo.gl/abc" };
@@ -33,4 +33,13 @@ test("a session's own court replaces the usual one for that date only", () => {
 test("directions use the link, or search for the name and address", () => {
   assert.equal(venueMapUrl(own), "https://maps.app.goo.gl/abc");
   assert.equal(venueMapUrl(usual), `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Sân A, 1 Đường A")}`);
+});
+
+test("the group is told only when a session that had a court moves to another one", () => {
+  const a = { name: "Sân A", address: "1 Đường X" };
+  assert.equal(venueMoved(a, { name: "Sân B", address: "2 Đường Y" }), true);
+  assert.equal(venueMoved(a, { ...a, address: "3 Đường Z" }), true);
+  assert.equal(venueMoved(a, { ...a }), false);
+  assert.equal(venueMoved(null, a), false);
+  assert.equal(venueMoved(a, null), false);
 });

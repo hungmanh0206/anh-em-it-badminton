@@ -4,7 +4,7 @@ import { normalizeSessionDateKey, targetSessionDateKey } from "@/lib/session-dat
 import { VENUE_DEFAULT_KEY, venueForSession, venueMapUrl, type VenueRow } from "@/lib/venue";
 
 /** The court of the session on `date` and its directions link; null while no court is saved (or before migration 028). */
-async function sessionVenue(admin: SupabaseClient, date: string) {
+export async function sessionVenue(admin: SupabaseClient, date: string) {
   const { data, error } = await admin.from("club_venues").select("key, name, address, map_url").in("key", [VENUE_DEFAULT_KEY, date]);
   if (error) {
     console.error("Could not read the court", error.code ?? "unknown");

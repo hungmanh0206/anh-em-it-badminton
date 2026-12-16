@@ -14,7 +14,8 @@ import { effectiveMemberRole } from "@/lib/supabase-admin";
 import { dateFromKey, dateKey, isCheckinWindowOpenForDate, normalizeSessionDateKey, rescheduledOriginalDateKey, sessionWeekdayLabel, targetSessionDateKey } from "@/lib/session-dates";
 import { zaloApi } from "@/lib/zalo";
 import { monthRace } from "@/lib/month-race-server";
-import { venueReminderLine } from "@/lib/venue-server";
+import { venueMoved } from "@/lib/venue";
+import { comingSessionKey, sessionVenue, venueReminderLine } from "@/lib/venue-server";
 import { matchdayPreview, sessionMatches } from "@/lib/zalo-competition";
 
 const MIN_PLAYERS = 5;
@@ -243,6 +244,22 @@ export async function announceMonthClosed(admin: SupabaseClient, month: string) 
     `Đã chốt BXH tháng ${monthNo}/${year}. Vô địch: ${rows[0].name} (${rows[0].total_points} điểm)!`,
     ...rows.slice(0, 3).map((row, index) => `${index + 1}. ${row.name} · ${row.total_points} điểm`),
     "Level tháng sau đã xếp lại theo ELO. Chúc mừng các anh em!",
+  ].join("\n"));
+}
+
+type SessionVenue = Awaited<ReturnType<typeof sessionVenue>>;
+
+/** Someone saved a court: tells the group when the coming session is now played somewhere else than `before`. */
+export async function announceVenueChange(admin: SupabaseClient, before: SessionVenue) {
+  const date = comingSessionKey();
+  const now = await sessionVenue(admin, date);
+  if (!before || !now || !venueMoved(before, now)) return;
+  await postToClubGroup([
+    `ĐỔI SÂN buổi ${dayLabel(date)}, 07:00 – 09:00:`,
+    `• Sân: ${now.name}`,
+    `• Địa chỉ: ${now.address}`,
+    `• Google Maps: ${now.link}`,
+    before.name === now.name ? "Cả nhà xem kỹ địa chỉ mới nhé!" : `Không đánh ở ${before.name} nữa, cả nhà đừng đến nhầm nhé!`,
   ].join("\n"));
 }
 

@@ -1,6 +1,9 @@
+import { after } from "next/server";
 import { homeSessionDateKey, normalizeSessionDateKey } from "@/lib/session-dates";
 import { ApiError, jsonError, requireSessionManager } from "@/lib/supabase-admin";
 import { parseVenue, VENUE_DEFAULT_KEY } from "@/lib/venue";
+import { comingSessionKey, sessionVenue } from "@/lib/venue-server";
+import { announceVenueChange } from "@/lib/zalo-announce";
 
 const vietnamNow = () => new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
 const sessionKey = () => normalizeSessionDateKey(homeSessionDateKey(vietnamNow()));
@@ -21,10 +24,12 @@ export async function POST(request: Request) {
     if (body.scope === "session") assertCurrentSession(body.sessionDate);
     const parsed = parseVenue(body);
     if (parsed.error !== null) throw new ApiError(400, parsed.error);
+    const before = await sessionVenue(admin, comingSessionKey());
     const { data, error } = await admin.from("club_venues")
       .upsert({ key: body.scope === "default" ? VENUE_DEFAULT_KEY : sessionKey(), ...parsed.venue, updated_at: new Date().toISOString(), updated_by: profile.id })
       .select(columns).single();
     if (error) throw error;
+    after(() => announceVenueChange(admin, before).catch((failure) => console.error("Zalo: court announcement failed", failure)));
     return Response.json({ ok: true, venue: data });
   } catch (error) {
     return jsonError(error);
@@ -37,8 +42,10 @@ export async function DELETE(request: Request) {
     const { admin } = await requireSessionManager(request);
     const body = await request.json().catch(() => ({})) as Record<string, unknown>;
     assertCurrentSession(body.sessionDate);
+    const before = await sessionVenue(admin, comingSessionKey());
     const { error } = await admin.from("club_venues").delete().eq("key", sessionKey());
     if (error) throw error;
+    after(() => announceVenueChange(admin, before).catch((failure) => console.error("Zalo: court announcement failed", failure)));
     return Response.json({ ok: true });
   } catch (error) {
     return jsonError(error);
