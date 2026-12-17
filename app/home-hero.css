@@ -457,5 +457,27 @@ button.hero-champion:focus-visible {
   .hero-stats:not(#_):not(#_) {
     grid-area: stats;
     align-self: end;
+    gap: 0 !important;
+  }
+
+  /* Each number stands over the middle of its label, the dividers evenly spaced around the first. */
+  .hero-stats:not(#_):not(#_) div {
+    padding-inline: 10px !important;
+    text-align: center;
+  }
+
+  .hero-stats:not(#_):not(#_) div:last-child {
+    padding-right: 0 !important;
+  }
+}
+
+/* The narrowest phones: a little less around the numbers, so the month stays on one line. */
+@media (max-width: 345px) {
+  .hero-stats:not(#_):not(#_) div {
+    padding-inline: 6px !important;
+  }
+
+  .hero-progress-month {
+    white-space: nowrap;
   }
 }
