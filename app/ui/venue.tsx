@@ -116,7 +116,7 @@ export function VenueCard({ venue, canManage, onEdit }: { venue: SessionVenue | 
     <div className="venue-buttons">
       {venue && canManage && <button type="button" className="venue-edit" onClick={onEdit} aria-label="Sửa sân thi đấu" title="Sửa sân thi đấu"><PenIcon /></button>}
       {venue
-        ? <a className="venue-go" href={venueMapUrl(venue)} target="_blank" rel="noopener noreferrer" aria-label={`Chỉ đường tới ${venue.name}`}><DirectionsIcon /><span>Chỉ đường</span></a>
+        ? <a className="venue-go" href={venueMapUrl(venue)} target="_blank" rel="noopener noreferrer" aria-label={`Chỉ đường tới ${venue.name}`} title="Chỉ đường"><DirectionsIcon /><span>Chỉ đường</span></a>
         : <button type="button" className="venue-go is-add" onClick={onEdit}><span>Thêm sân</span></button>}
     </div>
   </div>;

@@ -277,6 +277,85 @@
   }
 }
 
+/* Desktop: the court and the two numbers share one row, so the session card stays short. The two columns line up with
+   the row above: month, count and bar level with the state, title and time, the bar's middle over the numbers' divider; «Chỉ đường» keeps its arrow (its name shows on hover) so the address fits on one line. */
+@media (min-width: 1280px) {
+  .home-top .hero:has(.venue-card):not(#_):not(#_):not(#_) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "copy status" "venue stats";
+  }
+
+  .home-top .hero:has(.venue-card) .hero-status:not(#_):not(#_) {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .home-top .hero:has(.venue-card) .hero-progress:not(#_):not(#_) {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 2px 0 7px;
+  }
+
+  .home-top .venue-card {
+    min-height: 80px;
+    padding: 12px 12px 12px var(--block-gap);
+  }
+
+  .home-top .venue-card .venue-text {
+    max-width: calc(100% - 132px);
+  }
+
+  .home-top .venue-card .venue-buttons {
+    align-self: center;
+  }
+
+  .home-top .venue-buttons > .venue-go:not(.is-add):not(#_):not(#_) {
+    width: 38px;
+    padding: 0;
+  }
+
+  .home-top .venue-go:not(.is-add) span {
+    display: none;
+  }
+
+  /* The route ends at the map's middle: the pin stands there, clear of the buttons. The map fades out before the text. */
+  .home-top .venue-map {
+    width: 240px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 28%, #000 43%);
+    mask-image: linear-gradient(90deg, transparent 28%, #000 43%);
+  }
+
+  .home-top .venue-pin {
+    left: 50%;
+  }
+
+  .home-top .venue-card + .hero-stats:not(#_):not(#_):not(#_) {
+    grid-template-columns: repeat(2, 110px);
+    align-self: stretch;
+    align-items: stretch;
+    margin: 0;
+    padding: 0;
+  }
+
+  .home-top .venue-card + .hero-stats:not(#_):not(#_):not(#_) div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 0 !important;
+  }
+
+  .home-top .venue-card + .hero-stats:not(#_):not(#_):not(#_) :is(b, small) {
+    margin: 0;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+}
+
 /* ---------- The line in the check-in window ---------- */
 .venue-line {
   margin: var(--card-gap) 0 0;
