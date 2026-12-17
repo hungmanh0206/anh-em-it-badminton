@@ -61,7 +61,7 @@ const corpus = [
   ["nút tạo lịch ở đâu", ["question"]], ["làm sao để tạo lịch", ["question"]], ["làm sao để đổi mật khẩu", ["question"]], ["chốt bxh ở đâu", ["question"]],
   ["sao tôi không điểm danh được", ["question"]], ["xóa điểm trận 3 thế nào", ["question"]], ["tải ảnh lên ở đâu", ["question"]], ["cách xóa thành viên", ["question"]],
   // feedback / chit-chat
-  ["sai rồi", ["reported_wrong"]], ["bot ngu quá", ["reported_wrong"]], ["cảm ơn bot", ["question"]], ["chào bot", ["question"]], ["liên kết", ["link"]],
+  ["sai rồi", ["reported_wrong"]], ["bot ngu quá", ["reported_wrong"]], ["cảm ơn bot", ["question"]], ["em nhớ anh không", ["question"]], ["em khỏe không", ["question"]], ["bot có nhớ anh không", ["question"]], ["em có yêu anh không", ["question"]], ["chào bot", ["question"]], ["liên kết", ["link"]],
 ];
 
 test("every common phrasing is read as the right command, with or without the bot's mention", () => {

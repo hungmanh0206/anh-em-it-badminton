@@ -473,6 +473,9 @@ async function handleMessage(message: { text: string; date?: number; displayName
           return;
         }
       }
+      // The bot's introduction is only for who it is or what it can do; «em nhớ anh không», «khỏe không» is small talk.
+      if (routed?.kind === "identity" && !/\b(?:la ai|la gi|ten gi|ten la gi|lam (?:duoc )?(?:nhung )?gi|giup (?:duoc )?(?:nhung )?gi|gioi thieu|chuc nang|tinh nang)\b/.test(plain)) routed.kind = "question";
+      if (routed?.kind === "member_identity" && !/\b(?:la ai|ten gi|ten la gi)\b/.test(plain)) routed.kind = "question";
       if (routed && routed.kind !== "question") {
         kind = routed.kind;
         subject = routed.subject;
@@ -708,7 +711,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
     }
 
     if (kind === "identity") {
-      await reply("Mình là bot của CLB Cầu lông Anh Em IT. Mình điểm danh, báo vắng, bốc số cho bạn; tra BXH, ELO, đối đầu, cặp đôi, kết quả và dự đoán trận; chỉ sân và đường đến sân; trả lời mọi câu hỏi về CLB. Admin nhờ mình mở chọn số, tạo lịch, nhập / xóa tỉ số và chốt BXH được. Hỏi cách dùng app (nút nào ở đâu) mình cũng chỉ. Cứ nhắc tên mình rồi hỏi tự nhiên nhé.");
+      await reply("Mình là bot của CLB Cầu lông Anh Em IT, chuyên lo điểm danh, bốc số, tra ELO với BXH, chỉ đường ra sân, và hóng kèo cùng anh em. Cần gì cứ nhắc tên mình rồi hỏi như nói chuyện bình thường nhé!");
       return;
     }
     if (kind === "rules") {
@@ -770,8 +773,8 @@ async function handleMessage(message: { text: string; date?: number; displayName
       if (rating?.elo_rating != null && Number.isFinite(Number(rating.elo_rating))) {
         fields.push(`ELO ${Math.round(Number(rating.elo_rating)).toLocaleString("vi-VN")}`);
       }
-      const identification = linked ? "Bạn là" : "Theo tên Zalo trong nhóm, bạn khớp với";
-      await reply(`${identification} ${member.full_name} trong app CLB.\n${fields.join(" · ")}`);
+      await reply(linked ? `Nhớ chứ, ${member.full_name} của CLB mình đây mà!\n${fields.join(" · ")}`
+        : `Nhìn tên Zalo thì mình đoán là ${member.full_name}, đúng không nhỉ?\n${fields.join(" · ")}`);
       return;
     }
     const selfName = profile?.is_active ? profile.full_name
@@ -875,6 +878,9 @@ async function handleMessage(message: { text: string; date?: number; displayName
         ]);
         const namesFor = (choice: string) => live.members.filter((member) => member.choice === choice).map(({ name }) => name).join(", ") || "không có";
         const context = [
+          askerName
+            ? `BẠN BIẾT NGƯỜI ĐANG NHẮN: đó là ${askerName}, thành viên CLB (buổi tuần này: ${({ attending: "đã điểm danh đi", absent: "đã báo vắng" } as Record<string, string>)[live.members.find((member) => member.name === askerName)?.choice ?? ""] ?? "chưa điểm danh"}). Hỏi có nhớ / nhận ra / biết họ không thì trả lời là CÓ và gọi đúng tên ${askerName}.`
+            : "Bạn CHƯA nhận ra người đang nhắn là thành viên nào. Nếu họ hỏi có nhớ / biết họ không thì nói vui là chưa nhận ra, và chỉ cách: nhắn riêng cho bot chữ «liên kết», rồi nhập mã trong app (bấm avatar → Zalo).",
           `Buổi chơi tuần này: ${live.date}. Trạng thái: ${live.status ?? "chưa tạo buổi"}.`,
           `Xác nhận có mặt: ${namesFor("attending")}.`,
           `Báo vắng: ${namesFor("absent")}.`,
@@ -888,6 +894,8 @@ async function handleMessage(message: { text: string; date?: number; displayName
           "Không dùng markdown (không **in đậm**, không #, không bảng): Zalo hiển thị nguyên ký hiệu. Liệt kê thì dùng «•» hoặc gạch đầu dòng.",
           privateChat ? "" : "Đây là tin nhắn trong nhóm Zalo của CLB: trả lời ngắn gọn (tối đa khoảng 6 dòng), thân thiện.",
           "Chào hỏi, cảm ơn, trêu đùa, tán gẫu vui trong nhóm thì cứ đáp lại vui vẻ, dí dỏm như một thành viên của CLB (thay cho việc từ chối câu không liên quan); chỉ không bịa số liệu CLB và không bàn chuyện nhạy cảm.",
+          "Xưng hô theo người nhắn: họ xưng «anh» / «chị» gọi bot là «em» thì bot xưng «em», gọi lại «anh» / «chị»; họ xưng «em» thì gọi họ là «em» hoặc tên. Không rõ thì xưng «mình», gọi «bạn» hoặc tên.",
+          "Câu hỏi thăm, thả thính («em nhớ anh không», «khỏe không», «có yêu anh không»): đáp đúng câu đó trong 1–2 câu, dí dỏm, gọi tên người hỏi nếu biết; có thể khéo nhắc MỘT chi tiết thật của họ ở dữ liệu trên (phong độ, ELO, đã điểm danh buổi này chưa). TUYỆT ĐỐI không giới thiệu bản thân hay liệt kê bot làm được gì khi không ai hỏi.",
           "Bot làm được: điểm danh / báo vắng / bốc số cho chính người nhắn (bot nhận ra thành viên qua tên Zalo, không cần kết nối); tra BXH, ELO, kết quả và dự đoán trận, ai đã / chưa điểm danh, sân thi đấu (địa chỉ, link chỉ đường), thể lệ. Admin và Sub-admin nhờ bot mở chọn số, tạo lịch, nhập tỉ số («trận 3 21-15») và xóa tỉ số; riêng Admin nhờ bot chốt BXH. Bot tự báo trong nhóm khi đủ người điểm danh, khi mở chọn số, có lịch, nhập xong điểm, và nhắc lúc 9h sáng từ thứ Tư. Bot không điểm danh / bốc số hộ người khác.",
           profile?.is_active && link ? `Người nhắn có vai trò ${effectiveMemberRole(profile.role, profile.description) === "admin" ? "Admin" : effectiveMemberRole(profile.role, profile.description) === "sub-admin" ? "Sub-admin" : "thành viên"} trong app.` : "",
           "Nếu người hỏi chưa liên kết, không suy đoán họ là thành viên nào.",
