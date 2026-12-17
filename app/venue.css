@@ -29,6 +29,7 @@
 }
 
 .venue-card {
+  container: venue / inline-size;
   position: relative;
   z-index: 2;
   isolation: isolate;
@@ -54,10 +55,6 @@
 }
 
 .venue-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 24px;
   color: var(--bar-accent);
   font-size: 11px;
   font-weight: 800;
@@ -89,36 +86,18 @@
   text-wrap: pretty;
 }
 
-/* Small to look at, with a finger-sized area around it. */
-.venue-edit:not(#_):not(#_) {
-  position: relative;
-  display: grid;
+/* «Chỉ đường», and for managers the pencil beside it: one pair, same height and surface. */
+.venue-buttons {
+  display: flex;
   flex: none;
-  place-items: center;
-  width: 24px;
-  min-width: 0;
-  height: 24px;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: var(--pill);
-  box-shadow: none;
-  color: var(--bar-text);
-  cursor: pointer;
+  align-self: flex-end;
+  gap: 8px;
 }
 
-.venue-edit::after {
-  content: "";
-  position: absolute;
-  inset: -9px;
-}
-
-.venue-edit svg,
-.venue-go svg,
+.venue-buttons svg,
 .venue-line svg {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.1;
@@ -126,11 +105,11 @@
   stroke-linejoin: round;
 }
 
-.venue-go:not(#_):not(#_) {
+.venue-buttons > :not(#_):not(#_) {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
-  align-self: flex-end;
   justify-content: center;
   gap: 7px;
   height: 38px;
@@ -149,9 +128,13 @@
   cursor: pointer;
 }
 
-.venue-go svg {
-  width: 15px;
-  height: 15px;
+.venue-buttons > .venue-edit:not(#_):not(#_) {
+  width: 38px;
+  min-width: 0;
+  padding: 0;
+}
+
+.venue-buttons svg {
   color: var(--bar-accent);
 }
 
@@ -183,6 +166,18 @@
   width: 34px;
   margin: -34px 0 0 -17px;
   filter: drop-shadow(0 3px 4px rgba(90, 55, 0, 0.35));
+}
+
+/* Where the two buttons would reach the pin, «Chỉ đường» keeps only its arrow. */
+@container venue (min-width: 420px) and (max-width: 600px) {
+  .venue-edit + .venue-go:not(#_):not(#_):not(#_) {
+    width: 38px;
+    padding: 0;
+  }
+
+  .venue-edit + .venue-go span {
+    display: none;
+  }
 }
 
 /* ---------- Its place in the session card ---------- */
@@ -237,7 +232,7 @@
     margin-left: -8px;
   }
 
-  .venue-go:not(.is-add):not(#_):not(#_) {
+  .venue-buttons > .venue-go:not(.is-add):not(#_):not(#_) {
     width: 38px;
     padding: 0;
   }
@@ -246,16 +241,39 @@
     display: none;
   }
 
-  .venue-go svg {
-    width: 17px;
-    height: 17px;
+  /* Two of them: one above the other at the map's right, clear of the pin, each with a larger area to tap. */
+  .venue-buttons:has(.venue-edit) {
+    flex-direction: column-reverse;
+    align-self: center;
+    gap: 6px;
+  }
+
+  .venue-buttons:has(.venue-edit) > :not(#_):not(#_):not(#_) {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+
+  .venue-buttons:has(.venue-edit) > ::after {
+    content: "";
+    position: absolute;
+    inset: -3px -10px;
   }
 }
 
 /* A phone on its side: «Chỉ đường» stays clear of the floating AI button. */
 @media (max-height: 480px) and (min-width: 601px) and (max-width: 950px) {
-  .venue-go:not(#_):not(#_) {
+  .venue-buttons {
     margin-right: 48px;
+  }
+
+  .venue-edit + .venue-go:not(#_):not(#_):not(#_) {
+    width: 38px;
+    padding: 0;
+  }
+
+  .venue-edit + .venue-go span {
+    display: none;
   }
 }
 

@@ -12,7 +12,7 @@ THANH TRÊN CÙNG: logo (về Trang chủ); các mục Trang chủ · Thi đấu
 
 TRANG CHỦ, hai thẻ «Buổi đấu» và «Điểm tin»; nút ngày ở góc mở LỊCH CLB (nút «Hôm nay», đổi kiểu xem, chú thích).
 Thẻ Buổi đấu có 3 bước: Điểm danh → Chọn số → Lịch thi đấu (bước sau chỉ mở khi bước trước xong).
-Thẻ buổi chơi ghi ngày, giờ và sân thi đấu (tên, địa chỉ, nút «Chỉ đường» mở Google Maps); buổi đổi sân thì ghi «Đổi sân buổi này». Quản lý: biểu tượng bút «Sửa sân thi đấu» → cửa sổ «Sân thi đấu»: chọn «Chỉ buổi này» hoặc «Sân mặc định», nhập tên sân, địa chỉ, link Google Maps rồi «Lưu» (chưa có sân nào thì nút là «Thêm sân»); đã đổi thì có «Dùng lại sân mặc định».
+Thẻ buổi chơi ghi ngày, giờ và sân thi đấu (tên, địa chỉ, nút «Chỉ đường» mở Google Maps); buổi đổi sân thì ghi «Đổi sân buổi này». Quản lý: nút hình bút (cạnh «Chỉ đường») → cửa sổ «Sân thi đấu»: chọn «Chỉ buổi này» hoặc «Sân mặc định», nhập tên sân, địa chỉ, link Google Maps rồi «Lưu» (chưa có sân nào thì nút là «Thêm sân»); đã đổi thì có «Dùng lại sân mặc định».
 1. Điểm danh: lưới thành viên (đi / vắng / chưa phản hồi). Nút «Điểm danh của tôi» (hoặc «Cập nhật điểm danh của tôi») mở cửa sổ «Chào …, bạn có tham gia…» với «Tôi tham gia» / «Tôi không tham gia», rồi hỏi lại «Xác nhận điểm danh». Điểm danh mở từ thứ Tư đến hết ngày chơi; khi buổi đã có tỉ số thì khóa («Đã có tỉ số · không đổi điểm danh được»). Đầu tuần app tự bật cửa sổ hỏi điểm danh.
    Quản lý: nút «Xác nhận điểm danh & mở chọn số» → hỏi lại «Xác nhận điểm danh» («Mở chọn số sau khi xác nhận toàn bộ thành viên đã phản hồi?»). Cần mọi thành viên đã phản hồi và tối thiểu 5 người đi.
 2. Chọn số: vòng quay chọn số ngẫu nhiên theo dải số của Level (Level 1 số nhỏ, Level 2 số lớn); bảng số ai giữ số mấy, ai chưa chọn. Mỗi người tự quay cho mình.

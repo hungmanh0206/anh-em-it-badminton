@@ -109,13 +109,16 @@ export function VenueCard({ venue, canManage, onEdit }: { venue: SessionVenue | 
   return <div className={`venue-card${venue?.changed ? " is-changed" : ""}`}>
     <MapArt pinned={Boolean(venue)} />
     <div className="venue-text">
-      <span className="venue-label">{venue?.changed ? "Đổi sân buổi này" : "Sân thi đấu"}{venue && canManage && <button type="button" className="venue-edit" onClick={onEdit} aria-label="Sửa sân thi đấu" title="Sửa sân thi đấu"><PenIcon /></button>}</span>
+      <span className="venue-label">{venue?.changed ? "Đổi sân buổi này" : "Sân thi đấu"}</span>
       <b className="venue-name">{venue?.name ?? "Chưa có sân"}</b>
       <span className="venue-address">{venue?.address ?? "Thêm sân để mọi người biết chỗ chơi"}</span>
     </div>
-    {venue
-      ? <a className="venue-go" href={venueMapUrl(venue)} target="_blank" rel="noopener noreferrer" aria-label={`Chỉ đường tới ${venue.name}`}><DirectionsIcon /><span>Chỉ đường</span></a>
-      : <button type="button" className="venue-go is-add" onClick={onEdit}><span>Thêm sân</span></button>}
+    <div className="venue-buttons">
+      {venue && canManage && <button type="button" className="venue-edit" onClick={onEdit} aria-label="Sửa sân thi đấu" title="Sửa sân thi đấu"><PenIcon /></button>}
+      {venue
+        ? <a className="venue-go" href={venueMapUrl(venue)} target="_blank" rel="noopener noreferrer" aria-label={`Chỉ đường tới ${venue.name}`}><DirectionsIcon /><span>Chỉ đường</span></a>
+        : <button type="button" className="venue-go is-add" onClick={onEdit}><span>Thêm sân</span></button>}
+    </div>
   </div>;
 }
 
