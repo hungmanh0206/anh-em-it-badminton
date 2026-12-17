@@ -462,6 +462,14 @@ async function handleMessage(message: { text: string; date?: number; displayName
       if (!count) kind = kind === "cancel" && history.length ? "reported_wrong" : "question";
     }
 
+    // «Bốc số giúp X»: X must be a member. The sender's own name is the sender; any other word was not a name after all.
+    if (kind === "draw_other") {
+      const who = await drawOtherTarget(admin, subject, profile?.is_active ? profile.full_name : guessedName);
+      if (who === "self") kind = "draw";
+      else if (!who) kind = "question";
+      else subject = who;
+    }
+
     // Not one of the fixed phrasings: let the AI work out which command the message means, in any wording.
     if (kind === "question" && aiEnabled()) {
       const { data: members } = await admin.from("profiles").select("full_name").eq("is_active", true);
@@ -479,6 +487,15 @@ async function handleMessage(message: { text: string; date?: number; displayName
       if (routed?.kind === "clarify") {
         await reply(routed.ask || "Mình chưa chắc bạn muốn mình làm gì. Bạn nói rõ hơn giúp mình nhé?");
         return;
+      }
+      // Another member only when one is really named; otherwise it is the sender's own number, asked first to be sure.
+      if (routed?.kind === "draw_other") {
+        const who = routed.subject === "toi" ? "self" : await drawOtherTarget(admin, routed.subject, profile?.is_active ? profile.full_name : guessedName);
+        if (who === "self" || !who) {
+          routed.kind = "draw";
+          routed.sure = who === "self" && routed.sure;
+          routed.subject = undefined;
+        } else routed.subject = who;
       }
       const plain = normalizeZaloText(question).replace(/[.!\s]+$/, "");
       // «Điểm danh / hủy điểm danh giúp em được không?» is a request said politely, not a question.
@@ -824,7 +841,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
     }
     if (kind === "draw_other") {
       // Each member draws their own number: nobody can draw for someone else.
-      await reply("Mình chỉ bốc số cho chính người nhắn thôi. Người cần bốc số tự nhắc tên bot và gõ «chọn số» nhé (cần kết nối Zalo trong app trước).");
+      await reply(`Số của ai người đó tự bốc cho công bằng nhé. Nhờ ${subject || "bạn ấy"} nhắc mình và gõ «chọn số» là có số ngay.`);
       return;
     }
     if (kind === "my_matches") {
@@ -1172,6 +1189,18 @@ async function unlinkedMembers(admin: ReturnType<typeof createSupabaseAdmin>) {
   const linked = new Set((links ?? []).map((row) => row.member_id));
   return (people ?? []).filter((person) => !linked.has(person.id) && effectiveMemberRole(person.role, person.description) === "member")
     .map((person) => String(person.full_name ?? "").trim()).filter(Boolean);
+}
+
+/** Who «bốc số giúp X» is for: "self" for the sender's own name, the member's name, or null when X is not a member. */
+async function drawOtherTarget(admin: ReturnType<typeof createSupabaseAdmin>, subject: string | undefined, sender: string | null | undefined) {
+  if (!subject) return null;
+  const { data, error } = await admin.from("profiles").select("full_name").eq("is_active", true);
+  if (error) throw error;
+  const names = (data ?? []).map((row) => ({ name: String(row.full_name ?? "").trim() })).filter(({ name }) => name);
+  const wanted = clubNameFromZaloAlias(subject) ?? subject;
+  const name = pickByName(names, wanted)[0]?.name;
+  if (!name) return null;
+  return sender && normalizeZaloText(sender) === normalizeZaloText(name) ? "self" : name;
 }
 
 async function askWho(admin: ReturnType<typeof createSupabaseAdmin>) {

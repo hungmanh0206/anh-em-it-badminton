@@ -88,7 +88,7 @@ export function runClubLookup(lookup: Lookup, data: Payload, nameOf: (id: string
   const range: Range = { from: isDate(lookup.from) ? lookup.from : undefined, to: isDate(lookup.to) ? lookup.to : undefined };
   const inRange = within(range);
   const label = rangeLabel(range);
-  const resolve = (name: unknown) => find(typeof name === "string" && /^(?:toi|minh|em|tui|self)$/.test(normalizeZaloText(name)) ? asker : name);
+  const resolve = (name: unknown) => find(typeof name === "string" && /^(?:toi|minh|em|anh|chi|tui|tao|to|t|a|e|self)$/.test(normalizeZaloText(name)) ? asker : name);
   const fmt = (m: Match) => `${vnDate(m.date)} #${m.no}: ${m.a.map(nameOf).join(" + ")} ${m.sa}-${m.sb} ${m.b.map(nameOf).join(" + ")}`;
 
   if (lookup.tool === "member" || lookup.tool === "elo") {

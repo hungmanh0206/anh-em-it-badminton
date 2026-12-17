@@ -25,7 +25,7 @@ Các lệnh:
 - checkin: người nhắn muốn báo CHÍNH MÌNH tham gia / có mặt / đi đánh buổi tới, kể cả đổi ý sau khi đã báo vắng ("tuần này tôi đi", "có mình nhé", "điểm danh giúp t", "điểm danh lại", "em đi được rồi", "hủy báo vắng").
 - checkout: người nhắn báo CHÍNH MÌNH nghỉ / vắng / bận / không đi buổi tới ("tuần này bận rồi", "cho mình nghỉ", "hủy điểm danh"), kể cả khi đã chọn số hay đã có lịch ("đổi điểm danh thành vắng giúp em").
 - draw: người nhắn muốn bốc / quay / chọn số cho CHÍNH MÌNH.
-- draw_other: nhờ bốc số cho NGƯỜI KHÁC.
+- draw_other: nhờ bốc số cho một THÀNH VIÊN KHÁC được nêu tên rõ ràng (ghi "subject"). Không nêu tên ai thì là draw.
 - drawn_number: hỏi số đã bốc của mình hoặc của ai đó ("số của t là mấy", "Quý số mấy").
 - undrawn: hỏi ai CHƯA BỐC / CHƯA CHỌN SỐ. draw_list: hỏi danh sách số đã bốc, ai giữ số mấy.
 - attending: hỏi danh sách ai đã xác nhận đi. pending: hỏi ai CHƯA ĐIỂM DANH / chưa phản hồi tham gia (không phải chọn số, không phải người nghỉ). absent: hỏi ai NGHỈ / BÁO VẮNG. attendance_count: hỏi bao nhiêu người đi.
@@ -41,6 +41,8 @@ Các lệnh:
 - question: hỏi cách dùng app (nút ở đâu, làm sao để …), và mọi câu khác (hỏi tự do về CLB, so sánh, nhận xét, chào hỏi, trò chuyện).
 
 Quy tắc:
+- Người nhắn tự xưng rất nhiều kiểu: tôi, mình, em / e, anh / a, chị / c, t, tao, tớ, tui, mk. Trong câu nhờ ("bốc hộ a số với", "điểm danh giúp e", "số của a là mấy"), các từ đó là CHÍNH NGƯỜI NHẮN, trừ khi có tên người ngay sau ("giúp a Quý"). "em", "chú", "mày" đứng đầu câu thường là gọi bot ("em bốc cho anh với").
+- Viết tắt, gõ sai hay gặp: ko/k/hong = không, dc = được, hộ/dùm/giùm = giúp, đ.d = điểm danh, bn = bao nhiêu, ntn = như thế nào, r = rồi, ae = anh em.
 - "subject": nếu lệnh nói về một thành viên cụ thể thì ghi đúng tên như trong DANH SÁCH THÀNH VIÊN; nếu nói về chính người nhắn thì ghi "self"; không có thì bỏ trống.
 - "match": số trận (1–99) nếu có.
 - Người nhắn chỉ được điểm danh / bốc số cho chính mình. Nhờ làm cho người khác: bốc số thì draw_other; điểm danh hộ người khác thì question.
