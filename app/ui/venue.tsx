@@ -76,6 +76,10 @@ const PenIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20
 const DirectionsIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l7.500 3L13.500 21z" /></svg>;
 const PinIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z" /><circle cx="12" cy="9.500" r="2.500" /></svg>;
 
+const HomeIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" /></svg>;
+const CalendarIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M8 3v4M16 3v4" /></svg>;
+const CheckIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7" /></svg>;
+
 /** A drawn map (not the court's real surroundings) with a gold pin, fading into the card behind the text. */
 function MapArt({ pinned }: { pinned: boolean }) {
   return <div className="venue-map" aria-hidden="true">
@@ -156,9 +160,11 @@ export function VenueModal({ when, usual, own, onSave, onUseUsual, onClose }: {
     <form className="checkin-modal venue-modal" noValidate onSubmit={(event) => { event.preventDefault(); void run(() => onSave(scope, form)); }}>
       <button type="button" className="modal-close" onClick={close} aria-label="Đóng">×</button>
       <h2>Sân thi đấu</h2>
-      <p className="venue-when">{scope === "session" ? when : "Dùng cho mọi buổi không đổi sân"}</p>
+      <p className="venue-when">Bạn muốn sửa sân cho buổi nào?</p>
       <div className="venue-scope" role="group" aria-label="Áp dụng cho">
-        {([["session", "Chỉ buổi này"], ["default", "Sân mặc định"]] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={scope === value} disabled={busy} onClick={() => { setScope(value); setError(""); }}>{label}</button>)}
+        {([["default", "Sân mặc định", "Cho mọi buổi", <HomeIcon key="icon" />], ["session", "Chỉ buổi này", when, <CalendarIcon key="icon" />]] as const).map(([value, label, note, icon]) => <button type="button" key={value} aria-pressed={scope === value} disabled={busy} onClick={() => { setScope(value); setError(""); }}>
+          {icon}<b>{label}</b><small>{note}</small>{scope === value && <i className="venue-check"><CheckIcon /></i>}
+        </button>)}
       </div>
       <label className="venue-field"><span>Tên sân</span><input value={form.name} onChange={edit("name")} maxLength={VENUE_NAME_MAX} placeholder="Ví dụ: Sân cầu lông ABC" disabled={busy} autoComplete="off" /></label>
       <label className="venue-field"><span>Địa chỉ</span><input value={form.address} onChange={edit("address")} maxLength={VENUE_ADDRESS_MAX} placeholder="Số nhà, đường, phường" disabled={busy} autoComplete="off" /></label>

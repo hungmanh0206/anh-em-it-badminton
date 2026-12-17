@@ -303,6 +303,7 @@
 /* ---------- The managers' window ---------- */
 .venue-modal:not(#_):not(#_):not(#_) {
   display: block;
+  width: min(100% - 28px, 460px) !important;
   padding: var(--block-inset) !important;
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
@@ -324,43 +325,96 @@
   text-align: left;
 }
 
+/* Which sessions the court is for: two glass cards, the chosen one gold with a tick. */
 .venue-scope {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
+  gap: var(--card-gap);
   margin-bottom: var(--block-gap);
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--pill);
 }
 
 .venue-scope button:not(#_):not(#_) {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 2px;
   width: auto;
-  height: 36px;
+  min-width: 0;
+  height: auto;
   min-height: 0;
   margin: 0;
-  padding: 0 8px;
+  padding: 12px 14px;
   border: 0;
-  border-radius: 9px;
-  background: none;
+  border-radius: 14px;
+  background: var(--glass-card);
   box-shadow: none;
-  color: var(--bar-muted);
+  color: var(--bar-text);
   font: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
   cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease;
 }
 
-.venue-scope button[aria-pressed="true"]:not(#_):not(#_) {
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(60, 45, 10, 0.12);
-  color: var(--bar-text);
+.venue-scope svg {
+  width: 20px;
+  height: 20px;
+  margin-bottom: 6px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.65;
+}
+
+.venue-scope b {
+  font-size: 14px;
   font-weight: 800;
 }
 
+.venue-scope small {
+  color: var(--bar-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.venue-scope button[aria-pressed="true"]:not(#_):not(#_) {
+  background: linear-gradient(160deg, #ffe9a8, #ffcf57);
+  color: #33240a;
+}
+
 :root[data-theme="dark"] .venue-scope button[aria-pressed="true"]:not(#_):not(#_) {
-  background: rgba(255, 255, 255, 0.16);
+  background: linear-gradient(160deg, #f0c75c, #cf9a22);
+}
+
+.venue-scope button[aria-pressed="true"] small {
+  color: #5a400c;
+}
+
+:root[data-theme="dark"] .venue-scope button[aria-pressed="true"] small {
+  color: #3d2b06;
+}
+
+.venue-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #33240a;
+  color: #ffcf57;
+}
+
+.venue-check svg {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  stroke-width: 3;
+  opacity: 1;
 }
 
 .venue-field {
@@ -447,6 +501,23 @@
   .venue-modal .venue-when:not(#_):not(#_),
   .venue-scope {
     margin-bottom: var(--card-gap) !important;
+  }
+
+  .venue-scope button:not(#_):not(#_) {
+    grid-template-columns: auto 1fr;
+    column-gap: 10px;
+    align-items: center;
+    padding: 6px 12px;
+    line-height: 1.3;
+  }
+
+  .venue-scope button > svg {
+    grid-row: 1 / 3;
+    margin: 0;
+  }
+
+  .venue-check {
+    top: calc(50% - 11px);
   }
 
   .venue-field {
