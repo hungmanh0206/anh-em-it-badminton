@@ -47,7 +47,9 @@ const corpus = [
   // followups
   ["thế còn Quý", ["followup_subject"]], ["tháng trước thì sao", ["followup_period"]],
   // admin steps
-  ["mở chọn số", ["open_draw"]], ["xác nhận điểm danh và mở chọn số", ["open_draw"]], ["cho ae chọn số đi", ["open_draw"]],
+  ["mở chọn số", ["open_draw"]], ["bấm xác nhận điểm danh và chọn số", ["open_draw"]], ["bấm xác nhận điểm danh giúp tôi", ["open_draw"]], ["bấm nút xác nhận điểm danh & mở chọn số giúp anh nhé", ["open_draw"]],
+  ["xác nhận điểm danh rồi chuyển sang chọn số đi", ["open_draw"]], ["nhấn nút «Xác nhận điểm danh & mở chọn số»", ["open_draw"]], ["xác nhận điểm danh, mở chọn số", ["open_draw"]], ["bot ơi mở bốc số đi", ["open_draw"]], ["bấm nút tạo lịch giúp tôi", ["create_schedule"]],
+  ["bấm nút xác nhận điểm danh ở đâu", ["question"]], ["mở chọn số được không?", ["question"]], ["em chốt lịch nhé", ["question"]], ["xác nhận điểm danh chưa", ["question"]], ["điểm danh và chọn số giúp tôi", ["question"]], ["bấm chọn số giúp tôi", ["draw", "question"]], ["xác nhận điểm danh và mở chọn số", ["open_draw"]], ["cho ae chọn số đi", ["open_draw"]],
   ["tạo lịch", ["create_schedule"]], ["tạo lịch thi đấu đi", ["create_schedule"]], ["chốt lịch nhé", ["create_schedule"]],
   ["xóa điểm trận 3", ["delete_score"]], ["hủy tỉ số trận 2 nhé", ["delete_score"]], ["xác nhận xóa trận 3", ["confirm_delete_score"]],
   ["chốt bxh", ["close_month"]], ["chốt bxh tháng 11", ["close_month"]], ["xác nhận chốt bxh tháng 11", ["confirm_close_month"]],

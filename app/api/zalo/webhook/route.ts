@@ -421,7 +421,9 @@ async function handleMessage(message: { text: string; date?: number; displayName
       const routed = await routeZaloMessage(question, {
         lessons: await lessonsText(admin),
         members: (members ?? []).map((row) => String(row.full_name ?? "").trim()).filter(Boolean),
-        sender: profile?.is_active ? profile.full_name : guessedName ?? null,
+        sender: profile?.is_active
+          ? `${profile.full_name}${link && ["admin", "sub-admin"].includes(effectiveMemberRole(profile.role, profile.description)) ? " (Admin / Sub-admin, được mở chọn số và tạo lịch)" : ""}`
+          : guessedName ?? null,
         sessionDate: normalizeSessionDateKey(targetSessionDateKey(now)).split("-").reverse().join("/"),
         history,
       });
@@ -475,6 +477,11 @@ async function handleMessage(message: { text: string; date?: number; displayName
 
     // Scores from Zalo: an admin sends «trận 3 21-15», the bot reads it back with the players, «đúng» saves it.
     const manager = Boolean(link && profile?.is_active && ["admin", "sub-admin"].includes(effectiveMemberRole(profile.role, profile.description)));
+    // «Xác nhận điểm danh» alone is the admin's button; from a member, or an admin who has not answered yet, it means their own.
+    if (kind === "open_draw" && /xac nhan diem danh/.test(normalizeZaloText(question)) && !/\bso\b/.test(normalizeZaloText(question))) {
+      const own = manager ? (await currentAttendance(admin)).members.find((member) => member.name === profile?.full_name)?.choice : "pending";
+      if (own === "pending") kind = "checkin";
+    }
     if (kind === "score_entry") {
       if (!manager) {
         await reply("Chỉ Admin hoặc Sub-admin được nhập tỉ số qua bot.");
@@ -555,6 +562,13 @@ async function handleMessage(message: { text: string; date?: number; displayName
       }
       const day = String(session.session_date).split("-").reverse().join("/");
       if (kind === "open_draw") {
+        if (session.status === "draft") {
+          const waiting = (await currentAttendance(admin)).members.filter(({ choice }) => choice === "pending").map(({ name }) => name);
+          if (waiting.length) {
+            await reply(`Chưa mở chọn số được: còn ${waiting.length} người chưa điểm danh (${waiting.join(", ")}). Đủ mọi người trả lời rồi bạn nhắc mình lại nhé.`);
+            return;
+          }
+        }
         const { opened } = await openSessionDraw(admin, session.id);
         await reply(opened
           ? `Đã xác nhận điểm danh và mở chọn số buổi ${day}.${privateChat ? " Mình đã báo trong nhóm." : " Mọi người nhắc bot và gõ «bốc số» nhé."}`
