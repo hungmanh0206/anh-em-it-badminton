@@ -277,26 +277,40 @@
   }
 }
 
-/* Desktop: the court and the two numbers share one row, so the session card stays short. The two columns line up with
-   the row above: month, count and bar level with the state, title and time, the bar's middle over the numbers' divider; «Chỉ đường» keeps its arrow (its name shows on hover) so the address fits on one line. */
+/* Desktop: the court and the two numbers share one row, so the session card stays short. The month's progress stands
+   over the numbers, as wide as the two of them; «Chỉ đường» keeps its arrow (its name shows on hover) so the address fits on one line. */
 @media (min-width: 1280px) {
   .home-top .hero:has(.venue-card):not(#_):not(#_):not(#_) {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "copy status" "venue stats";
   }
 
+  /* One tight block: the month and the count at the two ends of a line, level with the title, the bar right under it. */
   .home-top .hero:has(.venue-card) .hero-status:not(#_):not(#_) {
     align-self: stretch;
-    display: flex;
-    flex-direction: column;
+    justify-content: flex-start;
+    padding-top: 37px;
   }
 
   .home-top .hero:has(.venue-card) .hero-progress:not(#_):not(#_) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
+    grid-template-columns: auto auto;
+    align-items: baseline;
     justify-content: space-between;
-    padding: 2px 0 7px;
+    row-gap: 8px;
+  }
+
+  .home-top .hero:has(.venue-card) .hero-progress-count {
+    margin: 0;
+  }
+
+  .home-top .hero:has(.venue-card) .hero-progress-rest {
+    display: none;
+  }
+
+  .home-top .hero:has(.venue-card) .hero-progress-bar {
+    grid-column: 1 / -1;
+    height: 6px;
+    margin: 0;
   }
 
   .home-top .venue-card {
