@@ -398,6 +398,16 @@ async function handleMessage(message: { text: string; date?: number; displayName
     const recent = followup ? await recentReadContext(admin, chatId, senderId) : null;
     if (followup && !recent && history.length && aiEnabled()) kind = "question";
 
+    // «Bấm nút xác nhận giúp tôi»: what the bot is waiting to hear, else the admin's next button for this week's session.
+    if (kind === "next_step") {
+      const { count } = offered ? { count: 1 } : await admin.from("zalo_pending_scores").select("sender_id", { count: "exact", head: true })
+        .eq("chat_id", chatId).eq("sender_id", senderId).gt("expires_at", new Date().toISOString());
+      const canRun = Boolean(link && profile?.is_active && ["admin", "sub-admin"].includes(effectiveMemberRole(profile.role, profile.description)));
+      if (count) kind = "confirm";
+      else if (!canRun) kind = "question";
+      else kind = (await thisWeekSession(admin))?.status === "draft" ? "open_draw" : "create_schedule";
+    }
+
     // An answer to what the bot offered to do: «có» / «ừ» / «ok» carries it out, «không» / «thôi» / «hủy» drops it.
     if (offered && ["confirm", "cancel", "deny", "reported_wrong"].includes(kind)) {
       if (kind !== "confirm") {
@@ -583,6 +593,15 @@ async function handleMessage(message: { text: string; date?: number; displayName
       }
       if (session.status === "draft") {
         await reply("Cần xác nhận điểm danh và mở chọn số trước. Nhắc bot và gõ «mở chọn số».");
+        return;
+      }
+      const { data: going, error: goingError } = await admin.from("attendances")
+        .select("drawn_number, profiles!attendances_member_id_fkey!inner(full_name, is_active)").eq("session_id", session.id).eq("choice", "attending");
+      if (goingError) throw goingError;
+      const undrawn = (going ?? []).filter((row) => row.drawn_number === null)
+        .map((row) => (Array.isArray(row.profiles) ? row.profiles[0] : row.profiles)).filter((member) => member?.is_active !== false).map((member) => member?.full_name);
+      if (undrawn.length) {
+        await reply(`Chưa tạo lịch được: còn ${undrawn.length} người chưa chọn số (${undrawn.join(", ")}). Đủ số rồi bạn nhắc mình lại nhé.`);
         return;
       }
       const created = await createSessionSchedule(admin, session.id);
