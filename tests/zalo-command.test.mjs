@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { zaloDayKey, zaloMonthKey } from "../lib/zalo-period.js";
-import { groupModelIntent, groupQuestionFeatures, parseZaloCommand, parseZaloReadIntent, pickByName, selfIntroduction } from "../lib/zalo-command.js";
+import { groupModelIntent, groupQuestionFeatures, parseZaloCommand, parseZaloReadIntent, pickByName, selfIntroduction, taughtZaloName } from "../lib/zalo-command.js";
 
 test("questions containing điểm danh never write attendance", () => {
   assert.equal(parseZaloCommand("@Bot Anh Em IT còn ai chưa điểm danh?").kind, "pending");
@@ -221,5 +221,15 @@ test("someone saying who they are gives their name; questions and other sentence
   }
   for (const text of ["anh là ai", "biết anh là ai không", "em là Sơn à?", "mình là admin", "mình tham gia", "Sơn là ai"]) {
     assert.equal(selfIntroduction(text), null, text);
+  }
+});
+
+test("the admin teaching whose Zalo name it is", () => {
+  for (const [text, zaloName, member] of [["@Bot Anh Em IT nhớ @Trần Văn S là Sơn", "Trần Văn S", "Sơn"], ["nhớ giúp anh Sunny là Đức Anh nhé", "Sunny", "Đức Anh"], ["ghi nhớ: zalo HaiNT là Hải", "HaiNT", "Hải"]]) {
+    assert.deepEqual(taughtZaloName(text), { zaloName, member }, text);
+  }
+  for (const text of ["em nhớ anh không", "nhớ anh là ai không", "nhớ là mình là Sơn", "Sơn là ai", "điểm danh"]) {
+    const read = taughtZaloName(text);
+    assert.ok(read === null || !["Sơn", "Hải"].includes(read.member), text);
   }
 });

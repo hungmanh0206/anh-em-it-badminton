@@ -16,7 +16,7 @@ import { createSessionSchedule } from "@/lib/session-schedule-server";
 import { openSessionDraw } from "@/lib/session-draw-open-server";
 import { addLesson, draftCorrectionLesson, lessonsText } from "@/lib/zalo-lessons";
 import { announceCheckinComplete, announceDrawOpened, attendanceChangeText, postToClubGroup, announceMonthClosed, announceSchedule, announceSessionResults } from "@/lib/zalo-announce";
-import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, selfIntroduction, parseZaloReadIntent, pickByName } from "@/lib/zalo-command";
+import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, selfIntroduction, taughtZaloName, parseZaloReadIntent, pickByName } from "@/lib/zalo-command";
 import { drawMemberSlot } from "@/lib/draw-slot-server";
 import { saveCheckin } from "@/lib/checkin-server";
 import { monthRace } from "@/lib/month-race-server";
@@ -401,6 +401,23 @@ async function handleMessage(message: { text: string; date?: number; displayName
       if (bound?.refused) {
         await reply(bound.refused);
         return;
+      }
+    }
+
+    // The admin says whose Zalo name it is («nhớ @Trần Văn S là Sơn»): that person is recognised from their next message.
+    const taught = link && profile?.is_active && effectiveMemberRole(profile.role, profile.description) === "admin" ? taughtZaloName(question) : null;
+    if (taught) {
+      const { data: people, error: peopleError } = await admin.from("profiles").select("id, full_name").eq("is_active", true);
+      if (peopleError) throw peopleError;
+      const owner = (people ?? []).filter((person) => normalizeZaloText(String(person.full_name ?? "").trim()) === normalizeZaloText(taught.member));
+      if (owner.length === 1) {
+        const { error: aliasError } = await admin.from("zalo_name_aliases").upsert({ zalo_name: taught.zaloName, member_id: owner[0].id });
+        if (aliasError) throw aliasError;
+        // A nickname taught as a lesson («nhớ là anh zai là Hùng») is kept as one too, below.
+        if (kind !== "teach") {
+          await reply(`Nhớ rồi: Zalo «${taught.zaloName}» là ${owner[0].full_name}. Lần tới bạn ấy nhắn là mình nhận ra ngay.`);
+          return;
+        }
       }
     }
 
