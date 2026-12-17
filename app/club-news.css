@@ -94,6 +94,8 @@
 
 .news-level-who { display: grid; min-width: 0; }
 .news-level-who strong { overflow: hidden; color: var(--week-ink); font-size: 15px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.news-level-who small,
+.news-level-gap > * { white-space: nowrap; }
 .news-level-who small { color: var(--week-muted); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .news-level-gap { display: grid; justify-items: end; text-align: right; }
@@ -110,6 +112,8 @@
 
 .news-move-up { background: var(--news-in); color: var(--news-in-ink); }
 .news-move-down { background: var(--news-out); color: var(--news-out-ink); }
+
+.news-narrow { display: none; }
 
 /* The line between Level 1 and Level 2. */
 .news-line {
@@ -181,11 +185,33 @@
 @media (max-width: 560px) {
   .news-number { padding: 12px; }
   .news-number > b { font-size: 22px; }
-  /* The gap moves under the name; the move tag stays at the end. */
+  /* Two lines a person: name and rating on the left, the gap to the line on the right (shorter words). A change of
+     Level sits above that gap. */
+  .news-level { gap: var(--card-gap); }
+  .news-line { margin: 0 0 var(--card-gap); }
+  .news-wide { display: none; }
+  .news-narrow { display: inline; }
   .news-level-row,
-  .news-level-row:has(.news-move) { grid-template-columns: 28px auto minmax(0, 1fr) auto; row-gap: 6px; padding: 10px 12px; }
-  .news-level-gap { grid-column: 3 / -1; justify-items: start; text-align: left; }
-  .news-move { grid-column: 4; grid-row: 1; }
+  .news-level-row:has(.news-move) { grid-template-columns: 26px auto minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 12px; }
+  .news-rank { width: 26px; height: 26px; font-size: 12.5px; }
+  .news-level-gap em { font-size: 12.5px; }
+  .news-level-row:has(.news-move) > :not(.news-move, .news-level-gap) { grid-row: 1 / 3; }
+  .news-level-row:has(.news-move) > .news-level-gap { grid-column: 4; grid-row: 2; }
+  .news-move { grid-column: 4; grid-row: 1; justify-self: end; padding: 2px 8px; font-size: 11px; }
   .news-item { padding: 12px; gap: 10px; }
   .news-badge .badge-icon { width: 40px; height: 40px; }
+}
+
+/* Narrow phones: the gap goes without its unit (the rating beside it has it), so names show in full. */
+@media (max-width: 380px) {
+  .news-unit { display: none; }
+  .news-level-row,
+  .news-level-row:has(.news-move) { column-gap: 8px; padding-inline: 10px; }
+}
+
+@media (max-width: 340px) {
+  .news-level-who strong { font-size: 14px; }
+  .news-level-who small,
+  .news-level-gap small { font-size: 11px; }
+  .news-level-gap em { font-size: 11.5px; }
 }

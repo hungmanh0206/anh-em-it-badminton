@@ -65,10 +65,11 @@ export function ClubNews({ avatarOf, children }: { avatarOf: (username: string) 
             {avatarOf(row.username)}
             <div className="news-level-who"><strong>{row.name}</strong><small>{row.elo} ELO</small></div>
             <div className="news-level-gap">
-              <em>{row.inside ? `Hơn hạng ${news.level!.size + 1}: ${row.gap} ELO` : `Kém hạng ${news.level!.size}: ${row.gap} ELO`}</em>
-              <small>{row.inside ? (row.gap <= 16 ? "Mất 1 trận là có thể rơi khỏi top" : `Khoảng ${row.wins} trận thua mới rơi khỏi top`) : `Cần khoảng ${row.wins} trận thắng để vượt lên`}</small>
+              <em>{row.inside ? `Hơn hạng ${news.level!.size + 1}: ${row.gap}` : `Kém hạng ${news.level!.size}: ${row.gap}`}<span className="news-unit"> ELO</span></em>
+              <small className="news-wide">{row.inside ? (row.gap <= 16 ? "Mất 1 trận là có thể rơi khỏi top" : `Khoảng ${row.wins} trận thua mới rơi khỏi top`) : `Cần khoảng ${row.wins} trận thắng để vượt lên`}</small>
+              <small className="news-narrow">{row.inside ? (row.gap <= 16 ? "Thua 1 trận là dễ rơi" : `Thua ~${row.wins} trận mới rơi`) : `Cần ~${row.wins} trận thắng`}</small>
             </div>
-            {row.move && <span className={`news-move lv-chip lv-${row.move === "up" ? 1 : 2}`}>{row.move === "up" ? "Lên Level 1" : "Xuống Level 2"}</span>}
+            {row.move && <span className={`news-move lv-chip lv-${row.move === "up" ? 1 : 2}`}><span className="news-wide">{row.move === "up" ? "Lên Level 1" : "Xuống Level 2"}</span><span className="news-narrow">{row.move === "up" ? "↑ Level 1" : "↓ Level 2"}</span></span>}
           </div>
         </li>)}
       </ol>
