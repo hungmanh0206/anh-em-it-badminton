@@ -16,7 +16,7 @@ import { createSessionSchedule } from "@/lib/session-schedule-server";
 import { openSessionDraw } from "@/lib/session-draw-open-server";
 import { addLesson, draftCorrectionLesson, lessonsText } from "@/lib/zalo-lessons";
 import { announceCheckinComplete, announceDrawOpened, attendanceChangeText, postToClubGroup, announceMonthClosed, announceSchedule, announceSessionResults } from "@/lib/zalo-announce";
-import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, parseZaloReadIntent, pickByName } from "@/lib/zalo-command";
+import { groupModelIntent, groupQuestionFeatures, normalizeZaloText, parseZaloCommand, selfIntroduction, parseZaloReadIntent, pickByName } from "@/lib/zalo-command";
 import { drawMemberSlot } from "@/lib/draw-slot-server";
 import { saveCheckin } from "@/lib/checkin-server";
 import { monthRace } from "@/lib/month-race-server";
@@ -380,6 +380,27 @@ async function handleMessage(message: { text: string; date?: number; displayName
         link = bound.link;
         profile = bound.profile;
         note = linkedNote(bound.profile.full_name || guessedName);
+      }
+    }
+
+    // Not recognised by the Zalo name: «mình là Sơn» in the club's group links this account to Sơn, from then on.
+    const introduced = !link && !privateChat ? selfIntroduction(question) : null;
+    if (introduced) {
+      const free = (await unlinkedMembers(admin)).filter((name) => normalizeZaloText(name) === introduced);
+      const bound = free.length === 1 ? await linkByZaloName(admin, senderId, free[0], message.displayName) : null;
+      if (bound?.link && bound.profile) {
+        const name = bound.profile.full_name || free[0];
+        // What they were refused just before («điểm danh», then «mình là Sơn»): offered again, so they need not retype it.
+        const before = parseZaloCommand(history.findLast((turn) => turn.role === "user")?.content ?? "").kind;
+        const again = (["checkin", "checkout", "draw"] as const).find((action) => action === before);
+        if (again) offer = { kind: again, at: Date.now() };
+        await reply(`Nhớ rồi nhé, ${name}! Từ giờ cứ nhắc mình là mình biết ${name} liền.${again
+          ? ` Lúc nãy ${name} muốn ${again === "checkin" ? "điểm danh tham gia" : again === "checkout" ? "báo vắng" : "bốc số"}, nhắc bot và trả lời «có» để mình làm luôn.` : ""}\n(Nhầm người thì vào app bấm avatar → Zalo → Hủy kết nối.)`);
+        return;
+      }
+      if (bound?.refused) {
+        await reply(bound.refused);
+        return;
       }
     }
 
@@ -761,7 +782,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
         if (matches?.length === 1) member = matches[0];
       }
       if (!member?.full_name) {
-        await reply("Mình chưa nhận ra bạn trong app CLB. Nhắn riêng cho mình chữ «liên kết», rồi nhập mã trong app (bấm avatar → Zalo) là lần sau mình nhận ra ngay.");
+        await reply(privateChat ? "Mình chưa nhận ra bạn trong app CLB. Nhắn mình chữ «liên kết», rồi nhập mã trong app (bấm avatar → Zalo) là lần sau mình nhận ra ngay." : linkRefusal || await askWho(admin));
         return;
       }
       const { data: rating } = await admin.from("elo_ratings").select("elo_rating").eq("member_id", member.id).maybeSingle();
@@ -809,7 +830,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
     }
     if ((!link || !profile?.is_active) && (privateChat || kind === "checkin" || kind === "checkout" || kind === "draw")) {
       await reply(privateChat ? "Bạn cần liên kết với tài khoản CLB đang hoạt động. Nhắn mình chữ «liên kết» để lấy mã."
-        : linkRefusal || "Mình chưa nhận ra bạn trong app CLB qua tên Zalo. Nhắn riêng cho mình chữ «liên kết» rồi nhập mã trong app (bấm avatar → Zalo) nhé.");
+        : linkRefusal || await askWho(admin));
     } else if (context) {
       const answers = await competitionReply(admin, context, selfName);
       await rememberReadContext(admin, chatId, senderId, context);
@@ -864,7 +885,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
         if (result.mayCompleteCheckin) await announceCheckinComplete(admin, result.sessionId).catch((error) => console.error("Zalo: check-in announcement failed", error));
       }
     } else if (kind === "checkin" || kind === "checkout") {
-      await reply("Mình chưa nhận ra bạn trong app CLB qua tên Zalo. Nhắn riêng cho mình chữ «liên kết» rồi nhập mã trong app (bấm avatar → Zalo) nhé.");
+      await reply(linkRefusal || await askWho(admin));
     } else if (aiEnabled()) {
       // Anything else: answered from the club's data in the club's voice, in the group as in a private chat.
       let answer: string;
@@ -880,7 +901,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
         const context = [
           askerName
             ? `BẠN BIẾT NGƯỜI ĐANG NHẮN: đó là ${askerName}, thành viên CLB (buổi tuần này: ${({ attending: "đã điểm danh đi", absent: "đã báo vắng" } as Record<string, string>)[live.members.find((member) => member.name === askerName)?.choice ?? ""] ?? "chưa điểm danh"}). Hỏi có nhớ / nhận ra / biết họ không thì trả lời là CÓ và gọi đúng tên ${askerName}.`
-            : "Bạn CHƯA nhận ra người đang nhắn là thành viên nào. Nếu họ hỏi có nhớ / biết họ không thì nói vui là chưa nhận ra, và chỉ cách: nhắn riêng cho bot chữ «liên kết», rồi nhập mã trong app (bấm avatar → Zalo).",
+            : "Bạn CHƯA nhận ra người đang nhắn là thành viên nào. Nếu họ hỏi có nhớ / biết họ không thì nói vui là chưa nhận ra, và chỉ cách: " + (privateChat ? "nhắn chữ «liên kết», rồi nhập mã trong app (bấm avatar → Zalo)." : "nhắc bot và gõ «mình là» kèm tên trong app, bot sẽ nhớ luôn."),
           `Buổi chơi tuần này: ${live.date}. Trạng thái: ${live.status ?? "chưa tạo buổi"}.`,
           `Xác nhận có mặt: ${namesFor("attending")}.`,
           `Báo vắng: ${namesFor("absent")}.`,
@@ -1121,6 +1142,26 @@ async function linkByZaloName(admin: ReturnType<typeof createSupabaseAdmin>, sen
   }
   if (insertError) throw insertError;
   return { link: { member_id: member.id, profiles: [member] }, profile: member };
+}
+
+/** Active members no Zalo account is linked to yet (Admin and Sub-admin link with a code, so are not offered here). */
+async function unlinkedMembers(admin: ReturnType<typeof createSupabaseAdmin>) {
+  const [{ data: people, error }, { data: links, error: linksError }] = await Promise.all([
+    admin.from("profiles").select("id, full_name, role, description").eq("is_active", true),
+    admin.from("zalo_member_links").select("member_id"),
+  ]);
+  if (error) throw error;
+  if (linksError) throw linksError;
+  const linked = new Set((links ?? []).map((row) => row.member_id));
+  return (people ?? []).filter((person) => !linked.has(person.id) && effectiveMemberRole(person.role, person.description) === "member")
+    .map((person) => String(person.full_name ?? "").trim()).filter(Boolean);
+}
+
+async function askWho(admin: ReturnType<typeof createSupabaseAdmin>) {
+  const names = await unlinkedMembers(admin);
+  return names.length
+    ? `Tên Zalo này mình chưa nhận ra là ai. Bạn là ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} hay ${names.at(-1)}`}? Nhắc mình và gõ «mình là ${names[0]}» (đúng tên bạn) là mình nhớ luôn.`
+    : "Tên Zalo này mình chưa nhận ra là ai, mà mọi thành viên đều đã kết nối Zalo rồi. Bạn nhờ Admin kiểm tra giúp nhé.";
 }
 
 const linkedNote = (name: string) => `\n(Mình đã tự kết nối Zalo này với ${name} trong app. Nếu nhầm người, vào app bấm avatar → Zalo → Hủy kết nối.)`;

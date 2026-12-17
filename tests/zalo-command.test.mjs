@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { zaloDayKey, zaloMonthKey } from "../lib/zalo-period.js";
-import { groupModelIntent, groupQuestionFeatures, parseZaloCommand, parseZaloReadIntent, pickByName } from "../lib/zalo-command.js";
+import { groupModelIntent, groupQuestionFeatures, parseZaloCommand, parseZaloReadIntent, pickByName, selfIntroduction } from "../lib/zalo-command.js";
 
 test("questions containing điểm danh never write attendance", () => {
   assert.equal(parseZaloCommand("@Bot Anh Em IT còn ai chưa điểm danh?").kind, "pending");
@@ -213,4 +213,13 @@ test("someone's matches keep the name, and the sender's own matches have none", 
   assert.equal(parseZaloCommand("trận của Hùng là trận mấy").subject, "hung");
   assert.equal(parseZaloCommand("ai đánh trận 3").kind, "match_lookup");
   assert.equal(parseZaloCommand("ai nghỉ tuần này").kind, "absent");
+});
+
+test("someone saying who they are gives their name; questions and other sentences give nothing", () => {
+  for (const [text, name] of [["@Bot Anh Em IT mình là Sơn", "son"], ["anh là Hải nhé", "hai"], ["bot ơi em tên là Đức Anh đây", "duc anh"], ["Anh đây là Sơn", "son"]]) {
+    assert.equal(selfIntroduction(text), name, text);
+  }
+  for (const text of ["anh là ai", "biết anh là ai không", "em là Sơn à?", "mình là admin", "mình tham gia", "Sơn là ai"]) {
+    assert.equal(selfIntroduction(text), null, text);
+  }
 });
