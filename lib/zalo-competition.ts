@@ -17,7 +17,7 @@ export async function zaloEloReply(admin: SupabaseClient, subject?: string, self
     .sort((a, b) => b.elo - a.elo || a.name.localeCompare(b.name, "vi"));
   if (!standings.length) return "App chưa có dữ liệu ELO.";
   if (!subject) {
-    return [CLUB_REPLY_HEADINGS.elo, ...standings.slice(0, 5).map((member, index) =>
+    return [CLUB_REPLY_HEADINGS.elo, ...standings.map((member, index) =>
       `${index + 1}. ${member.name} · ELO ${Math.round(member.elo).toLocaleString("vi-VN")}`)].join("\n");
   }
   const self = /^(?:toi|minh|em|tui|to|tao)$/.test(subject);

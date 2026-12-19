@@ -343,6 +343,8 @@ type ParsedCommand = ReturnType<typeof parseZaloCommand>;
 
 async function handleMessage(message: { text: string; date?: number; displayName?: string }, chatId: string, senderId: string, privateChat: boolean, parsed: ParsedCommand) {
   let { kind, subject, matchNo, question, period, scores } = parsed;
+  // Scores written out in full by an admin («trận 8 14-21»): saved at once. A score the AI only worked out is asked first.
+  let entries = parsed.entries;
   // Everything the bot says to this message, kept with the question as the conversation's next turn.
   const sent: string[] = [];
   // A line the bot adds once to its next reply (that it has just linked this Zalo account to a member).
@@ -427,7 +429,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
       // «ELO của @Tên Zalo»: tagged members become their names in the app, then the message is read again.
       if (question.includes("@")) {
         const resolved = await resolveTags(admin, question);
-        if (resolved !== question) ({ kind, subject, matchNo, question, period, scores } = parseZaloCommand(resolved));
+        if (resolved !== question) ({ kind, subject, matchNo, question, period, scores, entries } = parseZaloCommand(resolved));
       }
     }
 
@@ -461,6 +463,8 @@ async function handleMessage(message: { text: string; date?: number; displayName
         .eq("chat_id", chatId).eq("sender_id", senderId).gt("expires_at", new Date().toISOString());
       if (!count) kind = kind === "cancel" && history.length ? "reported_wrong" : "question";
     }
+    // «Ok», «đúng rồi» in the group with nothing waiting and the bot not named: people talking to each other.
+    if (!privateChat && !parsed.addressed && kind === "question") return;
 
     // «Bốc số giúp X»: X must be a member. The sender's own name is the sender; any other word was not a name after all.
     if (kind === "draw_other") {
@@ -543,7 +547,8 @@ async function handleMessage(message: { text: string; date?: number; displayName
       }
     }
 
-    // Scores from Zalo: an admin sends «trận 3 21-15», the bot reads it back with the players, «đúng» saves it.
+    // Scores from Zalo: an admin sends «trận 3 21-15» and it is saved; a score the AI worked out, or one that would replace
+    // a different saved score, is read back with the players first and saved on «đúng».
     const manager = Boolean(link && profile?.is_active && ["admin", "sub-admin"].includes(effectiveMemberRole(profile.role, profile.description)));
     // «Xác nhận điểm danh» alone is the admin's button; from a member, or an admin who has not answered yet, it means their own.
     if (kind === "open_draw" && /xac nhan diem danh/.test(normalizeZaloText(question)) && !/\bso\b/.test(normalizeZaloText(question))) {
@@ -554,6 +559,45 @@ async function handleMessage(message: { text: string; date?: number; displayName
       if (!manager) {
         await reply("Chỉ Admin hoặc Sub-admin được nhập tỉ số qua bot.");
         return;
+      }
+      if (entries?.length) {
+        const lines: string[] = [];
+        let asked: { matchNo: number; scores: [number, number] } | undefined;
+        let refresh: (() => Promise<unknown>) | undefined;
+        for (const entry of entries) {
+          const [a, b] = entry.scores;
+          if (a === b) {
+            lines.push(`Trận ${entry.matchNo}: kết quả không được hòa (${a}–${b}).`);
+            continue;
+          }
+          const target = await zaloScoreTarget(admin, entry.matchNo, period);
+          if ("error" in target) {
+            lines.push(target.error!);
+            continue;
+          }
+          const { data: saved } = await admin.from("matches").select("score_a, score_b").eq("session_id", target.sessionId).eq("match_no", entry.matchNo).maybeSingle();
+          if (saved?.score_a === a && saved?.score_b === b) {
+            lines.push(`${target.label} đã lưu ${a}–${b} rồi.`);
+            continue;
+          }
+          if (saved?.score_a != null) {
+            // Replacing a different score: only one at a time, and only after «đúng».
+            if (entries.length === 1) asked = entry;
+            else lines.push(`${target.label} đang lưu ${saved.score_a}–${saved.score_b}. Muốn thay thì gửi riêng «sửa trận ${entry.matchNo} thành ${a}-${b}».`);
+            continue;
+          }
+          const result = await saveMatchScore(admin, { ...target.save, scoreA: a, scoreB: b });
+          lines.push(`✅ ${target.label}: ${target.teams} ${a}–${b} ${target.rivals}${result.eloUpdated === false ? " (ELO chưa cập nhật được, lưu lại trận này trong app để thử lại)" : ""}`);
+          refresh = result.refreshAi;
+          if (result.justCompleted) await announceSessionResults(admin, target.sessionId).catch((error) => console.error("Zalo: results announcement failed", error));
+        }
+        if (!asked) {
+          const savedCount = lines.filter((line) => line.startsWith("✅")).length;
+          await reply([...lines, savedCount ? `BXH và ELO đã cập nhật. Nhập nhầm thì gửi «sửa trận N thành …» hoặc «xóa điểm trận N».` : ""].filter(Boolean).join("\n"));
+          await refresh?.().catch(() => console.error("AI refresh after Zalo score failed"));
+          return;
+        }
+        [matchNo, scores] = [asked.matchNo, asked.scores];
       }
       const [scoreA, scoreB] = scores ?? [];
       if (!matchNo || !Number.isInteger(scoreA) || !Number.isInteger(scoreB)) {
@@ -871,6 +915,9 @@ async function handleMessage(message: { text: string; date?: number; displayName
       for (const answer of answers) await reply(answer);
     } else if (followup) {
       await reply("Bạn muốn xem lại mục nào theo mốc đó? Ví dụ «BXH tháng trước» hoặc «kết quả trận 4 tuần trước».");
+    } else if (kind === "ranking_elo") {
+      for (const answer of await competitionReply(admin, readContext("ranking", undefined, null, undefined)!, selfName)) await reply(answer);
+      await reply(await zaloEloReply(admin, undefined, selfName));
     } else if (kind === "elo_ranking" || (kind === "member_elo" && subject)) {
       const currentOnly = !period || (period.unit === "day" && period.offset === 0);
       await reply(currentOnly ? await zaloEloReply(admin, subject, selfName) : "Trong nhóm mình tra ELO hiện tại. Bạn muốn xem ELO hiện tại của ai?");

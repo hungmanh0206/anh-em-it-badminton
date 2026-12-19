@@ -44,6 +44,13 @@ const corpus = [
   ["tiền sân bao nhiêu", ["question"]], ["tuần trước đánh sân nào", ["question"]], ["nút sửa sân ở đâu", ["question"]], ["làm sao để đổi sân", ["question"]], ["link app", ["question"]], ["anh em sẵn sàng chưa", ["question"]],
   // score entry
   ["trận 3 21-15", ["score_entry"]], ["nhập tỉ số trận 2: 21 18", ["score_entry"]], ["trận 1 tỉ số 21-19", ["score_entry"]], ["sửa trận 3 thành 21-17", ["score_entry"]], ["lưu trận 3 21-15", ["score_entry"]], ["t3 21-15", ["score_entry"]], ["nhập điểm cho trận 3 21-15 giúp anh", ["score_entry"]],
+  // scores written out by an admin, any way round; short yeses to the bot's question
+  ["điền tỉ số trận 8 14-21", ["score_entry"]], ["điền tỉ số trận 8 là 14-21 giúp anh", ["score_entry"]], ["điền giúp a trận 8 14-21", ["score_entry"]], ["tỉ số trận 8 là 14-21", ["score_entry"]], ["trận 8: 14 - 21", ["score_entry"]], ["điền tỉ số trận 8 cho anh 14-21", ["score_entry"]], ["trận 7 16-21, trận 8 14-21", ["score_entry"]], ["cập nhật kết quả trận 2 21-19 nhé", ["score_entry"]],
+  ["Đúng rồi lưu đi", ["confirm"]], ["ok lưu đi", ["confirm"]], ["ừ đúng", ["confirm"]], ["đúng rồi em", ["confirm"]], ["lưu giúp anh", ["confirm"]], ["ok em", ["confirm"]], ["chuẩn rồi lưu luôn", ["confirm"]],
+  ["tỉ số trận 8 là 14-21 à", ["question","match_lookup"]], ["trận 8 14-21 à?", ["question"]], ["trận 8 bao nhiêu", ["question"]],
+  ["bảng xếp hạng cả 10 người mới nhất", ["ranking"]], ["bxh đầy đủ", ["ranking"]], ["cho xem bxh full", ["ranking"]],
+  ["bảng xếp hạng và hệ số elo mới nhất như nào?", ["ranking_elo"]], ["bxh và elo", ["ranking_elo"]],
+  ["elo mới nhất", ["elo_ranking"]], ["bảng elo", ["elo_ranking"]], ["xem elo cả clb", ["elo_ranking"]],
   ["đúng", ["confirm"]], ["ok", ["confirm"]], ["hủy", ["cancel"]], ["ừ", ["confirm"]], ["nhớ là anh zai là Hùng", ["teach"]], ["ghi nhớ: hỏi kèo là dự đoán trận", ["teach"]], ["từ giờ hiểu là trận 4 là trận sắp đánh", ["teach"]], ["nhớ giúp em là thứ 7 này nghỉ", ["question","checkout"]], ["có", ["confirm"]], ["dạ vâng", ["confirm"]], ["ok làm đi", ["confirm"]], ["không", ["deny"]], ["thôi khỏi", ["deny"]], ["ko đâu", ["deny"]],
   // ranking / elo
   ["bxh", ["ranking"]], ["xem bảng xếp hạng", ["ranking"]], ["ai đang dẫn đầu", ["ranking"]], ["bxh tháng trước", ["ranking"]],
