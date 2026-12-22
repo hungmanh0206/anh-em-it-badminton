@@ -7,7 +7,8 @@ import { announceVenueChange } from "@/lib/zalo-announce";
 
 const vietnamNow = () => new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
 const sessionKey = () => normalizeSessionDateKey(homeSessionDateKey(vietnamNow()));
-const columns = "key, name, address, map_url";
+// Every column: the court number comes with migration 029.
+const columns = "*";
 
 // The screen names the session it shows; one left open since last week must not change this week's court.
 const assertCurrentSession = (sessionDate: unknown) => {
@@ -25,9 +26,15 @@ export async function POST(request: Request) {
     const parsed = parseVenue(body);
     if (parsed.error !== null) throw new ApiError(400, parsed.error);
     const before = await sessionVenue(admin, comingSessionKey());
-    const { data, error } = await admin.from("club_venues")
-      .upsert({ key: body.scope === "default" ? VENUE_DEFAULT_KEY : sessionKey(), ...parsed.venue, updated_at: new Date().toISOString(), updated_by: profile.id })
-      .select(columns).single();
+    const row = { key: body.scope === "default" ? VENUE_DEFAULT_KEY : sessionKey(), ...parsed.venue, updated_at: new Date().toISOString(), updated_by: profile.id };
+    let { data, error } = await admin.from("club_venues").upsert(row).select(columns).single();
+    // Before migration 029 there is no court number column: saved without it, unless one was typed.
+    if (error && /court/.test(error.message ?? "")) {
+      if (parsed.venue.court) throw new ApiError(409, "Chưa lưu được số sân: Admin cần chạy migration 029 trong Supabase trước. Xóa số sân để lưu phần còn lại.");
+      const { court: _court, ...withoutCourt } = row;
+      void _court;
+      ({ data, error } = await admin.from("club_venues").upsert(withoutCourt).select(columns).single());
+    }
     if (error) throw error;
     after(() => announceVenueChange(admin, before).catch((failure) => console.error("Zalo: court announcement failed", failure)));
     return Response.json({ ok: true, venue: data });

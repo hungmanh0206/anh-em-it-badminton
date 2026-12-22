@@ -257,9 +257,12 @@ export async function announceVenueChange(admin: SupabaseClient, before: Session
   await postToClubGroup([
     `ĐỔI SÂN buổi ${dayLabel(date)}, 07:00 – 09:00:`,
     `• Sân: ${now.name}`,
+    ...(now.courtText ? [`• Số sân: ${now.courtText}`] : []),
     `• Địa chỉ: ${now.address}`,
     `• Google Maps: ${now.link}`,
-    before.name === now.name ? "Cả nhà xem kỹ địa chỉ mới nhé!" : `Không đánh ở ${before.name} nữa, cả nhà đừng đến nhầm nhé!`,
+    before.name !== now.name ? `Không đánh ở ${before.name} nữa, cả nhà đừng đến nhầm nhé!`
+      : before.address !== now.address ? "Cả nhà xem kỹ địa chỉ mới nhé!"
+        : `Vẫn ở ${now.name}, chỉ đổi ${before.courtText ? `từ ${before.courtText} ` : ""}sang ${now.courtText || "sân khác"}, cả nhà ra đúng sân nhé!`,
   ].join("\n"));
 }
 

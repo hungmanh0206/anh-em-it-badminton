@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { googleMapsUrl, parseVenue, venueForSession, venueMapUrl, venueMoved } from "../lib/venue.js";
+import { courtLabel, googleMapsUrl, parseVenue, venueForSession, venueMapUrl, venueMoved } from "../lib/venue.js";
 
 const usual = { key: "default", name: "Sân A", address: "1 Đường A", map_url: null };
 const own = { key: "2026-12-19", name: "Sân B", address: "2 Đường B", map_url: "https://maps.app.goo.gl/abc" };
@@ -20,7 +20,17 @@ test("name and address are required, the link is optional", () => {
   assert.ok(parseVenue({ name: "x", address: "" }).error);
   assert.ok(parseVenue({ name: "x", address: "y", mapUrl: "https://evil.com" }).error);
   assert.ok(parseVenue({ name: "x".repeat(81), address: "y" }).error);
-  assert.deepEqual(parseVenue({ name: "  Sân   A ", address: "1 Đường A" }), { error: null, venue: { name: "Sân A", address: "1 Đường A", map_url: null } });
+  assert.deepEqual(parseVenue({ name: "  Sân   A ", address: "1 Đường A" }), { error: null, venue: { name: "Sân A", address: "1 Đường A", map_url: null, court: null } });
+});
+
+test("the court number is optional and said the usual way", () => {
+  assert.equal(parseVenue({ name: "x", address: "y", court: " Sân  3 " }).venue?.court, "3");
+  assert.ok(parseVenue({ name: "x", address: "y", court: "1".repeat(21) }).error);
+  assert.equal(courtLabel("3"), "Sân 3");
+  assert.equal(courtLabel("3, 4"), "Sân 3, 4");
+  assert.equal(courtLabel(null), "");
+  assert.ok(venueMoved({ name: "A", address: "B", court: "3" }, { name: "A", address: "B", court: "5" }));
+  assert.ok(!venueMoved({ name: "A", address: "B", court: null }, { name: "A", address: "B" }));
 });
 
 test("a session's own court replaces the usual one for that date only", () => {

@@ -39,7 +39,7 @@ const corpus = [
   // date
   ["lịch chơi", ["date"]], ["tuần này đánh ngày nào", ["date"]], ["khi nào đánh", ["date","question"]], ["mấy giờ đánh", ["question"]], ["đánh ở sân nào", ["venue"]],
   // the court
-  ["tuần này đánh sân nào", ["venue"]], ["thứ 7 này đánh ở đâu", ["venue"]], ["hôm nay chơi ở đâu vậy", ["venue"]], ["địa chỉ sân", ["venue"]], ["cho xin địa chỉ", ["venue"]], ["link map sân", ["venue"]], ["cho mình link google map", ["venue"]],
+  ["tuần này đánh sân nào", ["venue"]], ["sân số mấy", ["venue"]], ["hôm nay đánh sân số mấy", ["venue"]], ["đánh sân mấy", ["venue"]], ["thứ 7 này đánh ở đâu", ["venue"]], ["hôm nay chơi ở đâu vậy", ["venue"]], ["địa chỉ sân", ["venue"]], ["cho xin địa chỉ", ["venue"]], ["link map sân", ["venue"]], ["cho mình link google map", ["venue"]],
   ["sân ở đâu thế", ["venue"]], ["sân tên gì", ["venue"]], ["đường đến sân", ["venue"]], ["chỉ đường đến sân", ["venue"]], ["có đổi sân không", ["venue"]], ["tuần sau sân nào", ["venue"]],
   ["tiền sân bao nhiêu", ["question"]], ["tuần trước đánh sân nào", ["question"]], ["nút sửa sân ở đâu", ["question"]], ["làm sao để đổi sân", ["question"]], ["link app", ["question"]], ["anh em sẵn sàng chưa", ["question"]],
   // score entry

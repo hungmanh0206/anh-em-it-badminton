@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { backdropDismissProps } from "@/app/ui/modal";
 import { supabase } from "@/lib/supabase";
-import { parseVenue, VENUE_ADDRESS_MAX, VENUE_DEFAULT_KEY, VENUE_NAME_MAX, venueForSession, venueMapUrl } from "@/lib/venue";
+import { courtLabel, parseVenue, VENUE_ADDRESS_MAX, VENUE_COURT_MAX, VENUE_DEFAULT_KEY, VENUE_NAME_MAX, venueForSession, venueMapUrl } from "@/lib/venue";
 
-export type VenueRow = { key: string; name: string; address: string; map_url: string | null };
+export type VenueRow = { key: string; name: string; address: string; map_url: string | null; court?: string | null };
 export type SessionVenue = VenueRow & { changed: boolean };
 type VenueScope = "session" | "default";
 
@@ -19,7 +19,8 @@ export function useVenues(sessionDate: string, signedIn: boolean) {
 
   const reload = useCallback(async () => {
     if (!supabase) return;
-    const { data, error } = await supabase.from("club_venues").select("key, name, address, map_url").in("key", [VENUE_DEFAULT_KEY, sessionDate]);
+    // Every column: the court number comes with migration 029, and reading still works before it.
+    const { data, error } = await supabase.from("club_venues").select("*").in("key", [VENUE_DEFAULT_KEY, sessionDate]);
     if (error) return;
     setRows(data as VenueRow[]);
     setReady(true);
@@ -50,7 +51,7 @@ export function useVenues(sessionDate: string, signedIn: boolean) {
     if (!response.ok) throw new Error(payload.error || "Không lưu được sân thi đấu.");
     await reload();
   };
-  const save = async (scope: VenueScope, input: { name: string; address: string; mapUrl: string }) => {
+  const save = async (scope: VenueScope, input: { name: string; address: string; mapUrl: string; court: string }) => {
     const parsed = parseVenue(input);
     if (parsed.error !== null) throw new Error(parsed.error);
     if (supabase) return send("POST", { scope, ...input });
@@ -110,7 +111,7 @@ export function VenueCard({ venue, canManage, onEdit }: { venue: SessionVenue | 
     <MapArt pinned={Boolean(venue)} />
     <div className="venue-text">
       <span className="venue-label">{venue?.changed ? "Đổi sân buổi này" : "Sân thi đấu"}</span>
-      <b className="venue-name">{venue?.name ?? "Chưa có sân"}</b>
+      <b className="venue-name">{venue?.name ?? "Chưa có sân"}{venue?.court && <span className="venue-court">{courtLabel(venue.court)}</span>}</b>
       <span className="venue-address">{venue?.address ?? "Thêm sân để mọi người biết chỗ chơi"}</span>
     </div>
     <div className="venue-buttons">
@@ -124,17 +125,17 @@ export function VenueCard({ venue, canManage, onEdit }: { venue: SessionVenue | 
 
 /** One line in the check-in window: when and where. */
 export function VenueLine({ venue, time }: { venue: SessionVenue; time: string }) {
-  return <div className={`venue-line${venue.changed ? " is-changed" : ""}`}><PinIcon /><span>{time} · <b>{venue.name}</b>{venue.changed && <em>Đổi sân</em>}</span></div>;
+  return <div className={`venue-line${venue.changed ? " is-changed" : ""}`}><PinIcon /><span>{time} · <b>{venue.name}</b>{venue.court && <> · <b>{courtLabel(venue.court)}</b></>}{venue.changed && <em>Đổi sân</em>}</span></div>;
 }
 
-const formOf = (row: VenueRow | null) => ({ name: row?.name ?? "", address: row?.address ?? "", mapUrl: row?.map_url ?? "" });
+const formOf = (row: VenueRow | null) => ({ name: row?.name ?? "", court: row?.court ?? "", address: row?.address ?? "", mapUrl: row?.map_url ?? "" });
 
 /** Admin / Sub-admin: the court of this session only, or the usual one. */
 export function VenueModal({ when, usual, own, onSave, onUseUsual, onClose }: {
   when: string;
   usual: VenueRow | null;
   own: VenueRow | null;
-  onSave: (scope: VenueScope, input: { name: string; address: string; mapUrl: string }) => Promise<void>;
+  onSave: (scope: VenueScope, input: { name: string; address: string; mapUrl: string; court: string }) => Promise<void>;
   onUseUsual: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -144,7 +145,7 @@ export function VenueModal({ when, usual, own, onSave, onUseUsual, onClose }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const form = forms[scope];
-  const edit = (field: "name" | "address" | "mapUrl") => (event: React.ChangeEvent<HTMLInputElement>) => {
+  const edit = (field: "name" | "court" | "address" | "mapUrl") => (event: React.ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
     setForms((current) => ({ ...current, [scope]: { ...current[scope], [field]: value } }));
     setError("");
@@ -169,7 +170,10 @@ export function VenueModal({ when, usual, own, onSave, onUseUsual, onClose }: {
           {icon}<b>{label}</b><small>{note}</small>{scope === value && <i className="venue-check"><CheckIcon /></i>}
         </button>)}
       </div>
-      <label className="venue-field"><span>Tên sân</span><input value={form.name} onChange={edit("name")} maxLength={VENUE_NAME_MAX} placeholder="Ví dụ: Sân cầu lông ABC" disabled={busy} autoComplete="off" /></label>
+      <div className="venue-field-row">
+        <label className="venue-field"><span>Tên sân</span><input value={form.name} onChange={edit("name")} maxLength={VENUE_NAME_MAX} placeholder="Ví dụ: Sân cầu lông ABC" disabled={busy} autoComplete="off" /></label>
+        <label className="venue-field venue-court-field"><span>Số sân</span><input value={form.court} onChange={edit("court")} maxLength={VENUE_COURT_MAX} placeholder="VD: 3" disabled={busy} autoComplete="off" /></label>
+      </div>
       <label className="venue-field"><span>Địa chỉ</span><input value={form.address} onChange={edit("address")} maxLength={VENUE_ADDRESS_MAX} placeholder="Số nhà, đường, phường" disabled={busy} autoComplete="off" /></label>
       <label className="venue-field"><span>Link Google Maps <i>(không bắt buộc)</i></span><input value={form.mapUrl} onChange={edit("mapUrl")} inputMode="url" placeholder="Dán link chia sẻ từ Google Maps" disabled={busy} autoComplete="off" autoCapitalize="off" spellCheck={false} /></label>
       {error && <p className="venue-error" role="alert">{error}</p>}

@@ -393,7 +393,7 @@
   }
 
   .home-top .hero:has(.venue-card) .hero-copy h2:not(#_):not(#_) {
-    font-size: min(22.5px, 2.04vw) !important;
+    font-size: min(22.5px, 1.98vw) !important;
   }
 
   .home-top .venue-card .venue-text {
@@ -583,6 +583,34 @@
   font-weight: 700;
 }
 
+/* Name and court number on one row: the number needs only a few characters. */
+.venue-field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px;
+  gap: var(--card-gap);
+}
+
+/* The court number after the name: a small gold label, no outline; solid, so the drawn map never shows through it. */
+.venue-court {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fff0c2;
+  color: #8a5a00;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.6;
+  white-space: nowrap;
+  vertical-align: 2px;
+}
+
+:root[data-theme="dark"] .venue-court {
+  background: #4a3a17;
+  color: #ffd66d;
+}
+
 .venue-field i {
   color: var(--bar-muted);
   font-style: normal;
@@ -651,7 +679,7 @@
     padding: var(--block-gap) var(--block-inset) !important;
   }
 
-  .venue-modal > :not(.venue-field):not(.modal-close),
+  .venue-modal > :not(.venue-field):not(.venue-field-row):not(.modal-close),
   .venue-field:last-of-type {
     grid-column: 1 / -1;
   }
