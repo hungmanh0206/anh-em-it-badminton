@@ -59,9 +59,10 @@
   display: grid;
   grid-template-columns: 1fr 10px 1fr;
   align-items: center;
-  width: 70px;
-  height: 32px;
-  padding: 0 6px;
+  width: 82px;
+  height: 34px;
+  padding: 0 12px;
+  margin-inline: 4px;
   border-radius: 999px;
   background: var(--brand-tile);
   box-shadow: var(--brand-tile-shadow);
@@ -99,7 +100,8 @@
   }
 
   .session-result-score {
-    width: 66px;
+    width: 78px;
+    padding: 0 11px;
     font-size: 14.5px;
   }
 }
@@ -119,9 +121,10 @@
   }
 
   .session-result-score {
-    width: 54px;
-    height: 30px;
-    padding: 0 3px;
+    width: 64px;
+    height: 32px;
+    padding: 0 9px;
+    margin-inline: 4px;
     font-size: 14px;
   }
 }
@@ -135,7 +138,9 @@
   }
 
   .session-result-score {
-    width: 50px;
+    width: 60px;
+    padding: 0 8px;
+    margin-inline: 3px;
     font-size: 13.5px;
   }
 }
