@@ -208,9 +208,9 @@
     width: min(100% - 48px, 520px);
   }
 
-  /* ---------- Lịch sử thi đấu: room for both teams and the score on one line ---------- */
+  /* ---------- Lịch sử thi đấu: room for the matches two to a line (app/session-results.css) ---------- */
   .history-detail:not(#_):not(#_) {
-    width: min(100% - 48px, 760px) !important;
+    width: min(100% - 48px, 920px) !important;
   }
 }
 
