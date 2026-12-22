@@ -590,25 +590,11 @@
   gap: var(--card-gap);
 }
 
-/* The court number after the name: a small gold label, no outline; solid, so the drawn map never shows through it. */
-.venue-court {
-  display: inline-block;
-  margin-left: 8px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: #fff0c2;
-  color: #8a5a00;
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0;
-  line-height: 1.6;
-  white-space: nowrap;
-  vertical-align: 2px;
-}
-
-:root[data-theme="dark"] .venue-court {
-  background: #4a3a17;
-  color: #ffd66d;
+/* The court number on the label's line, in the label's own letters: «SÂN THI ĐẤU · SÂN 3». */
+.venue-label-dot {
+  margin: 0 6px;
+  font-style: normal;
+  opacity: 0.7;
 }
 
 .venue-field i {

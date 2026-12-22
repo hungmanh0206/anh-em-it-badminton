@@ -110,8 +110,8 @@ export function VenueCard({ venue, canManage, onEdit }: { venue: SessionVenue | 
   return <div className={`venue-card${venue?.changed ? " is-changed" : ""}`}>
     <MapArt pinned={Boolean(venue)} />
     <div className="venue-text">
-      <span className="venue-label">{venue?.changed ? "Đổi sân buổi này" : "Sân thi đấu"}</span>
-      <b className="venue-name">{venue?.name ?? "Chưa có sân"}{venue?.court && <span className="venue-court">{courtLabel(venue.court)}</span>}</b>
+      <span className="venue-label">{venue?.changed ? "Đổi sân buổi này" : "Sân thi đấu"}{venue?.court && <><i className="venue-label-dot" aria-hidden="true">·</i>{courtLabel(venue.court)}</>}</span>
+      <b className="venue-name">{venue?.name ?? "Chưa có sân"}</b>
       <span className="venue-address">{venue?.address ?? "Thêm sân để mọi người biết chỗ chơi"}</span>
     </div>
     <div className="venue-buttons">
