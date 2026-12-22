@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, type CSSProperties, Fragment, type Dispatch, type ReactNode, type Ref, type SetStateAction, useCallback, useContext, useDeferredValue, useEffect, useRef, useState } from "react";
+import { createContext, type CSSProperties, type Dispatch, type ReactNode, type Ref, type SetStateAction, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { backdropDismissProps, Presence } from "@/app/ui/modal";
@@ -3141,18 +3141,41 @@ function EloRanking({ rows, status }: { rows: EloRankingRow[]; status: EloStatus
     <Presence show={guideOpen}>{guideOpen && <EloGuideModal onClose={() => setGuideOpen(false)} />}</Presence>
   </section>;
 }
+type SessionMatch = { no: number; a: string; b: string; sa: number; sb: number };
+
+/** A session's matches. Every team is shown in full on one line: a team too long for its place, on a small
+    screen, gets smaller type just enough to fit; the others keep theirs. */
+function SessionResults({ rows }: { rows: SessionMatch[] }) {
+  const listRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const fit = () => {
+      const teams = [...list.querySelectorAll<HTMLElement>(".session-result-team")];
+      teams.forEach((team) => team.style.removeProperty("font-size"));
+      // Read every width first, then write, so the list is laid out once.
+      const sizes = teams.map((team) => team.scrollWidth > team.clientWidth ? parseFloat(getComputedStyle(team).fontSize) * team.clientWidth / team.scrollWidth : 0);
+      teams.forEach((team, i) => { if (sizes[i]) team.style.fontSize = `${Math.floor(sizes[i] * 10) / 10}px`; });
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(list);
+    void document.fonts?.ready.then(fit);
+    return () => observer.disconnect();
+  }, [rows]);
+  return <div className="session-results" ref={listRef}>{rows.map((match) => <SessionResult key={match.no} match={match} />)}</div>;
+}
+
 /** One match in a session's results: the winners bright with their points in gold, the losers dimmed. */
-function SessionResult({ match }: { match: { no: number; a: string; b: string; sa: number; sb: number } }) {
+function SessionResult({ match }: { match: SessionMatch }) {
   const played = Number.isFinite(match.sa) && Number.isFinite(match.sb) && match.sa !== match.sb;
   const winA = played && match.sa > match.sb;
   const winB = played && match.sb > match.sa;
-  // A name is never cut in two: a team only breaks between its players.
-  const team = (text: string) => text.split(" - ").map((name, i) => <Fragment key={i}>{i > 0 && " - "}<span>{name}</span></Fragment>);
   return <article className="session-result" aria-label={`Trận ${match.no}: ${match.a} ${match.sa ?? "–"}, ${match.b} ${match.sb ?? "–"}`}>
     <span className="session-result-no" aria-hidden="true">{match.no}</span>
-    <span className={"session-result-team is-a" + (winA ? " is-win" : "")} aria-hidden="true">{team(match.a)}</span>
+    <span className={"session-result-team is-a" + (winA ? " is-win" : "")} aria-hidden="true">{match.a}</span>
     <strong className="session-result-score" aria-hidden="true"><span className={winB ? "is-lose" : ""}>{match.sa ?? "–"}</span><i>:</i><span className={winA ? "is-lose" : ""}>{match.sb ?? "–"}</span></strong>
-    <span className={"session-result-team" + (winB ? " is-win" : "")} aria-hidden="true">{team(match.b)}</span>
+    <span className={"session-result-team" + (winB ? " is-win" : "")} aria-hidden="true">{match.b}</span>
   </article>;
 }
 
@@ -3224,7 +3247,7 @@ function History({ sessions, currentMonth }: { sessions: HistorySession[]; curre
       {selectedMonthKey && entries.length > 0 && <MonthSummaryCard key={selectedMonthKey} month={selectedMonthKey} />}
       <div className="history-list">{entries.length ? entries.map((session) => <article key={session.id}><div><span>{session.week}</span><h3>{session.title}</h3><p>{session.detail}</p></div><button className="soft-btn history-detail-btn" onClick={() => void showDetail(session)}>Xem chi tiết</button></article>) : <div className="empty-ranking">Chưa có dữ liệu cho bộ lọc này.</div>}</div>
     </section>
-    <Presence show={Boolean(detail)}>{detail && <div className="modal-backdrop" role="dialog" aria-modal="true"><section className="history-detail"><header className="history-detail-header"><p className="eyebrow">KẾT QUẢ THI ĐẤU</p><h2>{detail.title}</h2><button className="modal-close" onClick={() => setDetail(null)} aria-label="Đóng">×</button></header><div className="history-detail-body"><AiReview key={detail.id} text={detail.recap} endpoint="/api/session-recap" payload={{ sessionId: detail.id }} labels={SESSION_REVIEW_LABELS} onChange={(recap) => setDetail((current) => current && current.id === detail.id ? { ...current, recap } : current)} /><div className="session-results">{detail.rows.map((match) => <SessionResult key={match.no} match={match} />)}</div></div></section></div>}</Presence>
+    <Presence show={Boolean(detail)}>{detail && <div className="modal-backdrop" role="dialog" aria-modal="true"><section className="history-detail"><header className="history-detail-header"><p className="eyebrow">KẾT QUẢ THI ĐẤU</p><h2>{detail.title}</h2><button className="modal-close" onClick={() => setDetail(null)} aria-label="Đóng">×</button></header><div className="history-detail-body"><AiReview key={detail.id} text={detail.recap} endpoint="/api/session-recap" payload={{ sessionId: detail.id }} labels={SESSION_REVIEW_LABELS} onChange={(recap) => setDetail((current) => current && current.id === detail.id ? { ...current, recap } : current)} /><SessionResults rows={detail.rows} /></div></section></div>}</Presence>
   </>;
 }
 // Password input with a show / hide toggle.
