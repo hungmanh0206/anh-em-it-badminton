@@ -32,7 +32,7 @@ export async function venueReply(admin: SupabaseClient, date = comingSessionKey(
   return [
     `Buổi ${day}, 07:00 – 09:00${venue.changed ? `, ĐỔI SÂN (không đánh ở ${venue.usual} như mọi khi)` : ""}:`,
     `• Sân: ${venue.name}`,
-    ...(venue.courtText ? [`• Số sân: ${venue.courtText}`] : []),
+    `• Số sân: ${venue.courtText || "chưa nhập (Admin / Sub-admin thêm ở Trang chủ, nút bút trên thẻ sân)"}`,
     `• Địa chỉ: ${venue.address}`,
     `• Google Maps: ${venue.link}`,
   ].join("\n");
@@ -44,6 +44,6 @@ export async function venueFacts(admin: SupabaseClient) {
   const venue = await sessionVenue(admin, date);
   const day = date.split("-").reverse().join("/");
   return venue
-    ? `SÂN THI ĐẤU buổi tới (${day}, 07:00 – 09:00): ${venue.name}${venue.courtText ? `, đánh ở ${venue.courtText}` : ""}. Địa chỉ: ${venue.address}. Link Google Maps: ${venue.link} . Ai hỏi về sân thì LUÔN trả lời đủ: tên sân${venue.courtText ? ", số sân" : ""}, địa chỉ, và link Google Maps ghi nguyên văn.${venue.changed ? ` Buổi này đổi sân; sân mọi khi là ${venue.usual}.` : " Đây là sân mọi khi."} Không biết sân của các buổi trước.`
+    ? `SÂN THI ĐẤU buổi tới (${day}, 07:00 – 09:00): ${venue.name}, ${venue.courtText ? `đánh ở ${venue.courtText}` : "số sân CHƯA nhập trong app (Admin / Sub-admin thêm bằng nút bút trên thẻ sân ở Trang chủ)"}. Địa chỉ: ${venue.address}. Link Google Maps: ${venue.link} . Ai hỏi về sân thì LUÔN trả lời đủ: tên sân, số sân (hoặc nói rõ là chưa nhập, không được đoán), địa chỉ, và link Google Maps ghi nguyên văn.${venue.changed ? ` Buổi này đổi sân; sân mọi khi là ${venue.usual}.` : " Đây là sân mọi khi."} Không biết sân của các buổi trước.`
     : "SÂN THI ĐẤU: app chưa có thông tin sân; Admin / Sub-admin thêm ở Trang chủ, nút «Thêm sân».";
 }
