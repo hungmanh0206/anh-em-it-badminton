@@ -86,12 +86,18 @@
   text-wrap: pretty;
 }
 
-/* «Chỉ đường», and for managers the pencil beside it: one pair, same height and surface. */
+/* Managers' button: the pencil (or «Thêm sân» while there is no court). */
 .venue-buttons {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex: none;
   align-self: flex-end;
   gap: 8px;
+}
+
+.venue-buttons:has(.venue-edit) {
+  align-self: center;
 }
 
 .venue-buttons svg,
@@ -129,16 +135,58 @@
 }
 
 .venue-buttons > .venue-edit:not(#_):not(#_) {
-  width: 38px;
+  width: 34px;
+  height: 34px;
   min-width: 0;
   padding: 0;
+  border-radius: 11px;
+}
+
+/* The address is the way to the court: underlined in gold, the directions arrow after it, Google Maps on a tap. */
+a.venue-address.is-link {
+  position: relative;
+  z-index: 1;
+  justify-self: start;
+  color: var(--bar-muted);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--bar-accent) 55%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+a.venue-address.is-link:hover {
+  color: var(--bar-text);
+  text-decoration-color: var(--bar-accent);
+}
+
+a.venue-address.is-link svg {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 5px;
+  vertical-align: -1px;
+  fill: none;
+  stroke: var(--bar-accent);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The map's side of the card, under the pencil: a tap there opens the directions as well. */
+.venue-map-link {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 0;
+  width: 40%;
+  border-radius: inherit;
 }
 
 .venue-buttons svg {
   color: var(--bar-accent);
 }
 
-:is(.venue-go, .venue-edit, .venue-scope button, .venue-usual):focus-visible {
+:is(.venue-go, .venue-edit, a.venue-address, .venue-scope button, .venue-usual):focus-visible {
   outline: 2px solid rgba(255, 183, 0, 0.7);
   outline-offset: 2px;
 }
@@ -241,19 +289,7 @@
     display: none;
   }
 
-  /* Two of them: one above the other at the map's right, clear of the pin, each with a larger area to tap. */
-  .venue-buttons:has(.venue-edit) {
-    flex-direction: column-reverse;
-    align-self: center;
-    gap: 6px;
-  }
-
-  .venue-buttons:has(.venue-edit) > :not(#_):not(#_):not(#_) {
-    width: 34px;
-    height: 34px;
-    border-radius: 11px;
-  }
-
+  /* The pencil with a larger area to tap. */
   .venue-buttons:has(.venue-edit) > ::after {
     content: "";
     position: absolute;
@@ -319,7 +355,7 @@
   }
 
   .home-top .venue-card .venue-text {
-    max-width: calc(100% - 132px);
+    max-width: calc(100% - 112px);
   }
 
   .home-top .venue-card .venue-buttons {
@@ -337,7 +373,7 @@
 
   /* The route ends at the map's middle: the pin stands there, clear of the buttons. The map fades out before the text. */
   .home-top .venue-map {
-    width: 240px;
+    width: 180px;
     -webkit-mask-image: linear-gradient(90deg, transparent 28%, #000 43%);
     mask-image: linear-gradient(90deg, transparent 28%, #000 43%);
   }
@@ -397,11 +433,11 @@
   }
 
   .home-top .venue-card .venue-text {
-    max-width: calc(100% - 94px);
+    max-width: calc(100% - 52px);
   }
 
   .home-top .venue-map {
-    width: 170px;
+    width: 150px;
   }
 
   .home-top .venue-pin {
