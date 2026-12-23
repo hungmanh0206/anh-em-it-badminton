@@ -212,17 +212,22 @@
   }
 }
 
-/* Phones: the search and the view on the first row, as on Thành viên; the order on its own row below. */
-@media (max-width: 600px) {
-  .photo-sort-select.glass-select:not(#_):not(#_) {
-    flex: 1 1 100%;
-    order: 3;
-    margin-left: 0;
-  }
+/* The order and the view as one pair at the toolbar's right end; the view keeps its own size everywhere. */
+.photo-tool-pair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  margin-left: auto;
+  min-width: 0;
+}
 
-  .photo-toolbar .photo-view-toggle:not(#_) {
-    order: 2;
-  }
+.photo-tool-pair .photo-sort-select.glass-select:not(#_):not(#_) {
+  margin-left: 0;
+}
+
+.photo-tool-pair .photo-view-toggle:not(#_) {
+  flex: none;
 }
 
 /* Scrollbar of dropdown lists and menus: a thin rounded bar inset from the list's rounded corners, no track, darker

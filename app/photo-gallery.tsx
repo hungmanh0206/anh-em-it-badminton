@@ -201,14 +201,17 @@ export function PhotoGallery() {
           <span className="search-glyph" aria-hidden="true" />
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm tên ảnh…" aria-label="Tìm theo tên ảnh" maxLength={100} />
         </label>
-        <GlassSelect className="photo-sort-select" value={sort} options={SORT_OPTIONS} onChange={(next) => selectSort(next as PhotoSort)} ariaLabel="Sắp xếp ảnh" />
-        <div className="photo-view-toggle" role="group" aria-label="Chế độ xem">
-          <button type="button" className={view === "grid" ? "active" : ""} aria-pressed={view === "grid"} onClick={() => selectView("grid")} title="Dạng lưới" aria-label="Dạng lưới">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></svg>
-          </button>
-          <button type="button" className={view === "list" ? "active" : ""} aria-pressed={view === "list"} onClick={() => selectView("list")} title="Dạng danh sách" aria-label="Dạng danh sách">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="4" width="5" height="5" rx="1.5" /><rect x="10" y="5.5" width="11" height="2" rx="1" /><rect x="3" y="15" width="5" height="5" rx="1.5" /><rect x="10" y="16.5" width="11" height="2" rx="1" /></svg>
-          </button>
+        {/* The order and the view: one pair, so on phones they share a row of their own. */}
+        <div className="photo-tool-pair">
+          <GlassSelect className="photo-sort-select" value={sort} options={SORT_OPTIONS} onChange={(next) => selectSort(next as PhotoSort)} ariaLabel="Sắp xếp ảnh" />
+          <div className="photo-view-toggle" role="group" aria-label="Chế độ xem">
+            <button type="button" className={view === "grid" ? "active" : ""} aria-pressed={view === "grid"} onClick={() => selectView("grid")} title="Dạng lưới" aria-label="Dạng lưới">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></svg>
+            </button>
+            <button type="button" className={view === "list" ? "active" : ""} aria-pressed={view === "list"} onClick={() => selectView("list")} title="Dạng danh sách" aria-label="Dạng danh sách">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="4" width="5" height="5" rx="1.5" /><rect x="10" y="5.5" width="11" height="2" rx="1" /><rect x="3" y="15" width="5" height="5" rx="1.5" /><rect x="10" y="16.5" width="11" height="2" rx="1" /></svg>
+            </button>
+          </div>
         </div>
       </div>}
       {canManage && <button type="button" className="primary photo-upload-btn" onClick={() => setUploadOpen(true)}><span className="plus-icon" aria-hidden="true" /><span className="photo-upload-full">Tải ảnh lên</span><span className="photo-upload-short">Tải lên</span></button>}

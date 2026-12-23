@@ -4,7 +4,14 @@
 /* ---------- Tools: Kho ảnh's toolbar (.photo-toolbar), the short search on the left and the list/grid switch on the
    right; on phones both stay on one row, the search taking what is left. ---------- */
 .member-toolbar .member-view-toggle:not(#_) {
+  align-self: stretch;
   margin-left: auto;
+}
+
+/* The switch keeps its size: as tall as the search box beside it, each button at least 36px wide. */
+.member-view-toggle > button:not(#_):not(#_) {
+  height: auto;
+  min-width: 36px;
 }
 
 @media (max-width: 600px) {

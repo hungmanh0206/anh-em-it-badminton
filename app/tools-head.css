@@ -133,22 +133,16 @@
     grid-row: 2;
   }
 
-  .tools-head .photo-sort-select.glass-select:not(#_):not(#_):not(#_) {
-    grid-column: 1;
+  /* Kho ảnh's second row: the order fills it up to the view, which keeps its own size. */
+  .tools-head .photo-tool-pair:not(#_):not(#_) {
+    grid-column: 1 / -1;
     grid-row: 3;
+    margin-left: 0;
+  }
+
+  .tools-head .photo-tool-pair .photo-sort-select.glass-select:not(#_):not(#_):not(#_) {
+    flex: 1 1 auto;
     width: auto;
-    margin-left: 0;
-  }
-
-  .tools-head .photo-view-toggle:not(#_):not(#_) {
-    grid-column: 2;
-    grid-row: 3;
-    justify-self: stretch;
-    margin-left: 0;
-  }
-
-  .tools-head .photo-view-toggle > button:not(#_):not(#_) {
-    flex: 1 1 0;
   }
 
   .member-panel-head.tools-head .member-view-toggle:not(#_):not(#_) {
@@ -161,11 +155,6 @@
   }
 
   /* Thành viên's one row: a slimmer view switch and «Thêm», so the search keeps room for its words. */
-  .member-panel-head.tools-head .member-view-toggle > button:not(#_):not(#_):not(#_) {
-    min-width: 30px;
-    padding-inline: 0;
-  }
-
   .tools-head .member-head-actions > .member-add-btn:not(#_):not(#_):not(#_):not(#_):not(#_) {
     padding: 0 10px !important;
   }
