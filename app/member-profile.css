@@ -207,7 +207,7 @@
 /* Who: avatar, name, role, the ELO. */
 .pp-card .pp-top:not(#_):not(#_) {
   display: grid !important;
-  grid-template-columns: 60px minmax(0, 1fr) !important;
+  grid-template-columns: auto minmax(0, 1fr) !important;
   align-items: center !important;
   gap: 14px !important;
   margin: 0 !important;
