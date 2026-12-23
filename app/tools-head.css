@@ -1,0 +1,59 @@
+/* A block's head with its tools (Kho ảnh, Thành viên): the title on the left, the main button on the right, and the
+   search / order / view between them. Wide screens hold all of it on one row; narrower ones put the tools on a row of
+   their own under the title, the same on both pages. The tools themselves are Kho ảnh's toolbar (.photo-toolbar). */
+.tools-head:not(#_):not(#_):not(#_) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center !important;
+  gap: 14px 12px !important;
+}
+
+.tools-head > :first-child:not(#_):not(#_) {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.tools-head > :is(.photo-upload-btn, .member-head-actions):not(#_):not(#_),
+.tools-head > .member-head-actions > .member-add-btn:not(#_):not(#_) {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.tools-head > .photo-toolbar:not(#_):not(#_) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  padding: 0 !important;
+}
+
+/* Wide screens: one row, the tools beside the title. */
+@media (min-width: 1101px) {
+  .tools-head:not(#_):not(#_):not(#_) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .tools-head > .photo-toolbar:not(#_):not(#_) {
+    grid-column: 2;
+    grid-row: 1;
+    flex-wrap: nowrap;
+  }
+
+  .tools-head > :is(.photo-upload-btn, .member-head-actions):not(#_):not(#_) {
+    grid-column: 3;
+  }
+
+  .tools-head .photo-search:not(#_) {
+    flex: 0 1 240px;
+    width: 240px;
+  }
+
+  .tools-head .photo-sort-select.glass-select:not(#_):not(#_):not(#_) {
+    flex: 0 0 150px;
+    margin-left: 0;
+  }
+
+  .tools-head .member-view-toggle:not(#_):not(#_) {
+    margin-left: 0;
+  }
+}

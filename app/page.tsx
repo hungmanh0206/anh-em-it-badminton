@@ -3555,26 +3555,26 @@ function Members({ canManage, members, onOpenMember, onEdit, onAdd, notice }: { 
       ]}
     />
     <section className="panel">
-      <div className="panel-head member-panel-head">
+      {/* Title, tools and the main button share one row where there is room (app/tools-head.css, as on Kho ảnh). */}
+      <div className="panel-head member-panel-head tools-head">
         <div><h2>Danh sách thành viên</h2><p>{canManage ? "Quản lý thông tin các thành viên CLB." : "Các thành viên đang sinh hoạt cùng CLB."}</p></div>
+        <div className="photo-toolbar member-toolbar">
+          <label className="photo-search">
+            <span className="search-glyph" aria-hidden="true" />
+            <input type="search" placeholder="Tìm thành viên…" aria-label="Tìm thành viên" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
+          </label>
+          <div className="photo-view-toggle member-view-toggle" role="group" aria-label="Chế độ xem">
+            <button type="button" className={viewMode === "grid" ? "active" : ""} aria-pressed={viewMode === "grid"} onClick={() => chooseView("grid")} title="Dạng lưới" aria-label="Dạng lưới">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></svg>
+            </button>
+            <button type="button" className={viewMode === "list" ? "active" : ""} aria-pressed={viewMode === "list"} onClick={() => chooseView("list")} title="Dạng danh sách" aria-label="Dạng danh sách">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="4" width="5" height="5" rx="1.5" /><rect x="10" y="5.5" width="11" height="2" rx="1" /><rect x="3" y="15" width="5" height="5" rx="1.5" /><rect x="10" y="16.5" width="11" height="2" rx="1" /></svg>
+            </button>
+          </div>
+        </div>
         {canManage && <div className="member-head-actions">
           <button type="button" className="primary member-add-btn" onClick={onAdd}><span className="plus-icon" aria-hidden="true" /><span className="member-add-full">Thêm thành viên</span><span className="member-add-short">Thêm</span></button>
         </div>}
-      </div>
-      {/* The same tools, in the same places, as Kho ảnh's: a short search on the left, the view on the right. */}
-      <div className="photo-toolbar member-toolbar">
-        <label className="photo-search">
-          <span className="search-glyph" aria-hidden="true" />
-          <input type="search" placeholder="Tìm thành viên…" aria-label="Tìm thành viên" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
-        </label>
-        <div className="photo-view-toggle member-view-toggle" role="group" aria-label="Chế độ xem">
-          <button type="button" className={viewMode === "grid" ? "active" : ""} aria-pressed={viewMode === "grid"} onClick={() => chooseView("grid")} title="Dạng lưới" aria-label="Dạng lưới">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></svg>
-          </button>
-          <button type="button" className={viewMode === "list" ? "active" : ""} aria-pressed={viewMode === "list"} onClick={() => chooseView("list")} title="Dạng danh sách" aria-label="Dạng danh sách">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="4" width="5" height="5" rx="1.5" /><rect x="10" y="5.5" width="11" height="2" rx="1" /><rect x="3" y="15" width="5" height="5" rx="1.5" /><rect x="10" y="16.5" width="11" height="2" rx="1" /></svg>
-          </button>
-        </div>
       </div>
       {notice && <div className="member-role-notice" role="status">{notice}</div>}
       {visibleMembers.length === 0 ? <div className="member-table"><div className="empty-ranking">Không tìm thấy thành viên phù hợp với “{searchTerm}”.</div></div> : viewMode === "list" ? <div className="member-table">{visibleMembers.map((member) => <div key={member.username}>

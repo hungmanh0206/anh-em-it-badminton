@@ -75,6 +75,7 @@ import "./zalo.css";
 import "./checkin-levels.css";
 import "./venue.css";
 import "./session-results.css";
+import "./tools-head.css";
 
 // Lets the fixed bars reach the screen edges; they pad themselves for the notch and home indicator.
 export const viewport: Viewport = { viewportFit: "cover" };
