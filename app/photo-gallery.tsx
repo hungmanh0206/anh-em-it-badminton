@@ -211,7 +211,7 @@ export function PhotoGallery() {
           </button>
         </div>
       </div>}
-      {canManage && <button type="button" className="primary photo-upload-btn" onClick={() => setUploadOpen(true)}><span className="plus-icon" aria-hidden="true" />Tải ảnh lên</button>}
+      {canManage && <button type="button" className="primary photo-upload-btn" onClick={() => setUploadOpen(true)}><span className="plus-icon" aria-hidden="true" /><span className="photo-upload-full">Tải ảnh lên</span><span className="photo-upload-short">Tải lên</span></button>}
     </div>
 
     {state === "loading" && <div className="photo-grid" aria-busy="true" aria-label="Đang tải ảnh">

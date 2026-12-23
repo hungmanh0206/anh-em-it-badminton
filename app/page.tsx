@@ -3561,7 +3561,7 @@ function Members({ canManage, members, onOpenMember, onEdit, onAdd, notice }: { 
         <div className="photo-toolbar member-toolbar">
           <label className="photo-search">
             <span className="search-glyph" aria-hidden="true" />
-            <input type="search" placeholder="Tìm thành viên…" aria-label="Tìm thành viên" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
+            <input type="search" placeholder="Tìm tên…" aria-label="Tìm thành viên" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
           </label>
           <div className="photo-view-toggle member-view-toggle" role="group" aria-label="Chế độ xem">
             <button type="button" className={viewMode === "grid" ? "active" : ""} aria-pressed={viewMode === "grid"} onClick={() => chooseView("grid")} title="Dạng lưới" aria-label="Dạng lưới">
@@ -3573,7 +3573,7 @@ function Members({ canManage, members, onOpenMember, onEdit, onAdd, notice }: { 
           </div>
         </div>
         {canManage && <div className="member-head-actions">
-          <button type="button" className="primary member-add-btn" onClick={onAdd}><span className="plus-icon" aria-hidden="true" /><span className="member-add-full">Thêm thành viên</span><span className="member-add-short">Thêm</span></button>
+          <button type="button" className="primary member-add-btn" onClick={onAdd} aria-label="Thêm thành viên"><span className="plus-icon" aria-hidden="true" /><span className="member-add-full">Thêm thành viên</span><span className="member-add-short">Thêm</span></button>
         </div>}
       </div>
       {notice && <div className="member-role-notice" role="status">{notice}</div>}

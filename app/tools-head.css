@@ -27,8 +27,8 @@
   padding: 0 !important;
 }
 
-/* Wide screens: one row, the tools beside the title. */
-@media (min-width: 1101px) {
+/* Desktop and iPad Pro / landscape: one row, the tools beside the title. */
+@media (min-width: 1000px) {
   .tools-head:not(#_):not(#_):not(#_) {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
@@ -55,5 +55,148 @@
 
   .tools-head .member-view-toggle:not(#_):not(#_) {
     margin-left: 0;
+  }
+}
+
+/* iPad Pro upright: the same row with the tools a little narrower. */
+@media (min-width: 1000px) and (max-width: 1100px) {
+  .tools-head .photo-search:not(#_) {
+    flex-basis: 190px;
+    width: 190px;
+  }
+
+  .tools-head .photo-sort-select.glass-select:not(#_):not(#_):not(#_) {
+    flex-basis: 132px;
+  }
+}
+
+/* iPad mini: the tools on their own row, the search filling it up to the order and the view, no gap between. */
+@media (min-width: 601px) and (max-width: 999px) {
+  .tools-head .photo-search:not(#_) {
+    flex: 1 1 auto;
+  }
+
+  .tools-head .photo-sort-select.glass-select:not(#_):not(#_):not(#_) {
+    flex: 0 0 160px;
+    margin-left: 0;
+  }
+
+  .tools-head .member-view-toggle:not(#_):not(#_) {
+    margin-left: 0;
+  }
+}
+
+/* The upload button's short label on phones, like «Thêm» on Thành viên. */
+.photo-upload-short {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .photo-upload-full {
+    display: none;
+  }
+
+  .photo-upload-short {
+    display: inline;
+  }
+}
+
+/* Phones: the title on its own row; then the search with the main button, and the order with the view below them
+   (Kho ảnh). Thành viên has no order, so its view sits between the search and «Thêm» on the one row. */
+@media (max-width: 600px) {
+  .tools-head:not(#_):not(#_):not(#_) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 8px !important;
+  }
+
+  .member-panel-head.tools-head:not(#_):not(#_):not(#_) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .tools-head > :first-child:not(#_):not(#_) {
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
+  }
+
+  .tools-head > :is(.photo-toolbar, .member-head-actions):not(#_):not(#_) {
+    display: contents;
+  }
+
+  .tools-head .photo-search:not(#_):not(#_) {
+    grid-column: 1;
+    grid-row: 2;
+    width: auto;
+  }
+
+  .tools-head > .photo-upload-btn:not(#_):not(#_) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .tools-head .photo-sort-select.glass-select:not(#_):not(#_):not(#_) {
+    grid-column: 1;
+    grid-row: 3;
+    width: auto;
+    margin-left: 0;
+  }
+
+  .tools-head .photo-view-toggle:not(#_):not(#_) {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: stretch;
+    margin-left: 0;
+  }
+
+  .tools-head .photo-view-toggle > button:not(#_):not(#_) {
+    flex: 1 1 0;
+  }
+
+  .member-panel-head.tools-head .member-view-toggle:not(#_):not(#_) {
+    grid-row: 2;
+  }
+
+  .tools-head .member-head-actions > .member-add-btn:not(#_):not(#_) {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  /* Thành viên's one row: a slimmer view switch and «Thêm», so the search keeps room for its words. */
+  .member-panel-head.tools-head .member-view-toggle > button:not(#_):not(#_):not(#_) {
+    min-width: 30px;
+    padding-inline: 0;
+  }
+
+  .tools-head .member-head-actions > .member-add-btn:not(#_):not(#_):not(#_):not(#_):not(#_) {
+    padding: 0 10px !important;
+  }
+
+  .member-panel-head.tools-head .photo-search input:not(#_):not(#_) {
+    padding-right: 8px;
+  }
+
+  /* Members who cannot add: the search takes the button's place. */
+  .tools-head:not(:has(.photo-upload-btn)) .photo-toolbar:not(.member-toolbar) .photo-search:not(#_):not(#_) {
+    grid-column: 1 / -1;
+  }
+
+  .member-panel-head.tools-head:not(:has(.member-add-btn)):not(#_):not(#_):not(#_) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+/* The narrowest phones: «Thêm» becomes its «+» alone (its name stays for screen readers in the button's label). */
+@media (max-width: 380px) {
+  .tools-head .member-head-actions > .member-add-btn:not(#_):not(#_):not(#_):not(#_):not(#_) {
+    width: 38px;
+    padding: 0 !important;
+    justify-content: center;
+  }
+
+  .tools-head .member-add-btn .member-add-short:not(#_):not(#_) {
+    display: none;
+  }
+
+  .tools-head .member-add-btn .plus-icon:not(#_):not(#_) {
+    margin: 0 !important;
   }
 }
