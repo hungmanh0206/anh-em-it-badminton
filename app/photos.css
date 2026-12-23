@@ -15,7 +15,7 @@
   margin: 0;
 }
 
-/* Toolbar: name search + category dropdown */
+/* Toolbar: a short name search on the left; the order and the view on the right. */
 .photo-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -28,7 +28,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1 1 260px;
+  flex: 0 1 300px;
   min-width: 0;
 }
 
@@ -41,7 +41,6 @@
 }
 
 .photo-search input,
-.photo-folder-select,
 .photo-sort-select {
   height: 38px;
   border: 1px solid rgba(30, 25, 18, 0.14);
@@ -64,13 +63,6 @@
   cursor: pointer;
 }
 
-.photo-folder-select {
-  flex: 0 1 220px;
-  min-width: 0;
-  padding: 0 12px;
-  cursor: pointer;
-}
-
 .photo-upload-btn {
   flex: 0 0 auto;
   height: 38px;
@@ -81,7 +73,6 @@
 }
 
 .photo-search input:focus,
-.photo-folder-select:focus,
 .photo-sort-select:focus {
   border-color: #e9a800;
   outline: none;

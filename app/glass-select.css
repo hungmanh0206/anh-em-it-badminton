@@ -177,7 +177,6 @@
   font-size: 13px;
 }
 
-.photo-folder-select.glass-select:not(#_):not(#_),
 .photo-sort-select.glass-select:not(#_):not(#_) {
   width: auto;
   min-height: 38px;
@@ -185,12 +184,9 @@
   font-size: 13.5px;
 }
 
-.photo-folder-select.glass-select:not(#_):not(#_) {
-  flex: 0 1 220px;
-}
-
 .photo-sort-select.glass-select:not(#_):not(#_) {
   flex: 0 0 170px;
+  margin-left: auto;
 }
 
 .photo-pagination-meta:not(#_) {
@@ -208,11 +204,7 @@
   }
 
   .photo-search:not(#_) {
-    flex: 1 1 0;
-  }
-
-  .photo-folder-select.glass-select:not(#_):not(#_) {
-    flex-basis: 206px;
+    flex: 0 1 280px;
   }
 
   .photo-sort-select.glass-select:not(#_):not(#_) {
@@ -220,13 +212,11 @@
   }
 }
 
+/* Phones: the search on a row of its own, the order and the view below it. */
 @media (max-width: 600px) {
-  .photo-folder-select.glass-select:not(#_):not(#_) {
-    flex: 1 1 100%;
-  }
-
   .photo-sort-select.glass-select:not(#_):not(#_) {
     flex: 1 1 0;
+    margin-left: 0;
   }
 }
 

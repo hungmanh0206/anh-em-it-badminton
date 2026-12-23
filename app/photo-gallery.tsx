@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal, preconnect } from "react-dom";
 import { supabase } from "@/lib/supabase";
 import { PHOTO_FORMATS, PHOTO_MAX_BYTES } from "@/lib/photos/assets";
-import { folderLabel, sanitizeFolderInput } from "@/lib/photos/folders";
 import { backdropDismissProps, Presence } from "@/app/ui/modal";
 import { GlassSelect } from "@/app/ui/glass-select";
 import { PageHero } from "@/app/ui/page-hero";
@@ -61,7 +60,7 @@ export function PhotoGallery() {
   const [pageSizes, setPageSizes] = useState<PageSizes>(readStoredPageSizes);
   // What the current page was loaded with; every reload passes it (or a changed copy) back to loadPage.
   const [filters, setFilters] = useState<PhotoFilters>(initialFilters);
-  const { folder: activeFolder, q: query, sort } = filters;
+  const { q: query, sort } = filters;
   const [renameTarget, setRenameTarget] = useState<Photo | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Photo | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -127,12 +126,6 @@ export function PhotoGallery() {
     panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const selectFolder = (folder: string | null) => {
-    setPreviewIndex(null);
-    setState("loading");
-    void loadPage({ ...filters, folder }, 1);
-  };
-
   // Each view keeps its own page size (list 10/20/50, grid 18/36/100, or all).
   const selectView = (value: PhotoView) => {
     if (value === view) return;
@@ -196,7 +189,7 @@ export function PhotoGallery() {
       title="Kho ảnh Anh Em IT"
       description="Những khoảnh khắc đáng nhớ của anh em qua các buổi chơi, giải đấu và sự kiện của CLB."
       statsLabel="Tổng quan kho ảnh"
-      stats={[{ label: "Tổng ảnh", value: allCount }, { label: "Danh mục", value: folders.length }]}
+      stats={[{ label: "Tổng ảnh", value: allCount }]}
     />
 
     <section className="panel photo-panel" ref={panel}>
@@ -208,9 +201,8 @@ export function PhotoGallery() {
     {(allCount > 0 || query || canManage) && <div className="photo-toolbar">
       <label className="photo-search">
         <span className="search-glyph" aria-hidden="true" />
-        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tên ảnh…" aria-label="Tìm theo tên ảnh" maxLength={100} />
+        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm tên ảnh…" aria-label="Tìm theo tên ảnh" maxLength={100} />
       </label>
-      <GlassSelect className="photo-folder-select" value={activeFolder ?? ALL_FOLDERS} options={[{ value: ALL_FOLDERS, label: `Tất cả danh mục (${allCount})` }, ...folders.map((folder) => ({ value: folder.folder, label: `${folder.label} (${folder.count})` }))]} onChange={(next) => selectFolder(next === ALL_FOLDERS ? null : next)} ariaLabel="Lọc theo danh mục" />
       <GlassSelect className="photo-sort-select" value={sort} options={SORT_OPTIONS} onChange={(next) => selectSort(next as PhotoSort)} ariaLabel="Sắp xếp ảnh" />
       <div className="photo-view-toggle" role="group" aria-label="Chế độ xem">
         <button type="button" className={view === "grid" ? "active" : ""} aria-pressed={view === "grid"} onClick={() => selectView("grid")} title="Dạng lưới" aria-label="Dạng lưới">
@@ -232,7 +224,7 @@ export function PhotoGallery() {
     </div>}
 
     {state === "ready" && photos.length === 0 && <div className="photo-state">
-      <p className="photo-state-title">{query ? `Không tìm thấy ảnh nào có tên chứa “${query}”.` : `Chưa có ảnh nào${activeFolder !== null ? " trong danh mục này" : ""}.`}</p>
+      <p className="photo-state-title">{query ? `Không tìm thấy ảnh nào có tên chứa “${query}”.` : "Chưa có ảnh nào."}</p>
       {!query && <p>{canManage ? "Bấm “Tải ảnh lên” hoặc tải trực tiếp lên Cloudinary để bắt đầu." : "Ảnh sẽ xuất hiện ở đây khi Admin tải lên."}</p>}
       {diagnostics && <div className="photo-diagnostics">
         <b>Kiểm tra Cloudinary (chỉ Admin thấy)</b>
@@ -277,7 +269,7 @@ export function PhotoGallery() {
 
     <Presence show={deleteTarget !== null}>{deleteTarget && <PhotoDeleteConfirm busy={deleting} onCancel={() => setDeleteTarget(null)} onConfirm={() => void confirmListDelete()} />}</Presence>
 
-    <Presence show={uploadOpen}>{uploadOpen && <PhotoUploadModal folders={folders} defaultFolder={activeFolder ?? folders[0]?.folder ?? ""} onClose={() => setUploadOpen(false)} onUploaded={(folder) => { setSearch(""); void loadPage({ ...filters, folder, q: "" }, 1); }} />}</Presence>
+    <Presence show={uploadOpen}>{uploadOpen && <PhotoUploadModal onClose={() => setUploadOpen(false)} onUploaded={() => { setSearch(""); void loadPage({ ...filters, folder: null, q: "" }, 1); }} />}</Presence>
     </section>
   </div>;
 }
@@ -361,7 +353,7 @@ function PhotoRenameModal({ photo, onClose, onRenamed }: { photo: Photo; onClose
         </span>
         <div>
           <h2>Đổi tên ảnh</h2>
-          <p>{photo.folderLabel} · {new Date(photo.takenAt).toLocaleDateString("vi-VN")}</p>
+          <p>{new Date(photo.takenAt).toLocaleDateString("vi-VN")}</p>
         </div>
       </div>
       <label className="photo-rename-field">
@@ -377,7 +369,7 @@ function PhotoRenameModal({ photo, onClose, onRenamed }: { photo: Photo; onClose
   </div>;
 }
 
-// List view row: small thumbnail, name with folder/date, and (admins) rename + delete.
+// List view row: small thumbnail, name with date, and (admins) rename + delete.
 function PhotoListRow({ photo, canManage, onOpen, onRename, onDelete }: { photo: Photo; canManage: boolean; onOpen: () => void; onRename: () => void; onDelete: () => void }) {
   const [broken, setBroken] = useState(false);
 
@@ -390,7 +382,7 @@ function PhotoListRow({ photo, canManage, onOpen, onRename, onDelete }: { photo:
     </button>
     <div className="photo-list-main">
       <button type="button" className="photo-list-name" onClick={onOpen} title={photo.name}>{photo.name}</button>
-      <small>{photo.folderLabel} · {new Date(photo.takenAt).toLocaleDateString("vi-VN")}</small>
+      <small>{new Date(photo.takenAt).toLocaleDateString("vi-VN")}</small>
     </div>
     {canManage && <div className="photo-list-actions">
       {/* Icon buttons, like the score row's edit and clear (see photos.css). */}
@@ -548,7 +540,7 @@ function PhotoPreview({ photos, index, position, total, canPrev, canNext, canMan
   return <div className="modal-backdrop photo-preview-backdrop" role="dialog" aria-modal="true" aria-label={`Ảnh ${position} trên ${total}`} {...backdropDismissProps(() => { if (!busy && !renaming) onClose(); })}>
     <section className="photo-preview">
       <header className="photo-preview-header">
-        <p className="eyebrow">{photo.folderLabel} · {new Date(photo.takenAt).toLocaleDateString("vi-VN")}</p>
+        <p className="eyebrow">{new Date(photo.takenAt).toLocaleDateString("vi-VN")}</p>
         <h2 title={photo.name}>{photo.name}</h2>
         <button type="button" className="modal-close" onClick={onClose} aria-label="Đóng">×</button>
       </header>
@@ -580,7 +572,6 @@ function PhotoPreview({ photos, index, position, total, canPrev, canNext, canMan
 type UploadItem = { key: string; file: File; preview: string; noPreview?: boolean; status: "pending" | "uploading" | "saving" | "done" | "error"; progress: number; message?: string };
 type SignedUpload = { uploadUrl: string; apiKey: string; signature: string; folder: string; timestamp: number; allowed_formats: string };
 
-const NEW_FOLDER = "__new__";
 type PhotoView = "grid" | "list";
 const VIEW_STORAGE_KEY = "kho-anh:view";
 // Remembered per browser; falls back to grid when storage is unavailable.
@@ -616,7 +607,6 @@ const SORT_OPTIONS: { value: PhotoSort; label: string }[] = [
 ];
 // The preview stage is at most ~1000px wide.
 const PREVIEW_SIZES = "(max-width: 1000px) 100vw, 1000px";
-const ALL_FOLDERS = "__all__";
 
 function uploadToCloudinary(signed: SignedUpload, file: File, onProgress: (percent: number) => void) {
   return new Promise<{ asset_id: string }>((resolve, reject) => {
@@ -642,14 +632,11 @@ function uploadToCloudinary(signed: SignedUpload, file: File, onProgress: (perce
   });
 }
 
-function PhotoUploadModal({ folders, defaultFolder, onClose, onUploaded }: { folders: PhotoFolder[]; defaultFolder: string; onClose: () => void; onUploaded: (folder: string) => void }) {
-  const [folderChoice, setFolderChoice] = useState(folders.some((folder) => folder.folder === defaultFolder) ? defaultFolder : folders.length ? folders[0].folder : NEW_FOLDER);
-  const [newFolder, setNewFolder] = useState("");
+// New photos go straight into the gallery's own folder: the club adds photos without sorting them.
+function PhotoUploadModal({ onClose, onUploaded }: { onClose: () => void; onUploaded: () => void }) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
-  const targetInput = folderChoice === NEW_FOLDER ? newFolder : folderChoice;
-  const target = sanitizeFolderInput(targetInput);
 
   const update = (key: string, patch: Partial<UploadItem>) => setItems((current) => current.map((item) => (item.key === key ? { ...item, ...patch } : item)));
   // Each picked photo is shown from a local address until it is uploaded; those addresses are released when a photo is
@@ -682,14 +669,13 @@ function PhotoUploadModal({ folders, defaultFolder, onClose, onUploaded }: { fol
   };
 
   const start = async () => {
-    if (target === null) return setFormError("Tên thư mục chỉ gồm chữ thường không dấu, số, '-' hoặc '_' (ví dụ 2026/week-05).");
     const queue = items.filter((item) => item.status === "pending");
     if (!queue.length) return setFormError("Chọn ít nhất một ảnh hợp lệ.");
     setFormError("");
     setBusy(true);
     let signed: SignedUpload;
     try {
-      signed = await api<SignedUpload>("/api/photos/sign", { method: "POST", body: JSON.stringify({ folder: target }) });
+      signed = await api<SignedUpload>("/api/photos/sign", { method: "POST", body: JSON.stringify({ folder: "" }) });
     } catch (signError) {
       setBusy(false);
       return setFormError(signError instanceof Error ? signError.message : "Không lấy được quyền tải ảnh.");
@@ -713,7 +699,7 @@ function PhotoUploadModal({ folders, defaultFolder, onClose, onUploaded }: { fol
       }
     }
     setBusy(false);
-    if (uploaded) onUploaded(target);
+    if (uploaded) onUploaded();
   };
 
   const pendingCount = items.filter((item) => item.status === "pending").length;
@@ -727,16 +713,10 @@ function PhotoUploadModal({ folders, defaultFolder, onClose, onUploaded }: { fol
         <button type="button" className="modal-close" onClick={onClose} disabled={busy} aria-label="Đóng">×</button>
       </header>
       <div className="photo-sheet-body">
-        <label className="photo-field">Danh mục
-          <GlassSelect value={folderChoice} options={[...folders.map((folder) => ({ value: folder.folder, label: `${folder.label} (${folder.folder || "thư mục gốc"})` })), { value: NEW_FOLDER, label: "Danh mục mới…" }]} onChange={setFolderChoice} disabled={busy} ariaLabel="Danh mục" />
-        </label>
-        {folderChoice === NEW_FOLDER && <label className="photo-field">Tên thư mục mới
-          <input value={newFolder} onChange={(event) => setNewFolder(event.target.value)} placeholder="ví dụ 2026/week-05" disabled={busy} />
-          <small>{target === null ? "Chỉ dùng chữ thường không dấu, số, '-' hoặc '_'." : `Sẽ hiển thị là “${folderLabel(target)}”.`}</small>
-        </label>}
         {/* Picked photos show right here before anything is saved; "Tải lên" sends them. */}
         {items.length === 0 ? <label className="photo-dropzone">
           <input type="file" accept="image/*" multiple disabled={busy} onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
+          <svg className="photo-dropzone-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="1.8" /><path d="M4 18l5-5 3.5 3.5L15 14l5 5" /></svg>
           <b>Chọn ảnh</b>
           <span>JPG, PNG, WEBP, HEIC… tối đa {formatSize(PHOTO_MAX_BYTES)} mỗi ảnh</span>
         </label> : <div className={`photo-dropzone photo-previews${items.length === 1 ? " is-single" : ""}`}>

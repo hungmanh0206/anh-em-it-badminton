@@ -232,3 +232,28 @@
 .photo-sheet-body > * {
   min-width: 0;
 }
+
+/* The empty picker: a taller area with a picture sign above «Chọn ảnh», so it is not a long thin strip. */
+.photo-dropzone:not(.photo-previews):not(#_):not(#_) {
+  min-height: 220px;
+  align-content: center;
+  gap: 6px;
+}
+
+.photo-dropzone-icon {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  fill: none;
+  stroke: var(--bar-accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+
+@media (max-width: 600px) {
+  .photo-dropzone:not(.photo-previews):not(#_):not(#_) {
+    min-height: 180px;
+  }
+}
