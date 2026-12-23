@@ -225,8 +225,6 @@
 .pp-id { display: grid; justify-items: start; gap: 4px; min-width: 0; }
 .pp-id h2:not(#_):not(#_) { overflow: hidden; max-width: 100%; margin: 0; color: var(--pp-ink); font-size: 22px; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; text-overflow: ellipsis; white-space: nowrap; }
 .pp-id p:not(#_):not(#_) { margin: 0; color: var(--pp-muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
-.pp-elo { display: inline-flex; align-items: center; gap: 4px; height: 24px; margin-top: 4px; padding: 0 10px; border-radius: 999px; background: var(--zc-accent-bg); color: var(--zc-accent); font-size: 12px; font-weight: 700; white-space: nowrap; }
-.pp-elo b { font-weight: 900; font-variant-numeric: tabular-nums; }
 
 /* The month: a small heading, three numbers split by hairlines, then points won against lost as one bar. */
 .pp-month { margin: 0 var(--pp-inset); padding: 14px 0 16px; border-top: 1px solid var(--pp-line); }
@@ -235,6 +233,7 @@
 .pp-month-head small { color: var(--pp-muted); font-size: 12px; font-weight: 700; }
 
 .pp-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px 0 0; }
+.pp-three.pp-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pp-three > div { display: grid; gap: 5px; min-width: 0; }
 .pp-three > div + div { padding-left: 14px; border-left: 1px solid var(--pp-line); }
 .pp-three dt { color: var(--pp-muted); font-size: 12px; font-weight: 700; }

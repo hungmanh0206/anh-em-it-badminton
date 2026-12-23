@@ -1631,8 +1631,9 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
   const roleLabel = memberRoleLabel(member.role);
   const eloDisplay = typeof elo?.eloRating === "number" ? elo.eloRating.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "1.000,0";
   const eloRankDisplay = typeof elo?.rank === "number" ? `Top ${elo.rank} ELO` : "ELO hiện tại";
-  // The member's own card (topbar avatar), in three parts: who (avatar, name, role, ELO), how the month is going (points,
-  // rank, difference, points won against lost as one bar, the form), then Zalo and sign-out on one line.
+  // The member's own card (topbar avatar), in parts: who (avatar on its Level ring, name, role), how the month is going
+  // (points, rank, difference, points won against lost as one bar), the ELO and its rank in the club, the form, then
+  // Zalo and sign-out on one line.
   // Styles: app/member-profile.css ("pp-").
   if (!detail) {
     const linked = zalo?.status?.linked;
@@ -1645,20 +1646,26 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
         <div className="pp-id">
           <h2>{member.name}</h2>
           <p>{roleLabel}</p>
-          <span className="pp-elo"><b>ELO {eloDisplay}</b>{typeof elo?.rank === "number" && <> · Top {elo.rank}</>}</span>
         </div>
       </header>
       <section className="pp-month" aria-label={`Tháng ${monthNo}`}>
         <div className="pp-month-head"><span>Tháng {monthNo}</span><small>{matches} trận</small></div>
         <dl className="pp-three">
           <div><dt>Điểm</dt><dd>{points}</dd></div>
-          <div><dt>Hạng</dt><dd className={hasRankingData && rank > 0 ? "is-gold" : "is-muted"}>{positionDisplay}</dd></div>
+          <div><dt>Hạng</dt><dd className={hasRankingData && rank > 0 ? "is-gold" : "is-muted"}>{hasRankingData && rank > 0 ? <>{rank === 1 && <AppIcon name="trophy" className="inline-app-icon" />}{rank}</> : "—"}</dd></div>
           <div><dt>Hiệu số</dt><dd className={typeof pointDiff === "number" && pointDiff !== 0 ? pointDiff > 0 ? "is-up" : "is-down" : undefined}>{pointDiffLabel}</dd></div>
         </dl>
         <div className="pp-bar" role="img" aria-label={`Thắng ${pointsWon} điểm, thua ${pointsLost} điểm`}>
           <div className={`pp-track${played ? "" : " is-empty"}`}>{played && <><i className="pp-won" style={{ flexGrow: pointsWon }} /><i className="pp-lost" style={{ flexGrow: pointsLost }} /></>}</div>
-          <div className={`pp-legend${played ? "" : " is-empty"}`}><span className="is-up">Thắng {pointsWon}</span><span className="is-down">Thua {pointsLost}</span></div>
+          <div className={`pp-legend${played ? "" : " is-empty"}`}><span className="is-up">Điểm thắng {pointsWon}</span><span className="is-down">Điểm thua {pointsLost}</span></div>
         </div>
+      </section>
+      <section className="pp-month pp-elo-block" aria-label="ELO">
+        <div className="pp-month-head"><span>ELO</span><small>cả CLB</small></div>
+        <dl className="pp-three pp-two">
+          <div><dt>Điểm ELO</dt><dd className="is-gold">{typeof elo?.eloRating === "number" ? Math.round(elo.eloRating).toLocaleString("vi-VN") : "1.000"}</dd></div>
+          <div><dt>Hạng ELO</dt><dd className={typeof elo?.rank === "number" ? undefined : "is-muted"}>{typeof elo?.rank === "number" ? elo.rank : "—"}</dd></div>
+        </dl>
       </section>
       <div className="pp-form"><span>Phong độ</span><FormBadges form={form} className="pp-badges" /></div>
       {(zalo || onLogout) && <div className="pp-foot">
