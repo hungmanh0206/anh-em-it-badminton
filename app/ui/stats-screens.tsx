@@ -4,6 +4,7 @@ import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useStat
 import { analyze, attendance, bestPartners, eloChange, eloSeries, highlights, inRange, MIN_MATCHES, CLOSE_MARGIN, monthsWithMatches, pairKey, pointDiff, rivals, winRate } from "@/lib/stats";
 import { MemberFormReview } from "./ai-review";
 import { GlassSelect } from "./glass-select";
+import { LevelRing } from "./level-ring";
 import { PageHero } from "./page-hero";
 import { useSlidingIndicator } from "./use-sliding-indicator";
 
@@ -193,8 +194,8 @@ function Personal({ st, data, id, compact, rangeLabel, model, avatarOf, sessions
   const head = compact
     ? <Head title="Thành tích" sub={`${rangeLabel}${p ? ` · ${p.m} trận có tỉ số` : ""}`} />
     : <div className="panel-head st-me-head">
-      <button type="button" className="st-avatar-btn" aria-label={`Mở trang của ${name}`} title={`Mở trang của ${name}`} onClick={() => onOpenMember(id)}>{avatarOf(id, "md")}</button>
-      <div className="st-me-who"><h2>{name}{member && <span className={`st-chip l${member.level}`}>Level {member.level}</span>}{id === meId && <span className="st-chip me">Tôi</span>}</h2><p>{rangeLabel}{p ? ` · ${p.m} trận` : ""}</p></div>
+      <button type="button" className="st-avatar-btn" aria-label={`Mở trang của ${name}`} title={`Mở trang của ${name}`} onClick={() => onOpenMember(id)}>{member ? <LevelRing level={member.level} className="st-lv-ring">{avatarOf(id, "md")}</LevelRing> : avatarOf(id, "md")}</button>
+      <div className="st-me-who"><h2>{name}{id === meId && <span className="st-chip me">Tôi</span>}</h2><p>{rangeLabel}{p ? ` · ${p.m} trận` : ""}</p></div>
       <div className="st-elo-now"><b className="st-num">{member ? nf.format(Math.round(member.elo)) : "–"}</b><span>ELO hiện tại · <span className={delta >= 0 ? "st-pos" : "st-neg"}>{signed(delta)} trong 4 tuần</span></span></div>
       {filters}
     </div>;
@@ -445,10 +446,10 @@ export function MemberStatsPage({ data, error, meId, avatar, onOpenMember, membe
   return <>
     <div className="st-page-bar">{back}<div className="st-page-select"><GlassSelect value={rangeOk} options={model.rangeOptions} onChange={setRange} ariaLabel="Thời gian" /></div></div>
     <section className="panel page-hero st-member-hero">
-      <div className="st-mh-who">{avatarOf(memberId, "xl")}<div>
+      <div className="st-mh-who"><LevelRing level={member.level} className="st-lv-ring is-xl">{avatarOf(memberId, "xl")}</LevelRing><div>
         <p className="page-hero-eyebrow">THÀNH VIÊN</p>
         <h2>{member.name}</h2>
-        <p className="st-mh-chips"><span className={`st-chip l${member.level}`}>Level {member.level}</span>{memberId === meId && <span className="st-chip me">Tôi</span>}</p>
+        {memberId === meId && <p className="st-mh-chips"><span className="st-chip me">Tôi</span></p>}
       </div></div>
       <div className="page-hero-stats" style={{ "--hero-stat-count": 3 } as CSSProperties}>
         <div><span>ELO</span><b>{nf.format(Math.round(member.elo))}</b></div>

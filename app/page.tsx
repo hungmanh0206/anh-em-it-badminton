@@ -4,6 +4,7 @@ import { createContext, type CSSProperties, type Dispatch, type ReactNode, type 
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { backdropDismissProps, Presence } from "@/app/ui/modal";
+import { LevelRing } from "@/app/ui/level-ring";
 import { PageHero } from "@/app/ui/page-hero";
 import { RevealText, useCollapse } from "@/app/ui/reveal-text";
 import { loadZaloStatus, ZaloLinkDialog, ZaloMark, ZaloStatusPill, type ZaloStatus } from "@/app/ui/zalo-link-dialog";
@@ -1640,10 +1641,10 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
     return <aside className={`member-profile-popover pp-card profile-${rankClass}`} role="dialog" aria-modal="true" aria-label={`Thông tin hồ sơ ${member.name}`}>
       <button className="modal-close profile-close" onClick={onClose} aria-label="Đóng">×</button>
       <header className="pp-top">
-        <span className={avatarClassName("avatar pp-avatar", member)} style={avatarStyle(member)} aria-hidden="true">{member.initials}</span>
+        <LevelRing level={member.level} className="pp-ring"><span className={avatarClassName("avatar pp-avatar", member)} style={avatarStyle(member)} aria-hidden="true">{member.initials}</span></LevelRing>
         <div className="pp-id">
           <h2>{member.name}</h2>
-          <p>{roleLabel} · <span className={`lv-text lv-${member.level === 1 ? 1 : 2}`}>Level {member.level}</span></p>
+          <p>{roleLabel}</p>
           <span className="pp-elo"><b>ELO {eloDisplay}</b>{typeof elo?.rank === "number" && <> · Top {elo.rank}</>}</span>
         </div>
       </header>
