@@ -1661,7 +1661,6 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
         </div>
       </section>
       <section className="pp-month pp-elo-block" aria-label="ELO">
-        <div className="pp-month-head"><span>ELO</span><small>cả CLB</small></div>
         <dl className="pp-three pp-two">
           <div><dt>Điểm ELO</dt><dd className="is-gold">{typeof elo?.eloRating === "number" ? Math.round(elo.eloRating).toLocaleString("vi-VN") : "1.000"}</dd></div>
           <div><dt>Hạng ELO</dt><dd className={typeof elo?.rank === "number" ? undefined : "is-muted"}>{typeof elo?.rank === "number" ? elo.rank : "—"}</dd></div>
