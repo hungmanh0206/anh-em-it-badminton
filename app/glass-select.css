@@ -212,11 +212,16 @@
   }
 }
 
-/* Phones: the search on a row of its own, the order and the view below it. */
+/* Phones: the search and the view on the first row, as on Thành viên; the order on its own row below. */
 @media (max-width: 600px) {
   .photo-sort-select.glass-select:not(#_):not(#_) {
-    flex: 1 1 0;
+    flex: 1 1 100%;
+    order: 3;
     margin-left: 0;
+  }
+
+  .photo-toolbar .photo-view-toggle:not(#_) {
+    order: 2;
   }
 }
 

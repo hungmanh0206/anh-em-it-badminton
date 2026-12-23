@@ -121,7 +121,7 @@
   }
 }
 
-/* Members header: search + add button */
+/* Members header: the add button */
 .member-head-actions {
   display: flex;
   align-items: center;
@@ -200,15 +200,11 @@
   margin-top: 16px;
 }
 
-.member-head-actions .search {
-  width: 240px;
-}
-
 .member-add-short {
   display: none;
 }
 
-/* Phones: title + short add button on one line, search full width underneath. */
+/* Phones: title + short add button on one line (the search is in the toolbar below). */
 @media (max-width: 800px) {
   .member-panel-head {
     display: grid !important;
@@ -231,13 +227,6 @@
     grid-column: 2;
     grid-row: 1;
     align-self: start;
-  }
-
-  .member-head-actions .search {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    width: 100% !important;
-    min-width: 0;
   }
 
   .member-add-full {

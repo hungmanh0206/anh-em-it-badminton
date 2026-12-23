@@ -1046,7 +1046,7 @@
 
 /* Phones have no room for the page buttons beside the count, so they take a row of their own. */
 @media (max-width: 600px) {
-  .photo-search { flex: 1 1 100%; }
+  .photo-search { flex: 1 1 0; }
   .photo-pagination { justify-content: center; }
   .photo-pagination-meta { width: 100%; justify-content: space-between; }
 }

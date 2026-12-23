@@ -1,26 +1,19 @@
 /* Thành viên › grid view: one card per member with their full-body card art standing on a glow in their own colour.
    The list/grid switch is the same toggle as the photo library's. */
 
-/* ---------- List / grid switch: the photo library's toggle (.photo-view-toggle), as tall as the search box beside it ---------- */
-.member-head-actions .member-view-toggle:not(#_) {
-  align-self: stretch;
+/* ---------- Tools: Kho ảnh's toolbar (.photo-toolbar), the short search on the left and the list/grid switch on the
+   right; on phones both stay on one row, the search taking what is left. ---------- */
+.member-toolbar .member-view-toggle:not(#_) {
+  margin-left: auto;
 }
 
-.member-view-toggle > button:not(#_):not(#_) {
-  height: auto;
-  min-width: 36px;
-}
-
-@media (max-width: 800px) {
-  .member-view-toggle {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: end;
-    align-self: stretch;
+@media (max-width: 600px) {
+  .member-toolbar:not(#_) {
+    flex-wrap: nowrap;
   }
 
-  .member-head-actions .search:not(#_) {
-    grid-column: 1 !important;
+  .member-toolbar .photo-search:not(#_) {
+    flex: 1 1 0;
   }
 }
 
