@@ -1519,7 +1519,7 @@ export default function Home() {
   // The three steps head the current step's block, so the two read as one card.
   const stepper = <div className={"workflow" + (stepDirection ? ` step-${stepDirection}` : "")}>{steps.map((label, i) => <button key={label} className={i === step ? "current" : i < step ? "done" : canGoStep(i) ? "" : "locked"} aria-disabled={i !== step && !canGoStep(i)} onClick={() => goStep(i)}><span key={i < step ? "done" : "number"}>{i < step ? "✓" : i + 1}</span>{label}</button>)}</div>;
   return <main className="app-shell">
-    <div className={"topbar" + (topbarCollapsed ? " is-collapsed" : "")}>
+    <div className={`topbar topbar-lv-${liveLevelOf(currentUser)}` + (topbarCollapsed ? " is-collapsed" : "")}>
       <div className="topbar-row">
         <button type="button" className="topbar-brand" aria-label="Về Trang chủ" onClick={() => openScreen("home")}><span className="brand-mark" aria-hidden="true" /><div><b>ANH EM IT</b><small>BADMINTON CLUB</small></div></button>
         <ThemeToggle />

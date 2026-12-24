@@ -708,3 +708,39 @@ button.topbar-brand {
   }
 }
 
+
+/* Phones, once the bar has closed into the avatar's circle: its glass takes on the colour of the member's Level,
+   still frosted (a tint over the blur, not a solid fill). */
+@media (max-width: 700px), (max-height: 480px) and (max-width: 950px) {
+  .topbar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(circle at 50% 35%, var(--bar-tint-hi), var(--bar-tint-lo));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 460ms var(--bar-ease);
+  }
+
+  .topbar-lv-1 {
+    --bar-tint-hi: rgba(139, 92, 246, 0.34);
+    --bar-tint-lo: rgba(124, 58, 237, 0.2);
+  }
+
+  .topbar-lv-2 {
+    --bar-tint-hi: rgba(70, 140, 255, 0.34);
+    --bar-tint-lo: rgba(37, 99, 235, 0.2);
+  }
+
+  .topbar.is-collapsed::after {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar::after {
+    transition: none !important;
+  }
+}
