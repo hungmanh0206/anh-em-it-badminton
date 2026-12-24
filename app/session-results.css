@@ -1,5 +1,5 @@
 /* A session's results in Lịch sử thi đấu (SessionResult in app/page.tsx): one short glass line per match, each team on one line, two to a
-   line where the window is wide enough. The winners are bright with their points in gold; the losers are dimmed.
+   line where the window is wide enough. The match number reads as on Thư viện lịch. The winners are bright with their points in gold; the losers are dimmed.
    Glass fills, no outlines; spacing follows the app's tokens. */
 .session-results {
   display: grid;
@@ -14,21 +14,43 @@
 
 .session-result {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   min-height: 50px;
-  padding: 6px 16px;
+  padding: 6px 16px 6px 14px;
   border-radius: 14px;
   background: var(--glass-card);
   box-shadow: var(--glass-lift-card);
 }
 
+/* The match number as on Thư viện lịch («TRẬN» over «01», a hairline after it), a size smaller to suit the line. */
 .session-result-no {
-  color: var(--bar-muted);
-  font-size: 11px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 30px;
+  padding-right: 11px;
+  border-right: 1px solid rgba(138, 101, 6, 0.16);
+  color: var(--bar-text);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 14px;
   font-weight: 800;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.session-result-no small {
+  font-family: inherit;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  opacity: 0.72;
+}
+
+:root[data-theme="dark"] .session-result-no {
+  border-right-color: rgba(255, 220, 116, 0.14);
 }
 
 .session-result-team {
@@ -109,10 +131,19 @@
 /* Phones: every pixel to the names, the type following the screen so «Đức Anh - Mạnh» stays on one line. */
 @media (max-width: 560px) {
   .session-result {
-    grid-template-columns: 12px minmax(0, 1fr) auto minmax(0, 1fr);
     gap: 6px;
     min-height: 46px;
     padding: 6px 10px;
+  }
+
+  .session-result-no {
+    min-width: 24px;
+    padding-right: 7px;
+    font-size: 12.5px;
+  }
+
+  .session-result-no small {
+    font-size: 6px;
   }
 
   .session-result-team {
@@ -132,9 +163,13 @@
 /* The smallest phones (360px): a little less around the score. */
 @media (max-width: 380px) {
   .session-result {
-    grid-template-columns: 10px minmax(0, 1fr) auto minmax(0, 1fr);
     gap: 5px;
     padding-inline: 9px;
+  }
+
+  .session-result-no {
+    min-width: 22px;
+    padding-right: 6px;
   }
 
   .session-result-score {

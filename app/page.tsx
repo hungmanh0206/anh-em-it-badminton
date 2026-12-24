@@ -3179,7 +3179,7 @@ function SessionResult({ match }: { match: SessionMatch }) {
   const winA = played && match.sa > match.sb;
   const winB = played && match.sb > match.sa;
   return <article className="session-result" aria-label={`Trận ${match.no}: ${match.a} ${match.sa ?? "–"}, ${match.b} ${match.sb ?? "–"}`}>
-    <span className="session-result-no" aria-hidden="true">{match.no}</span>
+    <span className="session-result-no" aria-hidden="true"><small>TRẬN</small>{String(match.no).padStart(2, "0")}</span>
     <span className={"session-result-team is-a" + (winA ? " is-win" : "")} aria-hidden="true">{match.a}</span>
     <strong className="session-result-score" aria-hidden="true"><span className={winB ? "is-lose" : ""}>{match.sa ?? "–"}</span><i>:</i><span className={winA ? "is-lose" : ""}>{match.sb ?? "–"}</span></strong>
     <span className={"session-result-team" + (winB ? " is-win" : "")} aria-hidden="true">{match.b}</span>
