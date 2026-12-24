@@ -144,3 +144,33 @@ export async function drawMemberSlot(admin: SupabaseClient, memberId: string, me
 
   throw new ApiError(409, "Có người vừa bốc cùng lúc. Bạn thử lại một lần nữa nhé.");
 }
+
+/** «Chốt điểm danh» from the bot: a number for every member going who has none yet, one after another with the same
+ *  rules and Level ranges as a member's own draw (the app's wheel is unchanged and still works alongside). Returns every
+ *  member going with their number, in number order, and how many the bot drew now. */
+export async function drawForEveryone(admin: SupabaseClient, sessionId: string) {
+  const readGoing = async () => {
+    const { data, error } = await admin
+      .from("attendances")
+      .select("member_id, choice, drawn_number, level_at_time, profiles!attendances_member_id_fkey(id, username, full_name, level, is_active)")
+      .eq("session_id", sessionId)
+      .eq("choice", "attending");
+    if (error) throw error;
+    return ((data || []) as AttendanceWithProfile[]).filter((row) => toProfile(row.profiles)?.is_active !== false);
+  };
+  let drawnNow = 0;
+  let going = await readGoing();
+  // A draw can clear a number that no longer fits (a Level changed), so a second pass gives those members theirs.
+  for (let pass = 0; pass < 3 && going.some((row) => typeof row.drawn_number !== "number"); pass += 1) {
+    for (const row of going) {
+      if (typeof row.drawn_number === "number") continue;
+      const result = await drawMemberSlot(admin, row.member_id, toProfile(row.profiles)?.level ?? null, sessionId);
+      if (!result.alreadyDrawn) drawnNow += 1;
+    }
+    going = await readGoing();
+  }
+  const members = going
+    .map((row) => ({ name: String(toProfile(row.profiles)?.full_name || toProfile(row.profiles)?.username || ""), level: attendanceLevel(row), number: row.drawn_number }))
+    .sort((a, b) => (a.number ?? 999) - (b.number ?? 999));
+  return { members, drawnNow };
+}

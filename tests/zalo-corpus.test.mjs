@@ -64,7 +64,7 @@ const corpus = [
   // followups
   ["thế còn Quý", ["followup_subject"]], ["tháng trước thì sao", ["followup_period"]],
   // admin steps
-  ["mở chọn số", ["open_draw"]], ["bấm xác nhận điểm danh và chọn số", ["open_draw"]], ["bấm xác nhận điểm danh giúp tôi", ["open_draw"]], ["bấm nút xác nhận điểm danh & mở chọn số giúp anh nhé", ["open_draw"]],
+  ["mở chọn số", ["open_draw"]], ["chốt điểm danh", ["open_draw"]], ["bot ơi chốt điểm danh nhé", ["open_draw"]], ["bốc số cho mọi người", ["open_draw"]], ["bốc số cho cả nhà đi", ["open_draw"]], ["chọn số giúp tất cả", ["open_draw"]], ["bốc số cho mọi người à", ["question"]], ["bấm xác nhận điểm danh và chọn số", ["open_draw"]], ["bấm xác nhận điểm danh giúp tôi", ["open_draw"]], ["bấm nút xác nhận điểm danh & mở chọn số giúp anh nhé", ["open_draw"]],
   ["xác nhận điểm danh rồi chuyển sang chọn số đi", ["open_draw"]], ["nhấn nút «Xác nhận điểm danh & mở chọn số»", ["open_draw"]], ["xác nhận điểm danh, mở chọn số", ["open_draw"]], ["bot ơi mở bốc số đi", ["open_draw"]], ["bấm nút tạo lịch giúp tôi", ["create_schedule"]],
   ["xác nhận chọn số", ["create_schedule"]], ["bấm xác nhận chọn số giúp tôi", ["create_schedule"]], ["bấm nút xác nhận chọn số và tạo lịch thi đấu", ["create_schedule"]], ["chốt số rồi tạo lịch đi", ["create_schedule"]], ["xác nhận và tạo lịch", ["create_schedule"]],
   ["mọi người chọn số xong rồi, tạo lịch đi", ["create_schedule"]], ["đủ số rồi bấm xác nhận tạo lịch giúp anh", ["create_schedule"]], ["đủ người rồi mở chọn số đi", ["open_draw"]], ["mọi người điểm danh đủ rồi, xác nhận điểm danh đi", ["open_draw"]],
