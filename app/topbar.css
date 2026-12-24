@@ -725,13 +725,13 @@ button.topbar-brand {
   }
 
   .topbar-lv-1 {
-    --bar-tint-hi: rgba(139, 92, 246, 0.34);
-    --bar-tint-lo: rgba(124, 58, 237, 0.2);
+    --bar-tint-hi: rgba(139, 92, 246, 0.52);
+    --bar-tint-lo: rgba(124, 58, 237, 0.34);
   }
 
   .topbar-lv-2 {
-    --bar-tint-hi: rgba(70, 140, 255, 0.34);
-    --bar-tint-lo: rgba(37, 99, 235, 0.2);
+    --bar-tint-hi: rgba(70, 140, 255, 0.52);
+    --bar-tint-lo: rgba(37, 99, 235, 0.34);
   }
 
   .topbar.is-collapsed::after {
