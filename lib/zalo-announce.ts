@@ -1,7 +1,7 @@
 // What the bot posts in the club's Zalo group (ZALO_GROUP_ID) without being asked:
 //   • straight away, when a step of the session happens (in the app or through the bot): the draw opens, the schedule is
 //     created, the last score of the session is in, the month is closed;
-//   • the moment the last member answers the check-in: the admin can open the draw;
+//   • the moment the last member answers the check-in: with enough going, the bot opens the draw itself;
 //   • every morning at about 9:00 (GET /api/zalo/reminder, Vercel Cron), from Wednesday to the session day: who still has
 //     to check in or draw a number, or the admin's next step; on the session day with a schedule, the day's preview;
 //     and a closable month that is still open.
@@ -10,7 +10,7 @@
 // flow on another day does not post in the group. A failed post is logged and never fails the action itself.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { finalSaturdayKey, monthCloseCheck } from "@/lib/month-close-server";
-import { effectiveMemberRole } from "@/lib/supabase-admin";
+import { openSessionDraw } from "@/lib/session-draw-open-server";
 import { dateFromKey, dateKey, isCheckinWindowOpenForDate, normalizeSessionDateKey, rescheduledOriginalDateKey, sessionWeekdayLabel, targetSessionDateKey } from "@/lib/session-dates";
 import { zaloApi } from "@/lib/zalo";
 import { monthRace } from "@/lib/month-race-server";
@@ -70,13 +70,9 @@ async function attendance(admin: SupabaseClient, sessionId: string) {
 
 const names = (list: { name: string }[]) => list.map(({ name }) => name).sort(byName).join(", ");
 
-async function adminNames(admin: SupabaseClient) {
-  const { data, error } = await admin.from("profiles").select("full_name, role, description").eq("is_active", true);
-  if (error) throw error;
-  return (data ?? []).filter((row) => effectiveMemberRole(row.role, row.description) === "admin").map((row) => cleanName(row.full_name));
-}
-
-/** A member answered the check-in: when nobody active is left to answer, the admin can open the draw. */
+/** A member answered the check-in: when nobody active is left to answer and enough are going, the bot presses
+ *  «Xác nhận điểm danh & mở chọn số» itself and tells the group; drawing stays each member's own (the app's wheel or
+ *  «bốc số» to the bot), unless an admin asks the bot «bốc số cho mọi người». */
 export async function announceCheckinComplete(admin: SupabaseClient, sessionId: string) {
   const { data: session, error } = await admin.from("play_sessions").select("session_date, status").eq("id", sessionId).maybeSingle();
   if (error) throw error;
@@ -85,12 +81,18 @@ export async function announceCheckinComplete(admin: SupabaseClient, sessionId: 
   if (!rows.length || rows.some(({ choice }) => choice === "pending")) return;
   const going = rows.filter(({ choice }) => choice === "attending");
   const absent = rows.filter(({ choice }) => choice === "absent");
-  const admins = (await adminNames(admin)).join(", ") || "Admin";
+  const answered = `Cả ${rows.length} thành viên đã điểm danh buổi ${dayLabel(session.session_date)}: ${going.length} người đi${absent.length ? `, ${absent.length} người vắng (${names(absent)})` : ""}.`;
+  if (going.length < MIN_PLAYERS) {
+    await postToClubGroup(`${answered}\nMới có ${going.length} người đi, cần ít nhất ${MIN_PLAYERS} người mới mở chọn số được.`);
+    return;
+  }
+  // Only the call that moved the session from "draft" posts (two last answers at once open it once).
+  const { opened } = await openSessionDraw(admin, sessionId);
+  if (!opened) return;
   await postToClubGroup([
-    `Cả ${rows.length} thành viên đã điểm danh buổi ${dayLabel(session.session_date)}: ${going.length} người đi${absent.length ? `, ${absent.length} người vắng (${names(absent)})` : ""}.`,
-    going.length >= MIN_PLAYERS
-      ? `${admins} ơi, mở chọn số được rồi: bấm «Xác nhận điểm danh & mở chọn số» trong app, hoặc nhắc bot «mở chọn số».`
-      : `Mới có ${going.length} người đi, cần ít nhất ${MIN_PLAYERS} người mới mở chọn số được.`,
+    answered,
+    `Bot đã xác nhận điểm danh và mở chọn số: ${names(going)}.`,
+    "Mọi người vào app tự quay số, hoặc nhắc bot «bốc số». Admin / Sub-admin nhắc bot «bốc số cho mọi người» để bốc luôn cho cả nhóm.",
   ].join("\n"));
 }
 
@@ -132,7 +134,7 @@ export async function attendanceChangeText(admin: SupabaseClient, sessionId: str
   if (resync.needsReset) {
     const why = rows.some(({ choice }) => choice === "pending") ? "còn người chưa điểm danh"
       : going.length < MIN_PLAYERS ? `chưa đủ ${MIN_PLAYERS} người đi` : `chưa có mẫu lịch cho ${going.length} người`;
-    return [head, `Số đã chọn${resync.scheduleCleared ? " và lịch thi đấu" : ""} được hủy vì ${why}. Khi đủ người, Admin / Sub-admin mở chọn số lại (nhắc bot «mở chọn số»).`].join("\n");
+    return [head, `Số đã chọn${resync.scheduleCleared ? " và lịch thi đấu" : ""} được hủy vì ${why}. Khi đủ người, bot tự mở chọn số lại (hoặc Admin / Sub-admin nhắc bot «mở chọn số»).`].join("\n");
   }
   if (resync.status === "scheduled") {
     const { matches } = await sessionMatches(admin, date);
@@ -297,7 +299,8 @@ export async function dailyReminder(admin: SupabaseClient) {
           `Đã có ${going.length} người đi. Vào app điểm danh, hoặc nhắc bot «điểm danh» / «không đi được».`,
         ].join("\n") + venue);
       } else if (going.length >= MIN_PLAYERS) {
-        await post("open_draw", `Buổi ${label}: mọi người đã điểm danh, ${going.length} người đi. Admin / Sub-admin mở chọn số được rồi (trong app, hoặc nhắc bot «mở chọn số»).`);
+        // Everyone answered but the draw is still closed (the moment it should have opened went wrong): open it now.
+        await announceCheckinComplete(admin, session.id);
       } else {
         await post("checkin", `Buổi ${label}: mọi người đã điểm danh nhưng mới có ${going.length} người đi, cần ít nhất ${MIN_PLAYERS} người để mở chọn số.`);
       }

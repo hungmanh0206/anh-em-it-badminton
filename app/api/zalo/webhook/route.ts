@@ -343,6 +343,8 @@ type ParsedCommand = ReturnType<typeof parseZaloCommand>;
 
 async function handleMessage(message: { text: string; date?: number; displayName?: string }, chatId: string, senderId: string, privateChat: boolean, parsed: ParsedCommand) {
   let { kind, subject, matchNo, question, period, scores } = parsed;
+  // «Bốc số cho mọi người»: the admin's open-draw step that also draws for everyone going who has no number yet.
+  const drawAll = "drawAll" in parsed && parsed.drawAll === true;
   // Scores written out in full by an admin («trận 8 14-21»): saved at once. A score the AI only worked out is asked first.
   let entries = parsed.entries;
   // Everything the bot says to this message, kept with the question as the conversation's next turn.
@@ -685,12 +687,18 @@ async function handleMessage(message: { text: string; date?: number; displayName
           await reply(`Buổi ${day} đã chọn số và có lịch rồi.\n${await zaloWeekScheduleText(admin)}`);
           return;
         }
-        // Opened from the bot, the numbers are drawn at once for everyone going who has none (each by the rules of their
-        // Level, as the app's wheel), instead of one message per member. The app still lets members spin for themselves.
         const { opened } = await openSessionDraw(admin, session.id);
+        if (!drawAll) {
+          // Drawing stays each member's own (the app's wheel, or «bốc số» to the bot); the admin can still ask for everyone.
+          const text = `Đã xác nhận điểm danh và mở chọn số buổi ${day}. Mọi người vào app tự quay số, hoặc nhắc bot «bốc số»; Admin / Sub-admin nhắc bot «bốc số cho mọi người» để bốc luôn cho cả nhóm.`;
+          await reply(opened ? (privateChat ? `${text}\n(Mình đã báo trong nhóm.)` : text) : `Buổi ${day} đã mở chọn số từ trước rồi. Cần bốc luôn cho người còn thiếu thì nhắc bot «bốc số cho mọi người».`);
+          if (opened && privateChat) await postToClubGroup(text).catch((error) => console.error("Zalo: draw announcement failed", error));
+          return;
+        }
+        // «Bốc số cho mọi người»: a number for everyone going who has none, each by the rules of their Level, as the wheel.
         const { members: drawn, drawnNow } = await drawForEveryone(admin, session.id);
         const list = drawn.map(({ name, number, level }) => `${number ?? "?"}. ${name} (L${level})`).join("\n");
-        const head = opened ? `Đã chốt điểm danh buổi ${day} và bốc số cho cả ${drawn.length} người:`
+        const head = drawnNow === drawn.length ? `Đã bốc số cho cả ${drawn.length} người buổi ${day}:`
           : drawnNow ? `Đã bốc số cho ${drawnNow} người còn thiếu buổi ${day}. Số của cả ${drawn.length} người:`
           : `Buổi ${day} mọi người đã có số:`;
         const text = `${head}\n${list}\nAdmin / Sub-admin nhắc bot «tạo lịch» để xếp trận.`;
@@ -1008,7 +1016,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
           "Chào hỏi, cảm ơn, trêu đùa, tán gẫu vui trong nhóm thì cứ đáp lại vui vẻ, dí dỏm như một thành viên của CLB (thay cho việc từ chối câu không liên quan); chỉ không bịa số liệu CLB và không bàn chuyện nhạy cảm.",
           "Xưng hô theo người nhắn: họ xưng «anh» / «chị» gọi bot là «em» thì bot xưng «em», gọi lại «anh» / «chị»; họ xưng «em» thì gọi họ là «em» hoặc tên. Không rõ thì xưng «mình», gọi «bạn» hoặc tên.",
           "Câu hỏi thăm, thả thính («em nhớ anh không», «khỏe không», «có yêu anh không»): đáp đúng câu đó trong 1–2 câu, dí dỏm, gọi tên người hỏi nếu biết; có thể khéo nhắc MỘT chi tiết thật của họ ở dữ liệu trên (phong độ, ELO, đã điểm danh buổi này chưa). TUYỆT ĐỐI không giới thiệu bản thân hay liệt kê bot làm được gì khi không ai hỏi.",
-          "Bot làm được: điểm danh / báo vắng / bốc số cho chính người nhắn (bot nhận ra thành viên qua tên Zalo, không cần kết nối); tra BXH, ELO, kết quả và dự đoán trận, ai đã / chưa điểm danh, sân thi đấu (địa chỉ, link chỉ đường), thể lệ. Admin và Sub-admin nhờ bot chốt điểm danh / mở chọn số (bot bốc số luôn cho mọi người đi chưa có số), tạo lịch, nhập tỉ số («trận 3 21-15») và xóa tỉ số; riêng Admin nhờ bot chốt BXH. Bot tự báo trong nhóm khi đủ người điểm danh, khi mở chọn số, có lịch, nhập xong điểm, và nhắc lúc 9h sáng từ thứ Tư. Ngoài lúc chốt điểm danh đó, bot không điểm danh / bốc số hộ từng người khác.",
+          "Bot làm được: điểm danh / báo vắng / bốc số cho chính người nhắn (bot nhận ra thành viên qua tên Zalo, không cần kết nối); tra BXH, ELO, kết quả và dự đoán trận, ai đã / chưa điểm danh, sân thi đấu (địa chỉ, link chỉ đường), thể lệ. Bot tự xác nhận điểm danh & mở chọn số khi cả CLB đã trả lời (từ 5 người đi). Admin và Sub-admin nhờ bot mở chọn số, «bốc số cho mọi người» (bốc luôn cho mọi người đi chưa có số), tạo lịch, nhập tỉ số («trận 3 21-15») và xóa tỉ số; riêng Admin nhờ bot chốt BXH. Bot tự báo trong nhóm khi đủ người điểm danh, khi mở chọn số, có lịch, nhập xong điểm, và nhắc lúc 9h sáng từ thứ Tư. Ngoài lệnh «bốc số cho mọi người» của Admin, bot không điểm danh / bốc số hộ từng người khác.",
           profile?.is_active && link ? `Người nhắn có vai trò ${effectiveMemberRole(profile.role, profile.description) === "admin" ? "Admin" : effectiveMemberRole(profile.role, profile.description) === "sub-admin" ? "Sub-admin" : "thành viên"} trong app.` : "",
           "Nếu người hỏi chưa liên kết, không suy đoán họ là thành viên nào.",
         ].filter(Boolean).join("\n");
@@ -1118,7 +1126,7 @@ function offerText(kind: PendingAction["kind"], name: string, day: string) {
     case "checkin": return `Mình hiểu là ${name} muốn điểm danh THAM GIA buổi ${day}, đúng không?`;
     case "checkout": return `Mình hiểu là ${name} muốn báo VẮNG (hủy điểm danh) buổi ${day}, đúng không?`;
     case "draw": return `Mình hiểu là ${name} muốn mình BỐC SỐ giúp cho buổi ${day}, đúng không?`;
-    case "open_draw": return `Mình hiểu là ${name} muốn mình CHỐT ĐIỂM DANH buổi ${day} và bốc số luôn cho mọi người đi, đúng không?`;
+    case "open_draw": return `Mình hiểu là ${name} muốn mình xác nhận điểm danh và MỞ CHỌN SỐ buổi ${day}, đúng không?`;
     case "create_schedule": return `Mình hiểu là ${name} muốn mình TẠO LỊCH THI ĐẤU buổi ${day}, đúng không?`;
   }
 }
