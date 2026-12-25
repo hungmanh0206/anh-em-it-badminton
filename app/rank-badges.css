@@ -60,3 +60,14 @@
 .elo-list.has-moves .elo-row .elo-rank > .rank-move:not(#_):not(#_):not(#_) {
   left: calc(50% + 22px);
 }
+
+/* Top three: the row's colour tint is enough, so no accent bar down the left edge (desktop rows and phone bands). */
+.rank-row:is(.top-1, .top-2, .top-3):not(#_):not(#_):not(#_),
+.elo-row:is(.top-1, .top-2, .top-3):not(#_):not(#_):not(#_) {
+  border-left: 0 !important;
+  box-shadow: none !important;
+}
+
+.bxh-band:not(#_):not(#_) {
+  box-shadow: none;
+}
