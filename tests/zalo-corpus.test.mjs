@@ -32,12 +32,12 @@ const corpus = [
   ["còn ai chưa chọn số ko?", ["undrawn"]], ["ai chưa bốc số", ["undrawn"]], ["danh sách số", ["draw_list"]], ["ai đã chọn số", ["draw_list"]], ["số mấy còn trống", ["question"]],
   ["mình chọn số 5 được không", ["question"]], ["đổi số cho mình", ["question"]],
   // schedule / my match
-  ["lịch thi đấu hôm nay", ["question","date"]], ["tôi đánh trận nào", ["my_matches","question"]], ["mình đánh với ai", ["my_matches","question"]], ["trận của tôi là trận mấy", ["my_matches","question"]],
+  ["lịch thi đấu hôm nay", ["week_schedule"]], ["lịch thi đấu tuần này", ["week_schedule"]], ["hiển thị lịch thi đấu tuần này nào", ["week_schedule"]], ["xem lịch đấu", ["week_schedule"]], ["các trận hôm nay", ["week_schedule"]], ["tuần này đánh ngày nào", ["date"]], ["tôi đánh trận nào", ["my_matches","question"]], ["mình đánh với ai", ["my_matches","question"]], ["trận của tôi là trận mấy", ["my_matches","question"]],
   ["Quý đánh trận mấy", ["my_matches","question"]], ["có lịch chưa", ["question"]], ["đã chốt lịch chưa", ["question"]],
   ["trận 3 ai đánh", ["match_lookup"]], ["trận 2 đội nào", ["match_lookup"]], ["kết quả trận 1", ["match_lookup"]], ["tỉ số trận 4", ["match_lookup"]], ["trận 5 tuần trước", ["match_lookup","followup_period","question"]],
   ["dự đoán trận 3", ["match_prediction"]], ["trận 2 ai thắng", ["match_prediction","match_lookup"]], ["trận 3 cửa nào trên", ["match_prediction"]], ["soi kèo trận 4", ["match_prediction"]], ["kèo trận 2", ["match_prediction"]],
   // date
-  ["lịch chơi", ["date"]], ["tuần này đánh ngày nào", ["date"]], ["khi nào đánh", ["date","question"]], ["mấy giờ đánh", ["question"]], ["đánh ở sân nào", ["venue"]],
+  ["lịch chơi", ["week_schedule", "date"]], ["tuần này đánh ngày nào", ["date"]], ["khi nào đánh", ["date","question"]], ["mấy giờ đánh", ["question"]], ["đánh ở sân nào", ["venue"]],
   // the court
   ["tuần này đánh sân nào", ["venue"]], ["sân số mấy", ["venue"]], ["hôm nay đánh sân số mấy", ["venue"]], ["đánh sân mấy", ["venue"]], ["thứ 7 này đánh ở đâu", ["venue"]], ["hôm nay chơi ở đâu vậy", ["venue"]], ["địa chỉ sân", ["venue"]], ["cho xin địa chỉ", ["venue"]], ["link map sân", ["venue"]], ["cho mình link google map", ["venue"]],
   ["sân ở đâu thế", ["venue"]], ["sân tên gì", ["venue"]], ["đường đến sân", ["venue"]], ["chỉ đường đến sân", ["venue"]], ["có đổi sân không", ["venue"]], ["tuần sau sân nào", ["venue"]],

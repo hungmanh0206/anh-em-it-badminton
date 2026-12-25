@@ -156,6 +156,15 @@ export async function sessionMatches(admin: SupabaseClient, date: string) {
 
 const dayLabel = (date: string) => date.split("-").reverse().join("/");
 
+/** «Lịch thi đấu tuần này»: every match of that session, with its score once saved; the day alone before the schedule. */
+export async function zaloScheduleReply(admin: SupabaseClient, date: string | null) {
+  if (!date) return "Bạn muốn xem lịch thi đấu của buổi nào?";
+  const { matches } = await sessionMatches(admin, date);
+  if (!matches) return `Buổi ${dayLabel(date)} chưa có lịch thi đấu. Lịch có sau khi mọi người chọn số và admin tạo lịch.`;
+  return [`Lịch thi đấu buổi ${dayLabel(date)} (${matches.length} trận):`,
+    ...matches.map((match) => `${match.no}. ${match.a.join(" + ")} vs ${match.b.join(" + ")}${match.score ? ` · ${match.score}` : ""}`)].join("\n");
+}
+
 /** "Tôi đánh trận nào?" / "Quý đánh với ai?": that member's matches in this week's schedule. */
 export async function zaloMemberMatches(admin: SupabaseClient, name: string | null | undefined) {
   if (!name) return "Mình chưa biết bạn là ai trong app. Kết nối Zalo trong app (bấm avatar → Zalo) hoặc hỏi kèm tên nhé.";

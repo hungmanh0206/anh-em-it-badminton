@@ -5,7 +5,7 @@ import { aiEnabled, chatWithAI, type ChatTurn } from "@/lib/ai-writer";
 import { askClub } from "@/lib/club-ask";
 import { routeZaloMessage } from "@/lib/zalo-ai";
 import { CLUB_RULES } from "@/lib/club-rules";
-import { zaloEloReply, zaloMatchReply, zaloMemberMatches, zaloScoreTarget, zaloSessionDay, zaloToday, zaloWeekScheduleText, type ZaloPeriod } from "@/lib/zalo-competition";
+import { zaloEloReply, zaloMatchReply, zaloMemberMatches, zaloScheduleReply, zaloScoreTarget, zaloSessionDay, zaloToday, zaloWeekScheduleText, type ZaloPeriod } from "@/lib/zalo-competition";
 import { saveMatchScore } from "@/lib/match-score-server";
 import { closeMonth, monthCloseCheck } from "@/lib/month-close-server";
 import { deleteMatchResult } from "@/lib/match-result";
@@ -844,6 +844,14 @@ async function handleMessage(message: { text: string; date?: number; displayName
     if (kind === "venue") {
       // «Tuần sau»: that week's session; any other wording is about the coming one.
       await reply(await venueReply(admin, (period?.unit === "week" && period.offset ? zaloSessionDay(period) : null) ?? undefined));
+      return;
+    }
+    // The AI may still call «lịch thi đấu» a date question: anything naming the schedule or the matches shows them.
+    if (kind === "date" && /\b(?:lich (?:thi dau|dau|tran)|cac tran|tran dau|doi hinh)\b/.test(normalizeZaloText(question))) kind = "week_schedule";
+    if (kind === "week_schedule") {
+      // «Hôm nay», «mai»: the coming session, whatever today is; a past day or week is that session.
+      const ahead = period?.unit === "day" && (period.offset ?? 0) >= 0;
+      await reply(await zaloScheduleReply(admin, period?.unit === "month" ? null : zaloSessionDay(ahead ? undefined : period)));
       return;
     }
     if (kind === "date") {

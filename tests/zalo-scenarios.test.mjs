@@ -67,6 +67,10 @@ for (const w of ["", "tuần này ", "mai ", "hôm nay "]) for (const s of ["em"
   add(`${w}${s} đi${e}`, ["checkin", "question"]);
 }
 for (const t of ["em nghỉ à", "a nghỉ hả", "Quý nghỉ à", "tuần này ai nghỉ", "ai báo vắng"]) add(t, ["question", "absent"]);
+// the schedule: every match, never just the day
+for (const lead of ["", "xem ", "cho xem ", "hiển thị ", "gửi "]) for (const what of ["lịch thi đấu", "lịch đấu", "lịch", "các trận"]) for (const w of ["", " tuần này", " hôm nay", " mai", " buổi này"]) for (const e of ["", " nào", " đi", "?", " nhé"])
+  add(`${lead}${what}${w}${e}`, ["week_schedule"]);
+for (const t of ["tạo lịch", "chốt lịch nhé", "khi nào tạo lịch", "tuần này đánh ngày nào"]) add(t, ["create_schedule", "question", "date"]);
 // rankings
 for (const t of ["bxh", "xem bxh", "bxh tháng này", "bảng xếp hạng", "ai đang dẫn đầu", "bxh elo", "elo", "bxh và elo"]) add(t, ["ranking", "elo_ranking", "ranking_elo"]);
 
