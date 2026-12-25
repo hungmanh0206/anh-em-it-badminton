@@ -211,6 +211,13 @@ test("someone's matches keep the name, and the sender's own matches have none", 
   assert.deepEqual([parseZaloCommand("tôi đánh trận nào").kind, parseZaloCommand("tôi đánh trận nào").subject], ["my_matches", undefined]);
   assert.equal(parseZaloCommand("Quý đánh trận mấy").subject, "quy");
   assert.equal(parseZaloCommand("trận của Hùng là trận mấy").subject, "hung");
+  // «4 trận của a ngày mai (là trận nào)»: the sender's own matches, never a member called «a» or «toi».
+  for (const phrase of ["4 trận của a ngày mai", "4 trận của anh ngày mai là trận nào", "mai 4 trận của tao là trận nào"]) {
+    const parsed = parseZaloCommand(phrase);
+    assert.deepEqual([parsed.kind, parsed.subject], ["my_matches", undefined], phrase);
+  }
+  assert.equal(parseZaloCommand("các trận của anh Sơn ngày mai").subject, "son");
+  for (const phrase of ["4 trận của Quý thắng không", "trận của anh hôm qua thế nào"]) assert.notEqual(parseZaloCommand(phrase).kind, "my_matches", phrase);
   assert.equal(parseZaloCommand("ai đánh trận 3").kind, "match_lookup");
   assert.equal(parseZaloCommand("ai nghỉ tuần này").kind, "absent");
 });

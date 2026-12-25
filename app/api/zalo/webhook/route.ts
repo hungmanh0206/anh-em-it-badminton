@@ -537,13 +537,15 @@ async function handleMessage(message: { text: string; date?: number; displayName
       // The bot's introduction is only for who it is or what it can do; «em nhớ anh không», «khỏe không» is small talk.
       if (routed?.kind === "identity" && !/\b(?:la ai|la gi|ten gi|ten la gi|lam (?:duoc )?(?:nhung )?gi|giup (?:duoc )?(?:nhung )?gi|gioi thieu|chuc nang|tinh nang)\b/.test(plain)) routed.kind = "question";
       if (routed?.kind === "member_identity" && !/\b(?:la ai|ten gi|ten la gi)\b/.test(plain)) routed.kind = "question";
+      // The title race is for «ai vô địch tháng này»; «khả năng anh Mạnh đạt 4 điểm» asks about one member's matches.
+      if (routed?.kind === "title_race" && !/\b(?:vo dich|quan quan|len ngoi|gianh cup|am cup|top 1|dan dau|dung dau|nhat thang|cuoc dua)\b/.test(plain)) routed.kind = "question";
       if (routed && routed.kind !== "question") {
         kind = routed.kind;
         subject = routed.subject;
         matchNo = routed.matchNo;
         scores = routed.scores;
         // "Mine" questions: the commands below read the sender's own record when there is no name.
-        if (subject === "toi" && kind === "drawn_number") subject = undefined;
+        if (subject === "toi" && (kind === "drawn_number" || kind === "my_matches")) subject = undefined;
         if (kind === "member_elo" && !subject) subject = "toi";
         if (kind === "member_ranking" && !subject) subject = "toi";
       }
@@ -907,7 +909,9 @@ async function handleMessage(message: { text: string; date?: number; displayName
       return;
     }
     if (kind === "my_matches") {
-      await reply(await zaloMemberMatches(admin, subject ? clubNameFromZaloAlias(subject) ?? subject : profile?.is_active ? profile.full_name : selfName));
+      // «Trận của anh / của a / của tôi»: the sender, never a member named «toi».
+      const own = !subject || /^(?:toi|minh|em|anh|chi|tui|tao|to|t|a|e|c|mk|mik|mih)$/.test(subject);
+      await reply(await zaloMemberMatches(admin, own ? (profile?.is_active ? profile.full_name : selfName) : clubNameFromZaloAlias(subject!) ?? subject));
       return;
     }
     if (kind === "absent") {

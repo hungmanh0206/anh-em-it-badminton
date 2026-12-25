@@ -177,6 +177,23 @@ export async function zaloMemberMatches(admin: SupabaseClient, name: string | nu
   ].join("\n");
 }
 
+type WeekMatch = NonNullable<Awaited<ReturnType<typeof sessionMatches>>["matches"]>[number];
+
+/** «Khả năng anh Mạnh đạt 4 điểm»: each player's chance of winning every one of their matches, saved scores counted
+ *  as they are and the rest by the ELO forecast. Empty when a forecast is missing. */
+export function sweepLine(matches: WeekMatch[]) {
+  const chance = new Map<string, number>();
+  for (const match of matches) {
+    const [sa, sb] = match.score ? match.score.split("–").map(Number) : [];
+    const winA = match.score ? (sa > sb ? 1 : 0) : match.chanceA;
+    if (winA === null) return "";
+    for (const name of match.a) chance.set(name, (chance.get(name) ?? 1) * winA);
+    for (const name of match.b) chance.set(name, (chance.get(name) ?? 1) * (1 - winA));
+  }
+  const rows = [...chance].sort((x, y) => y[1] - x[1]).map(([name, value]) => `${name} ${value >= 0.995 ? 100 : value < 0.005 && value > 0 ? "<1" : Math.round(value * 100)}%`);
+  return rows.length ? `Khả năng thắng trọn tất cả các trận của mình buổi này (= đạt điểm tối đa, theo ELO và tỉ số đã có): ${rows.join(", ")}.` : "";
+}
+
 /** This week's schedule as plain lines, for the AI's free answers: each match with its score, or its ELO forecast. */
 export async function zaloWeekScheduleText(admin: SupabaseClient, asker?: string | null) {
   const week = await weekMatches(admin).catch(() => null);
@@ -187,6 +204,7 @@ export async function zaloWeekScheduleText(admin: SupabaseClient, asker?: string
   return [`Lịch thi đấu buổi ${dayLabel(week.date)} (${week.matches.length} trận; đội trước – đội sau; khả năng thắng dự đoán theo ELO như mục «soi kèo» của app):`,
     ...week.matches.map((match) => `Trận ${match.no}: ${match.a.join(" + ")} gặp ${match.b.join(" + ")}${match.score ? `, tỉ số ${match.score}`
       : `, chưa có tỉ số${match.chanceA !== null ? `; dự đoán ${match.a.join(" + ")} ${percent(match.chanceA)} – ${match.b.join(" + ")} ${percent(1 - match.chanceA)}` : ""}`}`),
+    sweepLine(week.matches),
     asker ? (own.length ? `${asker} (người hỏi) đánh các trận: ${own.join(", ")}.` : `${asker} (người hỏi) không có trận nào trong lịch này.`) : ""].filter(Boolean).join("\n");
 }
 
