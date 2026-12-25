@@ -82,6 +82,8 @@ type RankingCachePayload = {
 // One of a member's most recent matches, as computed by /api/app-data (newest first).
 type FormResult = { result: "W" | "L"; date: string; score: string };
 type FormByUsername = Record<string, FormResult[]>;
+// Places each member has moved since the week before, by username (positive = up), from /api/app-data.
+type RankMoves = Record<string, number>;
 // One month in the Hall of Fame, as sent by /api/app-data: its label and top three (newest month first).
 type HallOfFameEntry = { month: string; label: string; rows: RankingRow[] };
 type AppDataCachePayload = RankingCachePayload & {
@@ -93,6 +95,8 @@ type AppDataCachePayload = RankingCachePayload & {
   eloStatus: EloStatus | null;
   formByUsername?: FormByUsername;
   rankingFormByUsername?: FormByUsername;
+  rankMoves?: RankMoves;
+  eloMoves?: RankMoves;
   historySessions: HistorySession[];
   monthCloseStatus: MonthCloseStatus | null;
 };
@@ -393,6 +397,8 @@ export default function Home() {
   const [eloStatus, setEloStatus] = useState<EloStatus | null>(null);
   const [formByUsername, setFormByUsername] = useState<FormByUsername>({});
   const [rankingFormByUsername, setRankingFormByUsername] = useState<FormByUsername>({});
+  const [rankMoves, setRankMoves] = useState<RankMoves>({});
+  const [eloMoves, setEloMoves] = useState<RankMoves>({});
   const [championRankingLabel, setChampionRankingLabel] = useState(() => {
     const initialDate = new Date();
     return monthLabel(new Date(initialDate.getFullYear(), initialDate.getMonth() - 1, 1));
@@ -928,6 +934,8 @@ export default function Home() {
         setEloStatus(payload.eloStatus || null);
         setFormByUsername(payload.formByUsername || {});
         setRankingFormByUsername(payload.rankingFormByUsername || payload.formByUsername || {});
+        setRankMoves(payload.rankMoves || {});
+        setEloMoves(payload.eloMoves || {});
         setHistorySessions(payload.historySessions);
         setMonthCloseStatus(payload.monthCloseStatus);
         if (payload.latestRankingMonth) setLatestDataMonthKey(payload.latestRankingMonth);
@@ -1543,7 +1551,7 @@ export default function Home() {
         onRoleUpdated={(username, role) => setMembers((previous) => previous.map((member) => member.username === username ? { ...member, role } : member))}
         onAvatarUpdated={(username, avatarUrl) => { if (avatarUrl) memberAvatars.set(username, avatarUrl); else memberAvatars.delete(username); removeBrowserCache(memberAvatarsCacheKey); setAvatarRevision((revision) => revision + 1); }}
         onCardArtUpdated={(username, cardUrl) => { memberCardArt.set(username, cardUrl); setAvatarRevision((revision) => revision + 1); }} /> : null)
-        : screen === "members" ? <Members canManage={isAdmin} members={members} onOpenMember={openMemberStats} onEdit={openMemberEditor} onAdd={() => openScreen("memberAdd")} notice={memberNotice} /> : screen === "rules" ? <Rules members={members} /> : screen === "hall" ? <HallOfFame entries={hallOfFame} onOpenMonth={openRankingMonth} members={members} /> : screen === "schedules" ? <ScheduleLibrary scenarios={scheduleScenarios} members={members} /> : screen === "ranking" ? <Ranking month={rankingMonth} rows={rankingRows} form={rankingFormByUsername} elo={Object.fromEntries(eloRows.map((row) => [row.username, row.eloRating]))} onMonthChange={(month) => { setMonthCloseNotice(""); setRankingMonth(month); }} monthOptions={rankingMonthOptions} isAdmin={isAdmin} closeStatus={monthCloseStatus} closeNotice={monthCloseNotice} closingMonth={closingMonth} onCloseMonth={closeRankingMonth} /> : screen === "stats" ? <StatsScreen data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "member" ? <MemberStatsPage key={statsMember ?? ""} data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} memberId={statsMemberId} backLabel={memberBack === "stats" ? "Thống kê" : "Thành viên"} onBack={() => { const target = memberBack === "member" ? "members" : memberBack; if ((window.history.state as { from?: string } | null)?.from === target) window.history.back(); else openScreen(target); }} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "elo" ? <EloRanking rows={eloRows} status={eloStatus} /> : screen === "history" ? <History sessions={historySessions} currentMonth={currentMonthLabel} /> : screen === "photos" ? <PhotoGallery /> : <>
+        : screen === "members" ? <Members canManage={isAdmin} members={members} onOpenMember={openMemberStats} onEdit={openMemberEditor} onAdd={() => openScreen("memberAdd")} notice={memberNotice} /> : screen === "rules" ? <Rules members={members} /> : screen === "hall" ? <HallOfFame entries={hallOfFame} onOpenMonth={openRankingMonth} members={members} /> : screen === "schedules" ? <ScheduleLibrary scenarios={scheduleScenarios} members={members} /> : screen === "ranking" ? <Ranking month={rankingMonth} rows={rankingRows} moves={rankMoves} form={rankingFormByUsername} elo={Object.fromEntries(eloRows.map((row) => [row.username, row.eloRating]))} onMonthChange={(month) => { setMonthCloseNotice(""); setRankingMonth(month); }} monthOptions={rankingMonthOptions} isAdmin={isAdmin} closeStatus={monthCloseStatus} closeNotice={monthCloseNotice} closingMonth={closingMonth} onCloseMonth={closeRankingMonth} /> : screen === "stats" ? <StatsScreen data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "member" ? <MemberStatsPage key={statsMember ?? ""} data={statsData} error={statsData ? "" : statsError} meId={statsMeId} avatar={statsAvatar} memberId={statsMemberId} backLabel={memberBack === "stats" ? "Thống kê" : "Thành viên"} onBack={() => { const target = memberBack === "member" ? "members" : memberBack; if ((window.history.state as { from?: string } | null)?.from === target) window.history.back(); else openScreen(target); }} onOpenMember={(id) => { const found = statsData?.members.find((item) => item.id === id); if (found) openMemberStats(found.username); }} /> : screen === "elo" ? <EloRanking rows={eloRows} moves={eloMoves} status={eloStatus} /> : screen === "history" ? <History sessions={historySessions} currentMonth={currentMonthLabel} /> : screen === "photos" ? <PhotoGallery /> : <>
         <div ref={homeTabsRef} className="page-tabs home-tabs" role="tablist" aria-label="Trang chủ">
           {([["session", "Buổi đấu"], ["news", "Điểm tin"]] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={homeTab === key} className={homeTab === key ? "active" : ""} onClick={() => { setHomeTab(key); localStorage.setItem(homeTabStorageKey, key); }}>{label}</button>)}
           <i className="slide-indicator" aria-hidden="true" />
@@ -1602,6 +1610,15 @@ export default function Home() {
     <Presence show={Boolean(showProfileCard)}>{showProfileCard && <><div className="modal-backdrop profile-backdrop" /><ProfilePopover member={currentUser} rank={profileRank} achievement={profileAchievement} achievementMonth={profileAchievementMonth} rankClass={profileRankClass} hasRankingData={profileHasRankingData} elo={profileElo} form={formByUsername[currentUser.username]} onClose={() => setShowProfileCard(false)} onLogout={() => { setShowProfileCard(false); setLogoutConfirmOpen(true); }} zalo={supabase ? { status: zaloStatus, onOpen: () => { setShowProfileCard(false); setZaloOpen(true); } } : undefined} /></>}</Presence>
     <Presence show={zaloOpen && Boolean(activeUser)}>{zaloOpen && activeUser && <ZaloLinkDialog memberName={currentUser.name} status={zaloStatus} onClose={() => setZaloOpen(false)} onChanged={setZaloStatus} />}</Presence>
   </main>;
+}
+
+/** Places moved since the week before, beside a rank: ↑ green, ↓ red, – unchanged, an empty slot when there is
+    nothing to compare. The slot has a fixed width so every rank stays in one column (app/rank-moves.css). */
+function RankMove({ move }: { move?: number }) {
+  if (move === undefined) return <span className="rank-move" aria-hidden="true" />;
+  if (move === 0) return <span className="rank-move is-same" title="Giữ nguyên hạng so với tuần trước">–</span>;
+  const up = move > 0;
+  return <span className={`rank-move ${up ? "is-up" : "is-down"}`} title={`${up ? "Lên" : "Xuống"} ${Math.abs(move)} hạng so với tuần trước`}><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{up ? <path d="M6 10V2M2.5 5.5 6 2l3.5 3.5" /> : <path d="M6 2v8M2.5 6.5 6 10l3.5-3.5" />}</svg>{Math.abs(move)}</span>;
 }
 
 // Last four results, oldest → newest (latest on the right); empty slots when fewer matches exist.
@@ -2943,7 +2960,7 @@ async function downloadEloImage(rows: EloRankingRow[]) {
 type MobileRankView = "short" | "full" | "form";
 const mobileRankViewKey = "aemit-ranking-mobile-view";
 const mobileRankViews: { key: MobileRankView; label: string }[] = [{ key: "short", label: "Cơ bản" }, { key: "full", label: "Đầy đủ" }, { key: "form", label: "Phong độ" }];
-function MobileRankTable({ rows, form, elo, hasRankingData }: { rows: RankingRow[]; form: FormByUsername; elo: Record<string, number>; hasRankingData: boolean }) {
+function MobileRankTable({ rows, moves, form, elo, hasRankingData }: { rows: RankingRow[]; moves?: RankMoves; form: FormByUsername; elo: Record<string, number>; hasRankingData: boolean }) {
   const [view, setView] = useState<MobileRankView>("short");
   const tabsRef = useSlidingIndicator<HTMLDivElement>(view);
   useEffect(() => {
@@ -2976,12 +2993,12 @@ function MobileRankTable({ rows, form, elo, hasRankingData }: { rows: RankingRow
     </div>
     <div className={`bxh-split view-${view}`}>
       {hasRankingData && [1, 2, 3].slice(0, rows.length).map((place) => <i key={place} className={`bxh-band band-${place}`} aria-hidden="true" />)}
-      <table className="bxh-table bxh-fixed">
+      <table className={"bxh-table bxh-fixed" + (moves ? " has-moves" : "")}>
         <thead><tr><th className="c-pos">Vị trí</th><th className="c-name">Thành viên</th></tr></thead>
         <tbody>{rows.map((row, i) => {
           const top = hasRankingData && i < 3 ? i + 1 : 0;
           return <tr key={row.name} className={top ? `bxh-top-${top}` : undefined}>
-            <td className="c-pos">{top ? <span className={`bxh-medal bxh-medal-${top}`} aria-label={`Hạng ${top}`} /> : <span className="bxh-rank">{i + 1}</span>}</td>
+            <td className="c-pos"><span className="rank-pos">{top ? <span className={`bxh-medal bxh-medal-${top}`} aria-label={`Hạng ${top}`} /> : <span className="bxh-rank">{i + 1}</span>}{moves && <RankMove move={row.username ? moves[row.username] : undefined} />}</span></td>
             <td className="c-name"><span className="bxh-person"><span className={avatarClassName("avatar small", row)} style={avatarStyle(row)}>{row.initials}</span><b>{row.name}</b><span className={`level level-chip-${row.level === 1 ? 1 : 2}`}>L{row.level}</span></span></td>
           </tr>;
         })}</tbody>
@@ -2999,8 +3016,9 @@ function MobileRankTable({ rows, form, elo, hasRankingData }: { rows: RankingRow
   </div>;
 }
 
-function Ranking({ month, rows, form, elo, onMonthChange, monthOptions, isAdmin, closeStatus, closeNotice, closingMonth, onCloseMonth }: { month: string; rows: RankingRow[]; form: FormByUsername; elo: Record<string, number>; onMonthChange: (month: string) => void; monthOptions: string[]; isAdmin: boolean; closeStatus: MonthCloseStatus | null; closeNotice: string; closingMonth: boolean; onCloseMonth: () => void }) {
+function Ranking({ month, rows, moves, form, elo, onMonthChange, monthOptions, isAdmin, closeStatus, closeNotice, closingMonth, onCloseMonth }: { month: string; rows: RankingRow[]; moves: RankMoves; form: FormByUsername; elo: Record<string, number>; onMonthChange: (month: string) => void; monthOptions: string[]; isAdmin: boolean; closeStatus: MonthCloseStatus | null; closeNotice: string; closingMonth: boolean; onCloseMonth: () => void }) {
   const hasRankingData = rows.some((row) => !row.placeholder && row.matches > 0);
+  const hasMoves = hasRankingData && Object.keys(moves).length > 0;
   return <section className="ranking">
     <PageHero
       eyebrow="BẢNG XẾP HẠNG"
@@ -3012,11 +3030,11 @@ function Ranking({ month, rows, form, elo, onMonthChange, monthOptions, isAdmin,
         <div><h2>Thứ hạng {month}</h2><p>{closeStatus?.closed ? <span className="ranking-closed-note">BXH tháng này đã chốt.</span> : closeNotice ? <span aria-live="polite">{closeNotice}</span> : "Cập nhật sau mỗi trận đã lưu."}</p></div>
         <div className="elo-head-actions ranking-head-actions"><GlassSelect value={month} options={monthOptions} onChange={onMonthChange} ariaLabel="Tháng" /><button type="button" className="soft-btn elo-guide-btn ranking-export-btn" onClick={() => void downloadRankingImage(month, rows, form, elo)}><span className="ranking-export-full">Lưu ảnh BXH</span><span className="ranking-export-short">Lưu ảnh</span></button>{isAdmin && closeStatus && !closeStatus.closed && <button type="button" className="primary ranking-close-btn" disabled={!closeStatus.eligible || closingMonth} title={closeStatus.eligible ? `Chốt BXH ${closeStatus.monthLabel} để mở ${closeStatus.nextMonthLabel}` : closeStatus.message} onClick={onCloseMonth}>{closingMonth ? "Đang chốt..." : <><span className="ranking-close-full">Chốt BXH</span><span className="ranking-close-short">Chốt</span></>}</button>}</div>
       </div>
-    <div className="rank-table rank-table-form"><div className="rank-head rank-columns"><span>Vị trí</span><span>Thành viên</span><span>Điểm</span><span>Điểm thắng</span><span>Điểm thua</span><span>Hiệu số</span><span>Số trận</span><span>ELO</span><span>Phong độ</span></div>{rows.length ? rows.map((row, i) => {
+    <div className={"rank-table rank-table-form" + (hasMoves ? " has-moves" : "")}><div className="rank-head rank-columns"><span>Vị trí</span><span>Thành viên</span><span>Điểm</span><span>Điểm thắng</span><span>Điểm thua</span><span>Hiệu số</span><span>Số trận</span><span>ELO</span><span>Phong độ</span></div>{rows.length ? rows.map((row, i) => {
       const isTopRank = hasRankingData && i < 3;
-      return <div className={"rank-row rank-columns " + (isTopRank ? "top-rank top-" + (i + 1) : "")} key={row.name}><b className={isTopRank ? "medal m" + i : "rank-number"}>{i + 1}</b><div className="person"><div className={avatarClassName("avatar small", row)} style={avatarStyle(row)}>{row.initials}</div><b>{row.name}</b><span className={`level level-chip-${row.level === 1 ? 1 : 2}`}>L{row.level}</span><span className="rank-elo-chip">ELO {formatElo(row.username ? elo[row.username] : undefined)}</span></div><b className="point-value">{row.points}</b><span>{row.pointsWon}</span><span>{row.pointsLost}</span><span className={row.pointDiff >= 0 ? "positive" : "negative"}>{row.pointDiff > 0 ? "+" : ""}{row.pointDiff}</span><span>{row.matches}</span><div className="rank-elo">{formatElo(row.username ? elo[row.username] : undefined)}</div><FormBadges form={row.username ? form[row.username] : undefined} className="rank-form" /><div className="rank-mobile-stats" aria-hidden="true"><span><em>Thắng</em><b>{row.pointsWon}</b></span><span><em>Thua</em><b>{row.pointsLost}</b></span><span><em>Hiệu</em><b className={row.pointDiff >= 0 ? "positive" : "negative"}>{row.pointDiff > 0 ? "+" : ""}{row.pointDiff}</b></span><span><em>Trận</em><b>{row.matches}</b></span><span className="rank-mobile-elo"><em>ELO</em><b>{formatElo(row.username ? elo[row.username] : undefined)}</b></span></div></div>;
+      return <div className={"rank-row rank-columns " + (isTopRank ? "top-rank top-" + (i + 1) : "")} key={row.name}><b className={isTopRank ? "medal m" + i : "rank-number"}>{i + 1}{hasMoves && <RankMove move={row.username ? moves[row.username] : undefined} />}</b><div className="person"><div className={avatarClassName("avatar small", row)} style={avatarStyle(row)}>{row.initials}</div><b>{row.name}</b><span className={`level level-chip-${row.level === 1 ? 1 : 2}`}>L{row.level}</span><span className="rank-elo-chip">ELO {formatElo(row.username ? elo[row.username] : undefined)}</span></div><b className="point-value">{row.points}</b><span>{row.pointsWon}</span><span>{row.pointsLost}</span><span className={row.pointDiff >= 0 ? "positive" : "negative"}>{row.pointDiff > 0 ? "+" : ""}{row.pointDiff}</span><span>{row.matches}</span><div className="rank-elo">{formatElo(row.username ? elo[row.username] : undefined)}</div><FormBadges form={row.username ? form[row.username] : undefined} className="rank-form" /><div className="rank-mobile-stats" aria-hidden="true"><span><em>Thắng</em><b>{row.pointsWon}</b></span><span><em>Thua</em><b>{row.pointsLost}</b></span><span><em>Hiệu</em><b className={row.pointDiff >= 0 ? "positive" : "negative"}>{row.pointDiff > 0 ? "+" : ""}{row.pointDiff}</b></span><span><em>Trận</em><b>{row.matches}</b></span><span className="rank-mobile-elo"><em>ELO</em><b>{formatElo(row.username ? elo[row.username] : undefined)}</b></span></div></div>;
     }) : <div className="empty-ranking">Chưa có thành viên hoạt động để hiển thị BXH {month}.</div>}</div>
-      {rows.length > 0 && <MobileRankTable rows={rows} form={form} elo={elo} hasRankingData={hasRankingData} />}
+      {rows.length > 0 && <MobileRankTable rows={rows} moves={hasMoves ? moves : undefined} form={form} elo={elo} hasRankingData={hasRankingData} />}
     </section>
   </section>;
 }
@@ -3094,8 +3112,9 @@ function EloGuideModal({ onClose }: { onClose: () => void }) {
   </div>;
 }
 
-function EloRanking({ rows, status }: { rows: EloRankingRow[]; status: EloStatus | null }) {
+function EloRanking({ rows, moves, status }: { rows: EloRankingRow[]; moves: RankMoves; status: EloStatus | null }) {
   const [guideOpen, setGuideOpen] = useState(false);
+  const hasMoves = Object.keys(moves).length > 0;
   return <section className="elo-page">
     <PageHero
       eyebrow="ELO RATING"
@@ -3111,12 +3130,12 @@ function EloRanking({ rows, status }: { rows: EloRankingRow[]; status: EloStatus
         </div>
       </div>
       {status?.source === "unavailable" && <div className={`elo-status elo-${status.source}`}>{status.message}</div>}
-      <div className="elo-list">
+      <div className={"elo-list" + (hasMoves ? " has-moves" : "")}>
         {rows.length > 0 && <div className="elo-head" aria-hidden="true"><span>Hạng</span><span>Thành viên</span><span>ELO</span><span>Số trận</span><span>Level</span></div>}
         {rows.length ? rows.map((row, index) => {
           // Not a podium: the top four ELO are Level 1 (purple), everyone else Level 2 (blue); colours: app/levels.css.
           return <article className={`elo-row level-${row.level === 1 ? 1 : 2}`} key={row.memberId}>
-            <div className="elo-rank" aria-label={`Hạng ${row.rank}`}>{row.rank}</div>
+            <div className="elo-rank" aria-label={`Hạng ${row.rank}`}>{row.rank}{hasMoves && <RankMove move={moves[row.username]} />}</div>
             <div className="person elo-person"><div className={avatarClassName("avatar small", row)} style={avatarStyle(row)}>{row.initials}</div><div><b>{row.name}</b></div></div>
             <div className="elo-rating-value"><span>ELO</span><b>{row.eloRating.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</b></div>
             <div className="elo-row-meta"><span className="elo-matches">{row.matches}<small>{"\u00a0"}trận</small></span><b>{row.level === 1 ? "Level 1" : "Level 2"}</b></div>
@@ -3125,10 +3144,10 @@ function EloRanking({ rows, status }: { rows: EloRankingRow[]; status: EloStatus
       </div>
       {rows.length > 0 && <div className="bxh-m elo-m">
         <div className="bxh-split view-short">
-          <table className="bxh-table bxh-fixed">
+          <table className={"bxh-table bxh-fixed" + (hasMoves ? " has-moves" : "")}>
             <thead><tr><th className="c-pos">Hạng</th><th className="c-name">Thành viên</th></tr></thead>
             <tbody>{rows.map((row) => <tr key={row.memberId} className={`elo-level-${row.level === 1 ? 1 : 2}`}>
-              <td className="c-pos"><span className="bxh-rank">{row.rank}</span></td>
+              <td className="c-pos"><span className="rank-pos"><span className="bxh-rank">{row.rank}</span>{hasMoves && <RankMove move={moves[row.username]} />}</span></td>
               <td className="c-name"><span className="bxh-person"><span className={avatarClassName("avatar small", row)} style={avatarStyle(row)}>{row.initials}</span><b>{row.name}</b></span></td>
             </tr>)}</tbody>
           </table>

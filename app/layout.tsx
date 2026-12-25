@@ -76,6 +76,7 @@ import "./checkin-levels.css";
 import "./venue.css";
 import "./session-results.css";
 import "./tools-head.css";
+import "./rank-moves.css";
 
 // Lets the fixed bars reach the screen edges; they pad themselves for the notch and home indicator.
 export const viewport: Viewport = { viewportFit: "cover" };

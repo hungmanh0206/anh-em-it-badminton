@@ -1,0 +1,105 @@
+/* Places moved since the week before, beside each rank on BXH tháng and BXH ELO (RankMove in app/page.tsx).
+   The slot has a fixed width, so a rank with "–" or no arrow sits in the same column as one with "↑2". */
+.rank-move:not(#_):not(#_) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+  width: 26px;
+  font: 800 11.5px/1 "JetBrains Mono", ui-monospace, monospace;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  text-indent: 0;
+  text-shadow: none;
+  background: none;
+  box-shadow: none;
+}
+
+.rank-move svg {
+  width: 10px;
+  height: 10px;
+  flex: none;
+}
+
+.rank-move.is-up:not(#_):not(#_) { color: #1e9a54 !important; }
+.rank-move.is-down:not(#_):not(#_) { color: #d43d35 !important; }
+.rank-move.is-same:not(#_):not(#_) { color: rgba(60, 50, 35, 0.4) !important; padding-left: 2px; }
+:root[data-theme="dark"] .rank-move.is-up:not(#_):not(#_) { color: #3fbf72 !important; }
+:root[data-theme="dark"] .rank-move.is-down:not(#_):not(#_) { color: #ec5b52 !important; }
+:root[data-theme="dark"] .rank-move.is-same:not(#_):not(#_) { color: rgba(255, 245, 230, 0.36) !important; }
+
+/* Desktop and iPad rows: the arrow hangs just right of the rank badge, and the member column starts a little
+   later (its header too) to make room, so no other column moves. */
+.rank-table.has-moves .rank-row > :first-child,
+.elo-list.has-moves .elo-row .elo-rank {
+  position: relative;
+  overflow: visible;
+}
+
+.rank-table.has-moves .rank-row > :first-child > .rank-move:not(#_):not(#_),
+.elo-list.has-moves .elo-row .elo-rank > .rank-move:not(#_):not(#_) {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 7px);
+  transform: translateY(-50%);
+}
+
+.rank-table.has-moves > .rank-row > .person:not(#_):not(#_):not(#_),
+.rank-table.has-moves > .rank-head > span:nth-child(2):not(#_):not(#_),
+.elo-list.has-moves > .elo-row > .elo-person:not(#_):not(#_):not(#_),
+.elo-list.has-moves > .elo-head > span:nth-child(2):not(#_):not(#_) {
+  padding-left: 34px;
+}
+
+/* Phones: the rank and its arrow side by side in the fixed column, which widens to hold both. */
+.rank-pos {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bxh-fixed.has-moves .c-pos:not(#_):not(#_) {
+  width: 66px;
+  min-width: 66px;
+}
+
+.bxh-fixed.has-moves .rank-move:not(#_):not(#_) {
+  width: 22px;
+  font-size: 10.5px;
+}
+
+.bxh-fixed.has-moves .rank-move svg {
+  width: 9px;
+  height: 9px;
+}
+
+@media (max-width: 480px) {
+  .elo-m .bxh-fixed.has-moves .c-pos:not(#_):not(#_) {
+    width: 56px;
+    min-width: 56px;
+  }
+
+  .elo-m .bxh-fixed.has-moves .rank-pos {
+    gap: 4px;
+  }
+
+  .elo-m .bxh-fixed.has-moves .rank-move:not(#_):not(#_) {
+    width: 20px;
+  }
+}
+
+@media (max-width: 360px) {
+  .bxh-fixed.has-moves .c-pos:not(#_):not(#_) {
+    width: 56px;
+    min-width: 56px;
+  }
+
+  .bxh-fixed.has-moves .rank-pos {
+    gap: 4px;
+  }
+
+  .bxh-fixed.has-moves .rank-move:not(#_):not(#_) {
+    width: 20px;
+  }
+}

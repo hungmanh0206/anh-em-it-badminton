@@ -400,17 +400,17 @@
   display: none;
 }
 
-@media (max-width: 360px) {
-  .elo-m .lv-word {
-    display: none;
-  }
-
-  .elo-m .lv-short {
-    display: inline;
-  }
+/* On phones the ELO table says L1 / L2 (in the Level's colour), so every column fits without scrolling. */
+.elo-m .lv-word {
+  display: none;
 }
 
-@media (max-width: 360px) {
+.elo-m .lv-short {
+  display: inline;
+}
+
+/* Phones up to 480px: tighter cells, so the ELO table shows every column without scrolling. */
+@media (max-width: 480px) {
   .elo-m .bxh-table th,
   .elo-m .bxh-table td {
     padding-inline: 3px;

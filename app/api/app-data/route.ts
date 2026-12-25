@@ -4,6 +4,7 @@ import { startRatingForProfile } from "@/lib/elo/start-rating";
 import { isMissingEloFeature } from "@/lib/elo/server";
 import { getCloudinaryConfig } from "@/lib/cloudinary";
 import { nextMonthStart } from "@/lib/match-result";
+import { eloRankMoves, monthRankMoves } from "@/lib/rank-moves";
 import { cardArtUrl, cardArtVersion } from "@/lib/member-avatar";
 import { ApiError, jsonError, requireUser } from "@/lib/supabase-admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -524,6 +525,27 @@ export async function GET(request: Request) {
       };
     });
 
+    // Places moved since the week before (the ranking before the latest session with scores), for the arrows
+    // beside each rank. ELO goes back through elo_history, so only when ELO is read from the database.
+    const allSessions = (formSessions || []) as EloSessionRow[];
+    const rankMoves = monthRankMoves({
+      rows: rankingRows,
+      sessions: allSessions,
+      month,
+      nextMonth: nextMonthStart(month),
+      members: new Map(activeProfileRows.flatMap((profile) => profile.id ? [[profile.id, { username: profile.username || "", name: profile.full_name || "" }] as const] : [])),
+    });
+    let eloMoves: Record<string, number> = {};
+    if (eloStatus.source === "database") {
+      const latestScored = [...allSessions].filter((session) => (session.matches || []).some(isScoredEloMatch)).sort((a, b) => b.session_date.localeCompare(a.session_date))[0];
+      const matchIds = (latestScored?.matches || []).filter(isScoredEloMatch).map((match) => match.id);
+      if (matchIds.length) {
+        const { data: history, error: historyReadError } = await admin.from("elo_history").select("member_id, match_id, elo_before").in("match_id", matchIds);
+        if (historyReadError) console.warn("Unable to read ELO history for rank moves", historyReadError.message);
+        else eloMoves = eloRankMoves({ rows: eloRows, sessions: allSessions, history: history || [] });
+      }
+    }
+
     const currentRows = selectedRows.length;
     const finalSessionCompleted = finalSession?.status === "completed";
     const closed = Boolean(nextMonthRows && nextMonthRows > 0);
@@ -548,6 +570,8 @@ export async function GET(request: Request) {
       cardArt,
       eloRows,
       eloStatus,
+      rankMoves,
+      eloMoves,
       formByUsername,
       rankingFormByUsername,
       historySessions,
