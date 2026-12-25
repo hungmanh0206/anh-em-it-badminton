@@ -31,9 +31,12 @@ const readScheduleScenarios = () => {
     const participantCount = Number(match[1]);
     const level1Count = Number(match[2]);
     const legacy = Boolean(match[4]);
+    // The schedules replaced on SCHEDULE_V2_FROM, kept for the sessions played with them.
+    const beforeV2 = match.index > scheduleSource.indexOf("const scheduleScenariosBeforeV2") && match.index < scheduleSource.indexOf("const legacyScheduleScenarios");
     const patterns = Function(`return ${match[3]}`)();
     scenarios.push({
-      id: `${legacy ? "legacy:" : ""}${participantCount === 5 ? "5-open" : `${participantCount}-${level1Count}L1-${participantCount - level1Count}L2`}`,
+      beforeV2,
+      id: `${legacy ? "legacy:" : beforeV2 ? "before-v2:" : ""}${participantCount === 5 ? "5-open" : `${participantCount}-${level1Count}L1-${participantCount - level1Count}L2`}`,
       participantCount,
       level1Count,
       legacy,
@@ -67,7 +70,7 @@ const bestKnownMaxStreak = new Map([
 const CURRENT_CASES = { 6: [0, 1, 2, 3, 4, 5, 6], 7: [1, 2, 3, 4, 5, 6], 8: [2, 3, 4, 5, 6], 9: [3, 4, 5, 6], 10: [4, 5, 6], 11: [5, 6], 12: [6] };
 
 test("current schedule library: one schedule per possible attendance, each a fair round", () => {
-  const current = readScheduleScenarios().filter((scenario) => !scenario.legacy && scenario.participantCount !== 5);
+  const current = readScheduleScenarios().filter((scenario) => !scenario.legacy && !scenario.beforeV2 && scenario.participantCount !== 5);
   const keys = current.map((scenario) => `${scenario.participantCount}-${scenario.level1Count}`).sort();
   const expected = Object.entries(CURRENT_CASES).flatMap(([count, level1Counts]) => level1Counts.map((level1) => `${count}-${level1}`)).sort();
   assert.deepEqual(keys, expected);
@@ -108,5 +111,22 @@ test("schedule library reorder limits back-to-back play where the fixed matches 
     assert.ok(after.maxStreak <= expectedMax, `${scenario.id}: max streak ${after.maxStreak}`);
     assert.ok(after.overTwoHits <= before.overTwoHits, `${scenario.id}: over-two hits increased`);
     assert.ok(after.transitionOverlap <= before.transitionOverlap, `${scenario.id}: consecutive-player overlap increased`);
+  }
+});
+test("current schedule library: no two players meet more than twice, unless they are the only two of their Level", () => {
+  // 6 people with 2 + 4 of a Level: two pairs meeting three times is the price of nobody playing three matches in a
+  // row (exhaustively checked: with every pair at most twice, someone always plays three in a row).
+  const allowedThree = new Map([["6-2L1-4L2", 2], ["6-4L1-2L2", 2]]);
+  for (const scenario of readScheduleScenarios().filter((item) => !item.legacy && !item.beforeV2)) {
+    const level1 = [...Array(scenario.level1Count).keys()].map((index) => 1 + index);
+    const level2 = [...Array(scenario.participantCount - scenario.level1Count).keys()].map((index) => 7 + index);
+    const onlyTwo = [level1, level2].filter((slots) => slots.length === 2).map((slots) => slots.join("-"));
+    const met = new Map();
+    for (const { teamA, teamB } of scenario.matches) for (const x of teamA) for (const y of teamB) {
+      const pair = `${Math.min(x, y)}-${Math.max(x, y)}`;
+      met.set(pair, (met.get(pair) ?? 0) + 1);
+    }
+    const over = [...met].filter(([pair, times]) => times > 2 && !onlyTwo.includes(pair));
+    assert.ok(over.length <= (allowedThree.get(scenario.id) ?? 0) && over.every(([, times]) => times === 3), `${scenario.id}: ${JSON.stringify(over)}`);
   }
 });
