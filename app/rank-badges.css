@@ -1,0 +1,62 @@
+/* Ranks on every ranking (BXH tháng, BXH ELO, desktop rows and phone tables): a plain number, no circle behind it,
+   and medals for the top three a little smaller. Numbers keep the width of their old badge, centred, so every rank
+   stays in one column. Loaded last, so it wins over the older ranking sheets. */
+.rank-row .rank-number:not(#_):not(#_):not(#_),
+.elo-row .elo-rank:not(#_):not(#_):not(#_),
+.bxh-table .bxh-rank:not(#_):not(#_):not(#_) {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800 !important;
+  letter-spacing: -0.01em;
+}
+
+.rank-row .rank-number:not(#_):not(#_):not(#_),
+.elo-row .elo-rank:not(#_):not(#_):not(#_) {
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 32px !important;
+  font-size: 16px !important;
+}
+
+.bxh-table .bxh-rank:not(#_):not(#_):not(#_) {
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+}
+
+/* Medals: 36px on desktop rows (was 44), 32px on iPad (was 36), 24px in phone tables (was 28). */
+.rank-table .rank-row.rank-columns.top-rank .medal:not(#_):not(#_):not(#_) {
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+}
+
+@media (max-width: 1023px) {
+  .rank-table .rank-row.rank-columns.top-rank .medal:not(#_):not(#_):not(#_) {
+    width: 32px !important;
+    min-width: 32px !important;
+    height: 32px !important;
+  }
+}
+
+.bxh-table .bxh-medal:not(#_):not(#_) {
+  width: 24px;
+  height: 24px;
+}
+
+@media (max-width: 360px) {
+  .elo-m .bxh-table .bxh-rank:not(#_):not(#_):not(#_) {
+    width: 20px;
+    height: 20px;
+    font-size: 13px;
+  }
+}
+
+/* The arrow measures from the middle of the rank, so it lines up whether the rank is a medal or a number. */
+.rank-table.has-moves .rank-row > :first-child > .rank-move:not(#_):not(#_):not(#_),
+.elo-list.has-moves .elo-row .elo-rank > .rank-move:not(#_):not(#_):not(#_) {
+  left: calc(50% + 22px);
+}

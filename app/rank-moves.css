@@ -49,7 +49,7 @@
 .rank-table.has-moves > .rank-head > span:nth-child(2):not(#_):not(#_),
 .elo-list.has-moves > .elo-row > .elo-person:not(#_):not(#_):not(#_),
 .elo-list.has-moves > .elo-head > span:nth-child(2):not(#_):not(#_) {
-  padding-left: 30px;
+  padding-left: 30px !important;
 }
 
 /* Phones: the rank and its arrow side by side in the fixed column, which widens to hold both. */
@@ -60,8 +60,8 @@
 }
 
 .bxh-fixed.has-moves .c-pos:not(#_):not(#_) {
-  width: 62px;
-  min-width: 62px;
+  width: 56px;
+  min-width: 56px;
 }
 
 .bxh-fixed.has-moves .rank-move:not(#_):not(#_) {
@@ -101,5 +101,45 @@
 
   .bxh-fixed.has-moves .rank-move:not(#_):not(#_) {
     width: 18px;
+  }
+}
+
+/* The smallest phones (320–340px): the rank column and its arrow as narrow as they go, cells a touch tighter. */
+@media (max-width: 340px) {
+  .bxh-fixed.has-moves .c-pos:not(#_):not(#_),
+  .elo-m .bxh-fixed.has-moves .c-pos:not(#_):not(#_) {
+    width: 44px;
+    min-width: 44px;
+  }
+
+  .bxh-fixed.has-moves .rank-pos:not(#_) {
+    gap: 2px;
+  }
+
+  .bxh-fixed.has-moves .rank-move:not(#_):not(#_):not(#_) {
+    width: 16px;
+    font-size: 9px;
+  }
+
+  .bxh-table th:not(#_),
+  .bxh-table td:not(#_) {
+    padding-inline: 3px;
+  }
+}
+
+@media (max-width: 340px) {
+  .elo-m .bxh-table th:not(#_):not(#_),
+  .elo-m .bxh-table td:not(#_):not(#_) {
+    padding-inline: 2px;
+  }
+
+  .elo-m .elo-m-value:not(#_) {
+    font-size: 10.5px;
+  }
+
+  .elo-m .bxh-person .avatar:not(#_):not(#_):not(#_) {
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
   }
 }

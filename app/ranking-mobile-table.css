@@ -320,8 +320,8 @@
   color: #eeaf80;
 }
 
-/* The narrowest phones: a little tighter. */
-@media (max-width: 360px) {
+/* Phones up to 430px: a little tighter, so the short view fits with the rank arrows. */
+@media (max-width: 430px) {
   .bxh-table th,
   .bxh-table td {
     padding-inline: 5px;
@@ -342,8 +342,17 @@
   }
 }
 
-/* The narrowest phones: the short view drops the Level chip and the form view shrinks the dots, so names fit. */
-@media (max-width: 360px) {
+/* Phones up to 400px: slightly smaller column titles, so the short view fits without scrolling. */
+@media (max-width: 400px) {
+  .bxh-table th {
+    font-size: 9px;
+    letter-spacing: 0.03em;
+  }
+}
+
+/* The narrowest phones (under 390px, the iPhone SE and mini included): the short view drops the Level chip and
+   the form view shrinks the dots, so names fit. */
+@media (max-width: 389px) {
   .bxh-table th,
   .bxh-table td {
     padding-inline: 4px;
