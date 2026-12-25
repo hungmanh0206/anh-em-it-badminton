@@ -71,3 +71,18 @@
 .bxh-band:not(#_):not(#_) {
   box-shadow: none;
 }
+
+/* Bản tin › Cuộc đua Level 1: the same plain number, still in its Level's colour (app/levels.css). */
+.news-rank:not(#_):not(#_):not(#_) {
+  background: none !important;
+  border-radius: 0;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .news-rank:not(#_):not(#_):not(#_) {
+    font-size: 14px;
+  }
+}

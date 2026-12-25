@@ -465,7 +465,13 @@ export async function GET(request: Request) {
     });
 
     const activeProfileRows = (activeProfiles || []) as SupabaseProfile[];
-    const { rows: eloRows, status: eloStatus } = await loadEloRanking(admin, eloRatingsRead, activeProfileRows, (formSessions || []) as EloSessionRow[]);
+    // ELO before the latest session with scores (for the rank arrows), read alongside the ELO ranking itself.
+    const latestScored = ((formSessions || []) as EloSessionRow[]).filter((session) => (session.matches || []).some(isScoredEloMatch)).sort((a, b) => b.session_date.localeCompare(a.session_date))[0];
+    const latestMatchIds = (latestScored?.matches || []).filter(isScoredEloMatch).map((match) => match.id);
+    const [{ rows: eloRows, status: eloStatus }, latestHistory] = await Promise.all([
+      loadEloRanking(admin, eloRatingsRead, activeProfileRows, (formSessions || []) as EloSessionRow[]),
+      latestMatchIds.length ? admin.from("elo_history").select("member_id, match_id, elo_before").in("match_id", latestMatchIds) : Promise.resolve(null),
+    ]);
     const formByUsername = buildFormByUsername((formSessions || []) as EloSessionRow[], activeProfileRows);
     // A past month's ranking shows the form its players ended that month with, not their latest matches.
     const rankingFormByUsername = month < currentMonthKey
@@ -536,14 +542,9 @@ export async function GET(request: Request) {
       members: new Map(activeProfileRows.flatMap((profile) => profile.id ? [[profile.id, { username: profile.username || "", name: profile.full_name || "" }] as const] : [])),
     });
     let eloMoves: Record<string, number> = {};
-    if (eloStatus.source === "database") {
-      const latestScored = [...allSessions].filter((session) => (session.matches || []).some(isScoredEloMatch)).sort((a, b) => b.session_date.localeCompare(a.session_date))[0];
-      const matchIds = (latestScored?.matches || []).filter(isScoredEloMatch).map((match) => match.id);
-      if (matchIds.length) {
-        const { data: history, error: historyReadError } = await admin.from("elo_history").select("member_id, match_id, elo_before").in("match_id", matchIds);
-        if (historyReadError) console.warn("Unable to read ELO history for rank moves", historyReadError.message);
-        else eloMoves = eloRankMoves({ rows: eloRows, sessions: allSessions, history: history || [] });
-      }
+    if (eloStatus.source === "database" && latestHistory) {
+      if (latestHistory.error) console.warn("Unable to read ELO history for rank moves", latestHistory.error.message);
+      else eloMoves = eloRankMoves({ rows: eloRows, sessions: allSessions, history: latestHistory.data || [] });
     }
 
     const currentRows = selectedRows.length;
