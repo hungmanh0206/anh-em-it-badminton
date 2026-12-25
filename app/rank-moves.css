@@ -5,8 +5,8 @@
   flex: none;
   align-items: center;
   gap: 1px;
-  width: 26px;
-  font: 800 11.5px/1 "JetBrains Mono", ui-monospace, monospace;
+  width: 22px;
+  font: 800 10px/1 "JetBrains Mono", ui-monospace, monospace;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   text-align: left;
@@ -17,8 +17,8 @@
 }
 
 .rank-move svg {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   flex: none;
 }
 
@@ -41,7 +41,7 @@
 .elo-list.has-moves .elo-row .elo-rank > .rank-move:not(#_):not(#_) {
   position: absolute;
   top: 50%;
-  left: calc(100% + 7px);
+  left: calc(100% + 6px);
   transform: translateY(-50%);
 }
 
@@ -49,7 +49,7 @@
 .rank-table.has-moves > .rank-head > span:nth-child(2):not(#_):not(#_),
 .elo-list.has-moves > .elo-row > .elo-person:not(#_):not(#_):not(#_),
 .elo-list.has-moves > .elo-head > span:nth-child(2):not(#_):not(#_) {
-  padding-left: 34px;
+  padding-left: 30px;
 }
 
 /* Phones: the rank and its arrow side by side in the fixed column, which widens to hold both. */
@@ -60,24 +60,24 @@
 }
 
 .bxh-fixed.has-moves .c-pos:not(#_):not(#_) {
-  width: 66px;
-  min-width: 66px;
+  width: 62px;
+  min-width: 62px;
 }
 
 .bxh-fixed.has-moves .rank-move:not(#_):not(#_) {
-  width: 22px;
-  font-size: 10.5px;
+  width: 19px;
+  font-size: 9.5px;
 }
 
 .bxh-fixed.has-moves .rank-move svg {
-  width: 9px;
-  height: 9px;
+  width: 7.5px;
+  height: 7.5px;
 }
 
 @media (max-width: 480px) {
   .elo-m .bxh-fixed.has-moves .c-pos:not(#_):not(#_) {
-    width: 56px;
-    min-width: 56px;
+    width: 52px;
+    min-width: 52px;
   }
 
   .elo-m .bxh-fixed.has-moves .rank-pos {
@@ -85,14 +85,14 @@
   }
 
   .elo-m .bxh-fixed.has-moves .rank-move:not(#_):not(#_) {
-    width: 20px;
+    width: 18px;
   }
 }
 
 @media (max-width: 360px) {
   .bxh-fixed.has-moves .c-pos:not(#_):not(#_) {
-    width: 56px;
-    min-width: 56px;
+    width: 52px;
+    min-width: 52px;
   }
 
   .bxh-fixed.has-moves .rank-pos {
@@ -100,6 +100,6 @@
   }
 
   .bxh-fixed.has-moves .rank-move:not(#_):not(#_) {
-    width: 20px;
+    width: 18px;
   }
 }
