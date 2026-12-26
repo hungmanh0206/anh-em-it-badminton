@@ -28,6 +28,17 @@
   .lg-side:not(#_) {
     border-radius: calc(18px + var(--radius-control));
   }
+
+  .member-cards > .member-card-tile:not(#_):not(#_) {
+    border-radius: var(--radius-control);
+  }
+}
+
+/* The member form's sections are 18px in on phones and small tablets. */
+@media (max-width: 640px) {
+  .mq .panel.mq-card:not(#_):not(#_) {
+    border-radius: calc(18px + var(--radius-control)) !important;
+  }
 }
 
 /* Dialogs: the answer buttons sit 14px from the dialog's sides and bottom, as in the system dialogs. */

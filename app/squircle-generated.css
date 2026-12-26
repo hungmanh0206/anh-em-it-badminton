@@ -2132,6 +2132,11 @@
             corner-shape: squircle
         }
     }
+    @media (max-width: 560px) {
+        .result-entry-panel .match-result-row.match-open-row::after {
+            corner-shape: inherit
+        }
+    }
     .match-open-row .team-pair > i:not(#_):not(#_):not(#_) {
         corner-shape: round
     }
@@ -2448,7 +2453,6 @@
         corner-shape: squircle
     }
     .ask-side {
-        border-radius: 21px;
         corner-shape: squircle
     }
     .ask-new:not(#_):not(#_) {
@@ -2604,11 +2608,9 @@
         corner-shape: squircle !important
     }
     .mq-tile {
-        border-radius: 21px;
         corner-shape: squircle
     }
     .mq-prev {
-        border-radius: 18px;
         corner-shape: squircle
     }
     .mq-prev-ava {
@@ -2637,6 +2639,9 @@
         corner-shape: squircle
     }
     @media (max-width: 640px) {
+        .mq-tile {
+            corner-shape: squircle
+        }
         .mq-confirm {
             border-radius: 26px;
             corner-shape: squircle
@@ -2838,6 +2843,14 @@
         }
         .lg-side:not(#_) {
             corner-shape: squircle
+        }
+        .member-cards > .member-card-tile:not(#_):not(#_) {
+            corner-shape: squircle
+        }
+    }
+    @media (max-width: 640px) {
+        .mq .panel.mq-card:not(#_):not(#_) {
+            corner-shape: squircle !important
         }
     }
     :is(.checkin-modal, .confirm-modal):not(#_):not(#_) {

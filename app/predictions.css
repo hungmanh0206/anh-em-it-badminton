@@ -78,6 +78,11 @@
   opacity: 1;
 }
 
+/* On a played match's strip the chevron is white at full strength, like the number above it. */
+.match-open-row:is(.result-a-wins, .result-b-wins) .match-expand:not(#_):not(#_):not(#_) {
+  opacity: 1;
+}
+
 .match-expand svg {
   width: 16px;
   height: 16px;
@@ -303,6 +308,8 @@
     width: 20px !important;
     min-width: 20px !important;
     margin: 0 !important;
+    /* All 20px for the digits: "22" needs 16.5px. */
+    padding: 0 !important;
   }
 
   .result-entry-panel .match-open-row > .match-result-meta:not(#_):not(#_):not(#_) {

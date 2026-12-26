@@ -886,15 +886,67 @@
     color: #ffd66b;
   }
 
-  /* On a played match the strip sits on the winner's colour: a white number reads on green and red alike. */
+  /* On a played match the strip sits on the winner's colour, deep enough that a white number reads on green and red
+     alike (at least 4.5:1). */
   .result-entry-panel .match-result-row.match-open-row:is(.result-a-wins, .result-b-wins):not(#_):not(#_) {
-    --strip-bg: rgba(0, 0, 0, 0.1);
+    --strip-bg: rgba(0, 0, 0, 0.3);
     --strip-line: rgba(255, 255, 255, 0.16);
   }
 
   .match-open-row:is(.result-a-wins, .result-b-wins) .match-result-meta:not(#_):not(#_):not(#_) {
     color: #fff;
   }
+}
+
+/* Phones: the same number strip down the left edge as on iPad and desktop (the slim number column plus the row's
+   4px padding), so a played match reads the same everywhere: white number and chevron on the deepened colour. */
+@media (max-width: 560px) {
+  .result-entry-panel .match-result-row.match-open-row:not(#_):not(#_) {
+    --strip-bg: rgba(255, 183, 0, 0.07);
+    --strip-line: rgba(138, 101, 6, 0.12);
+    position: relative;
+    isolation: isolate;
+  }
+
+  :root[data-theme="dark"] .result-entry-panel .match-result-row.match-open-row:not(#_):not(#_) {
+    --strip-bg: rgba(0, 0, 0, 0.16);
+    --strip-line: rgba(255, 220, 116, 0.1);
+  }
+
+  .result-entry-panel .match-result-row.match-open-row:is(.result-a-wins, .result-b-wins):not(#_):not(#_) {
+    --strip-bg: rgba(0, 0, 0, 0.3);
+    --strip-line: rgba(255, 255, 255, 0.16);
+  }
+
+  .result-entry-panel .match-result-row.match-open-row::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    left: -1px;
+    z-index: -1;
+    width: 29px;
+    border-right: 1px solid var(--strip-line);
+    border-radius: inherit;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    background: var(--strip-bg);
+    pointer-events: none;
+  }
+
+  .match-open-row:is(.result-a-wins, .result-b-wins) .match-result-meta:not(#_):not(#_):not(#_) {
+    color: #fff;
+  }
+
+  .match-open-row .match-result-meta b:not(#_):not(#_):not(#_) {
+    font-size: 15px;
+    font-weight: 800;
+  }
+}
+
+/* Dark theme too: the played strip's chevron is white like its number, not the unplayed row's gold. */
+:root[data-theme="dark"] .match-open-row:is(.result-a-wins, .result-b-wins) .match-result-meta:not(#_):not(#_):not(#_) {
+  color: #fff;
 }
 
 @media (min-width: 561px) and (max-width: 780px) {
@@ -955,18 +1007,5 @@
 
   .match-open-row .slot-token.has-avatar:not(#_):not(#_):not(#_) {
     max-width: 100%;
-  }
-}
-
-/* Phones: the match number sits over the middle of the row, where a played match's green and red fade to white,
-   so it keeps its gold there instead of turning white like the strip's number on larger screens. */
-@media (max-width: 560px) {
-  .match-open-row:is(.result-a-wins, .result-b-wins) .match-result-meta b:not(#_):not(#_):not(#_) {
-    color: #8a6506 !important;
-    text-shadow: none;
-  }
-
-  :root[data-theme="dark"] .match-open-row:is(.result-a-wins, .result-b-wins) .match-result-meta b:not(#_):not(#_):not(#_) {
-    color: #ffd66b !important;
   }
 }

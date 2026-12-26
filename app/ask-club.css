@@ -132,7 +132,8 @@
   gap: var(--card-gap);
   min-height: 0;
   padding: 12px;
-  border-radius: 16px;
+  /* Concentric with the buttons inside, 12px in. */
+  border-radius: calc(12px + var(--radius-control));
   background: var(--ask-side);
 }
 

@@ -102,7 +102,8 @@
   column-gap: 16px;
   row-gap: 10px;
   padding: 14px;
-  border-radius: 16px;
+  /* Concentric with the preview inside, 14px in (10px on phones, below). */
+  border-radius: calc(14px + var(--radius-control));
   background: var(--mq-ro);
 }
 .mq-prev {
@@ -112,7 +113,7 @@
   width: 112px;
   height: 132px;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--radius-control);
   background: var(--mq-field);
   box-shadow: var(--mq-field-lift);
 }
@@ -205,7 +206,7 @@
   .mq-pass .password-field input:not(#_):not(#_):not(#_),
   .mq .mq-select:not(#_):not(#_):not(#_) { height: 44px; min-height: 44px; }
   .mq-media { gap: 10px; }
-  .mq-tile { grid-template-columns: 1fr; grid-template-rows: auto; justify-items: center; row-gap: 8px; padding: 10px; text-align: center; }
+  .mq-tile { grid-template-columns: 1fr; grid-template-rows: auto; justify-items: center; row-gap: 8px; padding: 10px; border-radius: calc(10px + var(--radius-control)); text-align: center; }
   .mq-prev { grid-row: auto; width: 100%; height: 120px; }
   .mq-prev-ava, .mq-prev .mq-empty-ava { width: 72px; height: 72px; }
   .mq-tile-text { align-self: auto; }
