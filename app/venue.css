@@ -41,7 +41,8 @@
   min-height: 92px;
   padding: var(--card-gap) var(--card-gap) var(--card-gap) var(--block-gap);
   overflow: hidden;
-  border-radius: 14px;
+  /* Concentric with its 12px buttons, which sit one card gap in from its right side. */
+  border-radius: calc(var(--card-gap) + var(--radius-control));
   background: var(--glass-card);
   color: var(--bar-text);
   text-align: left;
@@ -352,6 +353,7 @@ a.venue-address.is-link svg {
   .home-top .venue-card {
     min-height: 80px;
     padding: 12px 12px 12px var(--block-gap);
+    border-radius: calc(12px + var(--radius-control));
   }
 
   .home-top .venue-card .venue-text {

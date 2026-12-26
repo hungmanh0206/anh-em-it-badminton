@@ -534,6 +534,11 @@
     --page-gutter: 14px;
   }
 
+  /* Four tabs (Bảng XH · ELO · Thống kê · Bảng vàng) fit a 360px-wide phone with the marker 4px from both ends. */
+  .page-tabs button {
+    padding-inline: 11px;
+  }
+
   .topbar-row {
     height: 58px;
     padding-inline: 9px;

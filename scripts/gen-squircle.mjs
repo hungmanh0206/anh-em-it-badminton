@@ -1,0 +1,90 @@
+// Generates app/squircle-generated.css: Apple-style continuous corners (corner-shape: squircle) for every
+// rounded corner in the stylesheets, under the same selector and media query, only in browsers that
+// support corner-shape. Browsers without it keep the plain circular corners. Run after changing radii:
+//   node scripts/gen-squircle.mjs
+//
+// A squircle of the same radius looks tighter than a circular arc, so radii are scaled by SCALE to keep
+// the same visual size. Circles and capsules (50%, 999px, half the element's size) stay circular: a
+// squircle capsule is not what Apple draws either.
+import { readFileSync, writeFileSync } from "node:fs";
+import postcss from "postcss";
+
+const SCALE = 1.3;
+const OUT = "squircle-generated.css";
+// Elements that are (nearly) capsules by a pixel radius close to half their size, found by measuring the
+// running app: a script cannot know an element's size from one rule. Matched as a class in the selector.
+const ROUND_SELECTORS = [".title-date", ".ci-status"];
+
+const CORNERS = {
+  "border-radius": "corner-shape",
+  "border-top-left-radius": "corner-top-left-shape",
+  "border-top-right-radius": "corner-top-right-shape",
+  "border-bottom-right-radius": "corner-bottom-right-shape",
+  "border-bottom-left-radius": "corner-bottom-left-shape",
+};
+
+const px = (token) => /^-?[\d.]+(px)?$/.test(token) ? Number.parseFloat(token) : null;
+const roundSelector = (selector) => ROUND_SELECTORS.some((round) => new RegExp(`${round.replace(".", "\\.")}(?![\\w-])`).test(selector));
+
+// Returns { shape, radius } for one declaration value, or null when the corner is square.
+function convert(value, selectors, rule) {
+  const text = value.trim();
+  if (/^(inherit|unset|initial|revert|revert-layer)$/.test(text)) return { shape: text === "inherit" ? "inherit" : "round" };
+  if (/%/.test(text) || /\/\s*2\s*\)/.test(text)) return { shape: "round" };
+  // Concentric radii built on --radius-* tokens: the tokens themselves grow with SCALE (app/concentric.css).
+  if (/var\(--radius-/.test(text)) return { shape: "squircle" };
+  if (/^calc\(/.test(text)) return { shape: "squircle", radius: `calc(${text} * ${SCALE})` };
+  if (/^var\(/.test(text)) return { shape: "squircle", radius: `calc(${text} * ${SCALE})` };
+  const tokens = text.split(/\s+/).filter((token) => token !== "/");
+  const numbers = tokens.map(px);
+  if (numbers.some((number) => number === null)) return { shape: "round" };
+  if (numbers.every((number) => number === 0)) return null;
+  if (numbers.some((number) => number >= 99)) return { shape: "round" };
+  // Half of a size written in the same rule: a circle or capsule.
+  const sizes = rule.nodes.filter((node) => node.type === "decl" && /^(width|height|inline-size|block-size)$/.test(node.prop)).map((node) => px(node.value.replace(/\s*!important/, ""))).filter((size) => size);
+  if (sizes.length && Math.max(...numbers) * 2 >= Math.min(...sizes) - 1) return { shape: "round" };
+  if (selectors.every(roundSelector)) return { shape: "round" };
+  const scaled = text.replace(/-?[\d.]+(px)?/g, (token) => { const number = Number.parseFloat(token); return number ? `${Math.round(number * SCALE)}px` : token; });
+  return { shape: "squircle", radius: scaled };
+}
+
+const layout = readFileSync("app/layout.tsx", "utf8");
+const imported = [...layout.matchAll(/import "\.\/([\w-]+\.css)";/g)].map((match) => match[1]).filter((file) => file !== OUT);
+const files = ["combined-schedule.css", ...imported];
+
+const supports = postcss.atRule({ name: "supports", params: "(corner-shape: squircle)" });
+let count = 0;
+for (const file of files) {
+  const source = postcss.parse(readFileSync(`app/${file}`, "utf8"));
+  const copy = (container, target) => {
+    for (const node of container.nodes ?? []) {
+      if (node.type === "atrule" && /keyframes|font-face|import/.test(node.name)) continue;
+      if (node.type === "atrule") {
+        const inner = postcss.atRule({ name: node.name, params: node.params });
+        copy(node, inner);
+        if (inner.nodes?.length) target.append(inner);
+        continue;
+      }
+      if (node.type !== "rule") continue;
+      const decls = [];
+      for (const decl of node.nodes ?? []) {
+        if (decl.type !== "decl" || !CORNERS[decl.prop]) continue;
+        const result = convert(decl.value, node.selectors, node);
+        if (!result) continue;
+        if (result.radius) decls.push(postcss.decl({ prop: decl.prop, value: result.radius, important: decl.important }));
+        decls.push(postcss.decl({ prop: CORNERS[decl.prop], value: result.shape, important: decl.important }));
+        count += 1;
+      }
+      if (!decls.length) continue;
+      const rule = postcss.rule({ selectors: node.selectors });
+      decls.forEach((decl) => rule.append(decl));
+      target.append(rule);
+    }
+  };
+  copy(source, supports);
+}
+const out = postcss.root();
+out.append(supports);
+const text = `/* Generated by scripts/gen-squircle.mjs. Do not edit: run the script after changing border radii. */\n${out.toString()}\n`;
+writeFileSync(`app/${OUT}`, text);
+console.log(`${files.length} files, ${count} corners, ${Math.round(text.length / 1024)} KB`);

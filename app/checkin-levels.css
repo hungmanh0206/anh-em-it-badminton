@@ -146,6 +146,8 @@
 .ci-me.is-ask {
   display: block;
   padding: 12px;
+  /* Concentric with the two answer buttons, 12px in. */
+  border-radius: calc(12px + var(--radius-control));
   color: var(--bar-text);
 }
 
@@ -194,7 +196,8 @@
 .ci-col {
   min-width: 0;
   padding: 10px var(--card-gap) var(--card-gap);
-  border-radius: 12px;
+  /* Concentric with its name rows, one card gap in. */
+  border-radius: calc(var(--card-gap) + var(--radius-row));
 }
 
 .ci-col.lv-1 {

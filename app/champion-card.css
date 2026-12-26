@@ -16,7 +16,7 @@
   isolation: isolate;
   display: grid;
   min-height: 210px;
-  border-radius: 22px;
+  border-radius: 28px;
   color: var(--cc-ink);
 }
 
@@ -108,7 +108,7 @@
   z-index: 1;
   width: 38%;
   overflow: hidden;
-  border-radius: 0 0 22px 0;
+  border-radius: 0 0 28px 0;
   pointer-events: none;
 }
 
@@ -440,7 +440,8 @@
 @media (max-width: 560px) {
   .champion-card {
     min-height: 0;
-    border-radius: 18px;
+    /* Concentric with the stat tiles, 16px in. */
+    border-radius: calc(16px + var(--radius-control));
   }
 
   .champion-card-main {
@@ -500,7 +501,7 @@
   .cc-figure {
     top: 8px;
     width: 40%;
-    border-radius: 0 0 18px 0;
+    border-bottom-right-radius: calc(16px + var(--radius-control));
   }
 }
 
