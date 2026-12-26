@@ -691,7 +691,8 @@
   font-size: 16px;
   font-weight: 800;
   line-height: 1.2;
-  text-overflow: ellipsis;
+  /* No "…": a long name is set smaller to fit whole (useFitNames in app/page.tsx). */
+  text-overflow: clip;
 }
 
 @media (max-width: 1023px) {

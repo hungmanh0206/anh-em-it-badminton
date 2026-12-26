@@ -2093,6 +2093,39 @@ function RowDetails({ open, ...props }: { open: boolean } & MatchDetailsProps) {
 type MatchDetailsProps = Omit<Parameters<typeof MatchDetails>[0], "ref">;
 
 // One row of Lịch thi đấu. It keeps its own open/closed state, so opening it redraws this row only, not the whole list.
+// Player names in the match rows are never cut short: a name wider than its cell gets a smaller font, just enough to
+// fit whole (not below 8px). Measured again whenever the list changes size or its names change.
+function useFitNames<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    const list = ref.current;
+    if (!list) return;
+    const fit = () => {
+      for (const label of list.querySelectorAll<HTMLElement>(".slot-label")) {
+        const parts = [...label.children] as HTMLElement[];
+        const name = label.querySelector<HTMLElement>("small");
+        if (!name) continue;
+        parts.forEach((part) => part.style.removeProperty("font-size"));
+        if (name.scrollWidth <= name.clientWidth + 0.5) continue;
+        const base = parseFloat(getComputedStyle(name).fontSize);
+        let size = Math.max(8, Math.floor(base * (name.clientWidth / name.scrollWidth) * 10) / 10);
+        parts.forEach((part) => part.style.setProperty("font-size", `${size}px`));
+        while (size > 8 && name.scrollWidth > name.clientWidth + 0.5) {
+          size = Math.max(8, size - 0.5);
+          parts.forEach((part) => part.style.setProperty("font-size", `${size}px`));
+        }
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(list);
+    const changes = new MutationObserver(fit);
+    changes.observe(list, { childList: true, subtree: true, characterData: true });
+    void document.fonts?.ready.then(fit);
+    return () => { observer.disconnect(); changes.disconnect(); };
+  }, []);
+  return ref;
+}
 function MatchRow({ index, className, label, onOpenMatch, details, children }: { index: number; className: string; label: string; onOpenMatch: (index: number) => void; details: MatchDetailsProps; children: ReactNode }) {
   const [expanded, setExpanded] = useState(false);
   usePrefetchInsight(details);
@@ -2267,6 +2300,7 @@ function Results({ eloByName, header, monthClosed, scenario, onEditingChange, ma
   const [saving, setSaving] = useState<number | null>(null);
   const { toast, showToast, dismissToast } = useToast();
   const [clearing, setClearing] = useState<number | null>(null);
+  const fitNamesRef = useFitNames<HTMLDivElement>();
   // While an admin has a match open, a refresh from the server leaves that match alone.
   useEffect(() => {
     onEditingChange(canManageScores && openMatch !== null ? [openMatch] : []);
@@ -2342,7 +2376,7 @@ function Results({ eloByName, header, monthClosed, scenario, onEditingChange, ma
   return <section className="panel result-entry-panel combined-match-panel">{header}
     <div className="panel-head"><div><h2>Lịch thi đấu</h2><SchedulePick scenario={scenario} />{monthClosed && <p className="match-closed-line" role="status"><span className="ranking-closed-note" title="Tháng đã chốt BXH nên không thể nhập, sửa hay xóa tỉ số.">Đã chốt BXH {monthClosed.replace(/^Tháng (\d+), \d+$/, "tháng $1")} · chỉ xem tỉ số</span></p>}</div><span className="count-pill match-count-pill"><b>{confirmedCount}</b><small>/{matches.length} trận</small></span></div>
     {lineupReady && sessionId && <SessionPreviewCard key={`${sessionId}-${JSON.stringify(lineup)}`} sessionId={sessionId} lineup={lineup as { a: [string, string]; b: [string, string] }[]} />}
-    <div className="result-list">{matches.map((match, i) => {
+    <div className="result-list" ref={fitNamesRef}>{matches.map((match, i) => {
       const confirmed = Boolean(confirmedMatches[i]);
       const [scoreAText, scoreBText] = savedScore(i);
       const hasResultColor = confirmed && isScoreText(scoreAText) && isScoreText(scoreBText) && Number(scoreAText) !== Number(scoreBText);
