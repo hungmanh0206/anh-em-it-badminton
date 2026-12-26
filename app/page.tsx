@@ -2556,21 +2556,6 @@ function fillRoundRect(ctx: CanvasRenderingContext2D, x: number, y: number, widt
   ctx.closePath();
   ctx.fill();
 }
-function strokeRoundRect(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number) {
-  const r = Math.min(radius, width / 2, height / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + width - r, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-  ctx.lineTo(x + width, y + height - r);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  ctx.lineTo(x + r, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-  ctx.stroke();
-}
 const rankingMonthForFile = (label: string) => {
   const date = monthDateFromLabel(label);
   if (!date) return { display: label, file: label.replace(/[\\/:*?"<>|]/g, "-") };
@@ -2597,20 +2582,20 @@ const imagePalette = () => (document.documentElement.dataset.theme === "dark" ? 
   page: ["#241d13", "#18150f", "#120f0b"], glow: "255, 170, 0", glowAlpha: 0.22,
   eyebrow: "#ffc83d", title: "#fffaf0", card: "#24211b", cardShadow: "rgba(0, 0, 0, 0.4)", head: "#2d2920",
   line: "rgba(255, 255, 255, 0.08)", headText: "rgba(255, 250, 240, 0.68)", footer: "rgba(255, 250, 240, 0.58)",
-  circle: "#2f2a21", circleLine: "rgba(255, 255, 255, 0.14)", pillBack: "rgba(255, 200, 61, 0.14)", pillLine: "rgba(255, 200, 61, 0.45)", pillText: "#ffc83d",
   cell: "#e6e0d4", positive: "#62dfa6", negative: "#ff978c", elo: "#ddd3bc", emptySlot: "rgba(255, 255, 255, 0.24)",
   avatarShadow: "rgba(0, 0, 0, 0.4)", blankBack: "#3a352b", blankShape: "#8a8274", tintAlpha: 0.2,
-  podium: [{ tint: "255, 183, 0", edge: "#ffb700", points: "#ffc83d" }, { tint: "150, 165, 190", edge: "#a3adbd", points: "#cdd6e4" }, { tint: "206, 126, 68", edge: "#cd8a52", points: "#eeaf80" }],
-  levels: [{ tint: "167, 139, 250", edge: "#a78bfa", points: "#c4b5fd" }, { tint: "96, 165, 250", edge: "#60a5fa", points: "#93c5fd" }],
+  podium: [{ tint: "255, 183, 0", points: "#ffc83d" }, { tint: "150, 165, 190", points: "#cdd6e4" }, { tint: "206, 126, 68", points: "#eeaf80" }],
+  levels: [{ tint: "167, 139, 250", points: "#c4b5fd" }, { tint: "96, 165, 250", points: "#93c5fd" }],
+  levelChips: [{ back: "rgba(167, 139, 250, 0.22)", ink: "#c4b5fd" }, { back: "rgba(96, 165, 250, 0.2)", ink: "#93c5fd" }],
 } : {
   page: ["#fffdf8", "#faf8f3", "#f7f3ea"], glow: "255, 183, 0", glowAlpha: 0.14,
   eyebrow: "#b67500", title: "#17140f", card: "#ffffff", cardShadow: "rgba(35, 28, 18, 0.06)", head: "#faf7f0",
   line: "rgba(30, 25, 18, 0.08)", headText: "rgba(74, 62, 44, 0.62)", footer: "rgba(61, 53, 40, 0.55)",
-  circle: "#fffaf0", circleLine: "rgba(43, 34, 22, 0.1)", pillBack: "rgba(255, 250, 236, 0.94)", pillLine: "rgba(255, 183, 0, 0.42)", pillText: "#b67500",
   cell: "#3d3528", positive: "#1f8a5b", negative: "#c2413b", elo: "#6b5a3a", emptySlot: "rgba(61, 53, 40, 0.22)",
   avatarShadow: "rgba(35, 28, 18, 0.12)", blankBack: "#ece7dd", blankShape: "#a79f92", tintAlpha: 0.13,
-  podium: [{ tint: "255, 183, 0", edge: "#ffb700", points: "#b87900" }, { tint: "126, 138, 160", edge: "#a3adbd", points: "#5d6878" }, { tint: "196, 116, 58", edge: "#cd8a52", points: "#a85a24" }],
-  levels: [{ tint: "124, 58, 237", edge: "#8b5cf6", points: "#7c3aed" }, { tint: "37, 99, 235", edge: "#3b82f6", points: "#2563eb" }],
+  podium: [{ tint: "255, 183, 0", points: "#b87900" }, { tint: "126, 138, 160", points: "#5d6878" }, { tint: "196, 116, 58", points: "#a85a24" }],
+  levels: [{ tint: "124, 58, 237", points: "#7c3aed" }, { tint: "37, 99, 235", points: "#2563eb" }],
+  levelChips: [{ back: "rgba(124, 58, 237, 0.13)", ink: "#7c3aed" }, { back: "rgba(37, 99, 235, 0.12)", ink: "#2563eb" }],
 });
 type ImagePalette = ReturnType<typeof imagePalette>;
 async function loadImageFonts() {
@@ -2678,29 +2663,20 @@ function drawImageRow(ctx: CanvasRenderingContext2D, x: number, w: number, y: nu
     tint.addColorStop(1, `rgba(${top.tint}, 0.02)`);
     ctx.fillStyle = tint;
     ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = top.edge;
-    ctx.fillRect(x + 1, y, 3, h);
   }
   if (divider) {
     ctx.fillStyle = palette.line;
     ctx.fillRect(x, y + h - 1, w, 1);
   }
 }
-// Medal for the podium, numbered circle otherwise.
+// As in the app (app/rank-badges.css): a 36px medal for the podium, otherwise the plain number, no circle behind it.
 function drawImageRank(ctx: CanvasRenderingContext2D, medal: HTMLImageElement | null, rank: number, x: number, mid: number, palette: ImagePalette, ink?: string) {
   if (medal) {
-    ctx.drawImage(medal, x - 22, mid - 22, 44, 44);
+    ctx.drawImage(medal, x - 18, mid - 18, 36, 36);
     return;
   }
-  ctx.fillStyle = palette.circle;
-  ctx.beginPath();
-  ctx.arc(x, mid, 17, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = palette.circleLine;
-  ctx.lineWidth = 1;
-  ctx.stroke();
   ctx.fillStyle = ink ?? palette.title;
-  ctx.font = `800 14px ${bodyFont}`;
+  ctx.font = `800 16px ${bodyFont}`;
   ctx.textAlign = "center";
   ctx.fillText(String(rank), x, mid + 0.5);
 }
@@ -2734,15 +2710,15 @@ function drawImageMember(ctx: CanvasRenderingContext2D, avatar: HTMLImageElement
   ctx.fillText(name, nameX, mid + 0.5);
   const nameWidth = ctx.measureText(name).width;
   ctx.letterSpacing = "0px";
-  const pillLabel = `L${level}`;
-  ctx.font = `800 8px ${bodyFont}`;
-  const pillW = ctx.measureText(pillLabel).width + 12;
+  // The Level chip in its Level's colour, as in the app (app/levels.css): L1 purple, L2 blue, no outline.
+  const pillLabel = `L${level === 1 ? 1 : 2}`;
+  const chip = palette.levelChips[level === 1 ? 0 : 1];
+  ctx.font = `900 8px ${bodyFont}`;
+  const pillW = ctx.measureText(pillLabel).width + 14;
   const pillX = nameX + nameWidth + 10;
-  ctx.fillStyle = palette.pillBack;
+  ctx.fillStyle = chip.back;
   fillRoundRect(ctx, pillX, mid - 9, pillW, 18, 9);
-  ctx.strokeStyle = palette.pillLine;
-  strokeRoundRect(ctx, pillX + 0.5, mid - 8.5, pillW - 1, 17, 8.5);
-  ctx.fillStyle = palette.pillText;
+  ctx.fillStyle = chip.ink;
   ctx.textAlign = "center";
   ctx.fillText(pillLabel, pillX + pillW / 2, mid + 0.5);
 }

@@ -60,36 +60,52 @@
   opacity: 0.45;
 }
 
-.photo-preview-status {
+/* The upload state: one round icon in the corner. Turning while uploading and saving, a green tick when saved, a red
+   cross on failure. */
+.photo-preview-tile .photo-preview-status {
   position: absolute;
   left: 6px;
   bottom: 6px;
-  padding: 3px 7px;
-  border-radius: 999px;
-  background: rgba(20, 16, 10, 0.62);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(20, 16, 10, 0.55);
+  color: #fff; /* over .photo-dropzone span */
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
 
+.photo-preview-tile .photo-preview-status svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: #fff; /* white in both themes, whatever colour the drop zone gives its text */
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .photo-preview-tile.is-done .photo-preview-status {
-  background: rgba(24, 128, 80, 0.85);
+  background: #1f9d5c;
 }
 
 .photo-preview-tile.is-error .photo-preview-status {
-  background: rgba(190, 52, 46, 0.88);
+  background: #d23c35;
 }
 
-.photo-preview-bar {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 3px;
-  background: #ffb700;
-  transition: width 200ms ease;
+.photo-upload-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2.5px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: photoPreviewSpin 0.8s linear infinite;
+}
+
+@keyframes photoPreviewSpin {
+  to { transform: rotate(360deg); }
 }
 
 .photo-preview-remove:not(#_):not(#_):not(#_) {

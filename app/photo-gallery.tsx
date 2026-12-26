@@ -189,14 +189,16 @@ export function PhotoGallery() {
       title="Kho ảnh Anh Em IT"
       description="Những khoảnh khắc đáng nhớ của anh em qua các buổi chơi, giải đấu và sự kiện của CLB."
       statsLabel="Tổng quan kho ảnh"
-      stats={[{ label: "Tổng ảnh", value: allCount }]}
+      // Nothing counted yet while the first page loads: a dash, not a 0 that jumps to the real number.
+      stats={[{ label: "Tổng ảnh", value: state === "loading" ? "–" : allCount }]}
     />
 
     <section className="panel photo-panel" ref={panel}>
     {/* Title, tools and the main button share one row where there is room (app/tools-head.css, as on Thành viên). */}
     <div className="panel-head photo-panel-head tools-head">
       <h2>Những khoảnh khắc cùng anh em</h2>
-      {(allCount > 0 || query || canManage) && <div className="photo-toolbar">
+      {/* Shown while the first page loads too, so the head keeps its height and the grid does not jump down. */}
+      {(state === "loading" || allCount > 0 || query || canManage) && <div className="photo-toolbar">
         <label className="photo-search">
           <span className="search-glyph" aria-hidden="true" />
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm tên ảnh…" aria-label="Tìm theo tên ảnh" maxLength={100} />
@@ -373,15 +375,24 @@ function PhotoRenameModal({ photo, onClose, onRenamed }: { photo: Photo; onClose
 }
 
 // List view row: small thumbnail, name with date, and (admins) rename + delete.
+/** A thumbnail pulses until its picture has arrived, then the picture fades in (photos.css). Pictures already in the
+ *  cache are complete before React sees their load event, so the element is checked as it mounts. */
+function useImageLoaded() {
+  const [loaded, setLoaded] = useState(false);
+  const ref = useCallback((image: HTMLImageElement | null) => { if (image?.complete && image.naturalWidth) setLoaded(true); }, []);
+  return { loaded, imageProps: { ref, onLoad: () => setLoaded(true) } };
+}
+
 function PhotoListRow({ photo, canManage, onOpen, onRename, onDelete }: { photo: Photo; canManage: boolean; onOpen: () => void; onRename: () => void; onDelete: () => void }) {
   const [broken, setBroken] = useState(false);
+  const { loaded, imageProps } = useImageLoaded();
 
   return <li className="photo-list-row">
-    <button type="button" className="photo-list-thumb" onClick={onOpen} aria-label={`Xem ảnh ${photo.name}`}>
+    <button type="button" className={`photo-list-thumb${loaded || broken ? " is-loaded" : ""}`} onClick={onOpen} aria-label={`Xem ảnh ${photo.name}`}>
       {broken
         ? <span aria-hidden="true">?</span>
         // eslint-disable-next-line @next/next/no-img-element -- served straight from the Cloudinary CDN
-        : <img src={photo.thumbUrl} alt="" loading="lazy" decoding="async" width={56} height={56} onError={() => setBroken(true)} />}
+        : <img {...imageProps} src={photo.thumbUrl} alt="" loading="lazy" decoding="async" width={56} height={56} onError={() => setBroken(true)} />}
     </button>
     <div className="photo-list-main">
       <button type="button" className="photo-list-name" onClick={onOpen} title={photo.name}>{photo.name}</button>
@@ -401,12 +412,13 @@ function PhotoListRow({ photo, canManage, onOpen, onRename, onDelete }: { photo:
 
 function PhotoTile({ photo, onOpen }: { photo: Photo; onOpen: () => void }) {
   const [broken, setBroken] = useState(false);
-  return <button type="button" className={`photo-tile${broken ? " photo-tile-broken" : ""}`} onClick={onOpen} aria-label={`Xem ảnh ${photo.name}`}>
+  const { loaded, imageProps } = useImageLoaded();
+  return <button type="button" className={`photo-tile${broken ? " photo-tile-broken" : ""}${loaded || broken ? " is-loaded" : ""}`} onClick={onOpen} aria-label={`Xem ảnh ${photo.name}`}>
     {broken
       ? <span className="photo-broken-text">Không tải được ảnh</span>
       // Plain <img>: Cloudinary already serves resized thumbnails; next/image would proxy them through Vercel.
       // eslint-disable-next-line @next/next/no-img-element
-      : <img src={photo.thumbUrl} alt={photo.name} loading="lazy" decoding="async" width={480} height={480} onError={() => setBroken(true)} />}
+      : <img {...imageProps} src={photo.thumbUrl} alt={photo.name} loading="lazy" decoding="async" width={480} height={480} onError={() => setBroken(true)} />}
     <span className="photo-tile-caption" aria-hidden="true">{photo.name}</span>
   </button>;
 }
@@ -728,8 +740,14 @@ function PhotoUploadModal({ onClose, onUploaded }: { onClose: () => void; onUplo
               {item.noPreview
                 ? <span className="photo-preview-fallback">{item.file.name.split(".").pop()?.toUpperCase() || "ẢNH"}</span>
                 : <img src={item.preview} alt={item.file.name} onError={() => update(item.key, { noPreview: true })} />}
-              {item.status !== "pending" && <span className="photo-preview-status">{item.status === "uploading" ? `${item.progress}%` : item.status === "saving" ? "Đang lưu…" : item.status === "done" ? "Xong" : "Lỗi"}</span>}
-              {item.status === "uploading" && <i className="photo-preview-bar" style={{ width: `${item.progress}%` }} />}
+              {/* One small icon: turning while it uploads and saves, a green tick once saved, a red cross if it failed. */}
+              {item.status !== "pending" && <span className="photo-preview-status" role="img" aria-label={item.status === "done" ? "Đã tải lên" : item.status === "error" ? "Tải lên lỗi" : `Đang tải lên${item.status === "uploading" ? ` ${item.progress}%` : ""}`}>
+                {item.status === "done"
+                  ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12.5 4 4 8-9" /></svg>
+                  : item.status === "error"
+                    ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+                    : <i className="photo-upload-spinner" aria-hidden="true" />}
+              </span>}
               {!busy && item.status !== "done" && <button type="button" className="photo-preview-remove" onClick={() => removeItem(item.key)} aria-label={`Bỏ ảnh ${item.file.name}`}>×</button>}
             </li>)}
             {!busy && <li className="photo-preview-add">

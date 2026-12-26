@@ -142,6 +142,50 @@
   cursor: default;
 }
 
+/* A thumbnail waits as a pulsing placeholder (the same as the first-load skeleton) until its picture arrives, then the
+   picture fades in over it: no flat empty squares, no pictures popping in. */
+.photo-tile::before,
+.photo-list-thumb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--photo-skeleton-face, linear-gradient(135deg, #f1ebdd, #faf6ee));
+  animation: photoSkeletonPulse 1.4s ease-in-out infinite;
+  transition: opacity 260ms ease;
+  pointer-events: none;
+}
+
+.photo-tile.is-loaded::before,
+.photo-list-thumb.is-loaded::before {
+  opacity: 0;
+  animation: none;
+}
+
+.photo-tile img,
+.photo-list-thumb img {
+  position: relative;
+  opacity: 0;
+  transition: opacity 260ms ease, transform 300ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease;
+}
+
+.photo-tile.is-loaded img,
+.photo-list-thumb.is-loaded img {
+  opacity: 1;
+}
+
+.photo-tile-broken::before,
+.photo-skeleton::before { display: none; }
+
+:root[data-theme="dark"] {
+  --photo-skeleton-face: linear-gradient(135deg, hsla(42, 42%, 17%, 1), hsla(40, 42%, 17%, 1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-tile::before,
+  .photo-list-thumb::before,
+  .photo-skeleton { animation: none; }
+}
+
 .photo-grid.is-loading {
   opacity: 0.55;
   pointer-events: none;
@@ -854,6 +898,7 @@
 }
 
 .photo-list-thumb {
+  position: relative;
   display: grid;
   place-items: center;
   overflow: hidden;
