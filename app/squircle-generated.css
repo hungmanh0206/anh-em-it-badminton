@@ -2132,11 +2132,6 @@
             corner-shape: squircle
         }
     }
-    @media (max-width: 560px) {
-        .result-entry-panel .match-result-row.match-open-row::after {
-            corner-shape: inherit
-        }
-    }
     .match-open-row .team-pair > i:not(#_):not(#_):not(#_) {
         corner-shape: round
     }

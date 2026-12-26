@@ -898,42 +898,9 @@
   }
 }
 
-/* Phones: the same number strip down the left edge as on iPad and desktop (the slim number column plus the row's
-   4px padding), so a played match reads the same everywhere: white number and chevron on the deepened colour. */
+/* Phones: no strip; on a played match the number and chevron are white straight on the row's colour, a soft shadow
+   lifting them off the green and red. */
 @media (max-width: 560px) {
-  .result-entry-panel .match-result-row.match-open-row:not(#_):not(#_) {
-    --strip-bg: rgba(255, 183, 0, 0.07);
-    --strip-line: rgba(138, 101, 6, 0.12);
-    position: relative;
-    isolation: isolate;
-  }
-
-  :root[data-theme="dark"] .result-entry-panel .match-result-row.match-open-row:not(#_):not(#_) {
-    --strip-bg: rgba(0, 0, 0, 0.16);
-    --strip-line: rgba(255, 220, 116, 0.1);
-  }
-
-  .result-entry-panel .match-result-row.match-open-row:is(.result-a-wins, .result-b-wins):not(#_):not(#_) {
-    --strip-bg: rgba(0, 0, 0, 0.3);
-    --strip-line: rgba(255, 255, 255, 0.16);
-  }
-
-  .result-entry-panel .match-result-row.match-open-row::after {
-    content: "";
-    position: absolute;
-    top: -1px;
-    bottom: -1px;
-    left: -1px;
-    z-index: -1;
-    width: 29px;
-    border-right: 1px solid var(--strip-line);
-    border-radius: inherit;
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
-    background: var(--strip-bg);
-    pointer-events: none;
-  }
-
   .match-open-row:is(.result-a-wins, .result-b-wins) .match-result-meta:not(#_):not(#_):not(#_) {
     color: #fff;
   }
@@ -941,6 +908,14 @@
   .match-open-row .match-result-meta b:not(#_):not(#_):not(#_) {
     font-size: 15px;
     font-weight: 800;
+  }
+
+  .match-open-row:is(.result-a-wins, .result-b-wins) .match-result-meta b:not(#_):not(#_):not(#_) {
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+  }
+
+  .match-open-row:is(.result-a-wins, .result-b-wins) .match-expand svg {
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
   }
 }
 
