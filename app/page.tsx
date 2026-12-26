@@ -2093,27 +2093,29 @@ function RowDetails({ open, ...props }: { open: boolean } & MatchDetailsProps) {
 type MatchDetailsProps = Omit<Parameters<typeof MatchDetails>[0], "ref">;
 
 // One row of Lịch thi đấu. It keeps its own open/closed state, so opening it redraws this row only, not the whole list.
-// Player names in the match rows are never cut short: a name wider than its cell gets a smaller font, just enough to
-// fit whole (not below 8px). Measured again whenever the list changes size or its names change.
+// Player names in the match rows are never cut short: when the longest name is wider than its cell, every name in the
+// list (and its number) takes the same smaller font, just enough for that name to fit whole (not below 8px), so the rows
+// stay alike. Measured again whenever the list changes size or its names change.
 function useFitNames<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useLayoutEffect(() => {
     const list = ref.current;
     if (!list) return;
     const fit = () => {
-      for (const label of list.querySelectorAll<HTMLElement>(".slot-label")) {
-        const parts = [...label.children] as HTMLElement[];
-        const name = label.querySelector<HTMLElement>("small");
-        if (!name) continue;
-        parts.forEach((part) => part.style.removeProperty("font-size"));
-        if (name.scrollWidth <= name.clientWidth + 0.5) continue;
-        const base = parseFloat(getComputedStyle(name).fontSize);
-        let size = Math.max(8, Math.floor(base * (name.clientWidth / name.scrollWidth) * 10) / 10);
-        parts.forEach((part) => part.style.setProperty("font-size", `${size}px`));
-        while (size > 8 && name.scrollWidth > name.clientWidth + 0.5) {
-          size = Math.max(8, size - 0.5);
-          parts.forEach((part) => part.style.setProperty("font-size", `${size}px`));
-        }
+      const labels = [...list.querySelectorAll<HTMLElement>(".slot-label")].filter((label) => label.querySelector("small"));
+      const parts = labels.flatMap((label) => [...label.children] as HTMLElement[]);
+      parts.forEach((part) => part.style.removeProperty("font-size"));
+      const names = labels.map((label) => label.querySelector("small") as HTMLElement);
+      const tooLong = names.filter((name) => name.scrollWidth > name.clientWidth + 0.5);
+      if (!tooLong.length) return;
+      const base = parseFloat(getComputedStyle(names[0]).fontSize);
+      const ratio = Math.min(...tooLong.map((name) => name.clientWidth / name.scrollWidth));
+      let size = Math.max(8, Math.floor(base * ratio * 10) / 10);
+      const apply = () => parts.forEach((part) => part.style.setProperty("font-size", `${size}px`));
+      apply();
+      while (size > 8 && names.some((name) => name.scrollWidth > name.clientWidth + 0.5)) {
+        size = Math.max(8, size - 0.5);
+        apply();
       }
     };
     fit();
