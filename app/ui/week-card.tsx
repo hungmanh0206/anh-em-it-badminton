@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { sessionDayLabel } from "@/lib/session-dates";
 import { useNews } from "./news-store";
 import { AiReview, SESSION_REVIEW_LABELS } from "./ai-review";
 
@@ -18,7 +19,6 @@ type Week = {
   review: string;
 };
 
-const dayLabel = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
 let weekChannelSeq = 0;
 
 /** Reads its data from the Điểm tin store (app/ui/news-store.ts), which the page keeps fresh. */
@@ -55,7 +55,7 @@ export function WeekCard({ avatarOf }: { avatarOf: (username: string) => ReactNo
   return <section className="panel week-panel">
     <div className="panel-head"><div>
       <h2>Tuần này</h2>
-      <p>Thứ Bảy {dayLabel(week.date)} · {week.matchCount} trận · {week.playerCount} người</p>
+      <p>{sessionDayLabel(week.date)} · {week.matchCount} trận · {week.playerCount} người</p>
     </div></div>
     <div className="week-body">
       {tiles.length > 0 && <div className="week-tiles">{tiles.map((tile) => <article key={tile.label} className="week-tile">

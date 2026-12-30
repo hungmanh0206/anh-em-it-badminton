@@ -240,3 +240,17 @@ test("the admin teaching whose Zalo name it is", () => {
     assert.ok(read === null || !["Sơn", "Hải"].includes(read.member), text);
   }
 });
+
+test("moving or cancelling this week's session: the request, then «xác nhận …»; a member's own absence stays one", () => {
+  const read = (text) => { const { kind, weekday, dayOfMonth, monthNo, time } = parseZaloCommand(text); return { kind, weekday, dayOfMonth, monthNo, time }; };
+  assert.deepEqual(read("Dời buổi tuần này sang Chủ nhật"), { kind: "move_session", weekday: 0, dayOfMonth: undefined, monthNo: undefined, time: undefined });
+  assert.deepEqual(read("bot ơi dời lịch qua thứ 6 lúc 17h-19h nhé"), { kind: "move_session", weekday: 5, dayOfMonth: undefined, monthNo: undefined, time: "17h-19h" });
+  assert.deepEqual(read("@Bot Anh Em IT dời buổi sang T2 4/1 18:00 - 20:00"), { kind: "move_session", weekday: 1, dayOfMonth: 4, monthNo: 1, time: "18:00-20:00" });
+  assert.deepEqual(read("xác nhận dời buổi sang CN 3/1"), { kind: "confirm_move_session", weekday: 0, dayOfMonth: 3, monthNo: 1, time: undefined });
+  assert.equal(parseZaloCommand("Hủy buổi tuần này").kind, "cancel_session");
+  assert.equal(parseZaloCommand("hủy lịch thứ 7 này đi").kind, "cancel_session");
+  assert.equal(parseZaloCommand("xác nhận hủy buổi").kind, "confirm_cancel_session");
+  for (const text of ["nghỉ buổi này nhé", "em nghỉ buổi này", "hủy điểm danh", "hủy báo vắng"]) {
+    assert.ok(!/session/.test(parseZaloCommand(text).kind), text);
+  }
+});

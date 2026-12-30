@@ -3,6 +3,7 @@ import { ensureMemberRecap } from "@/lib/member-recap";
 import { ensureMonthRecap, recentClosedMonths } from "@/lib/month-recap";
 import { ensureRaceNote, monthRace } from "@/lib/month-race-server";
 import { ensureSessionRecap, isMissingRecapTable, recapEnabled, RecapBusyError } from "@/lib/session-recap";
+import { loadSessionChanges } from "@/lib/session-changes-server";
 import { createSupabaseAdmin } from "@/lib/supabase-admin";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export async function GET(request: Request) {
   const startedAt = Date.now();
   const outOfTime = () => Date.now() - startedAt > TIME_BUDGET_MS;
   const admin = createSupabaseAdmin();
+  await loadSessionChanges(admin);
   const done: string[] = [];
   const failed: string[] = [];
   const busy = () => Response.json({ ok: true, written: done, failed, stopped: "busy" });

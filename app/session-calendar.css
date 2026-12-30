@@ -719,3 +719,84 @@ button.title-date:not(#_):not(#_):focus-visible {
     transition: none;
   }
 }
+
+/* ---------- Moved and cancelled sessions (app/ui/session-change.tsx) ---------- */
+/* The day a session moved to is blue; the Saturday it left, or a cancelled one, is struck through. */
+:root {
+  --cal-moved: linear-gradient(180deg, #4a86f7, #2563eb);
+  --cal-moved-soft: rgba(37, 99, 235, 0.13);
+  --cal-moved-ink: #1d4fc4;
+  --cal-moved-lift: 0 2px 4px rgba(29, 78, 216, 0.16), 0 8px 18px rgba(37, 99, 235, 0.26);
+}
+
+:root[data-theme="dark"] {
+  --cal-moved: linear-gradient(180deg, #4f8cff, #2b62e0);
+  --cal-moved-soft: rgba(96, 150, 255, 0.2);
+  --cal-moved-ink: #9fc0ff;
+}
+
+.cal-day.is-moved:not(.is-today):not(#_):not(#_):not(#_) {
+  background: var(--cal-moved);
+  box-shadow: var(--cal-moved-lift);
+}
+
+.cal-day.is-moved:not(.is-today) :is(b, small):not(#_) {
+  color: #fff;
+}
+
+.is-moved > .cal-dot:not(#_) {
+  background: #fff;
+}
+
+.cal-day:is(.is-moved-from, .is-cancelled) b {
+  color: var(--cal-faint);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.cal-move-arrow {
+  position: absolute;
+  top: 50%;
+  right: -2px;
+  color: var(--cal-moved-ink);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 900;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.cal-week-day.is-moved:not(#_):not(#_):not(#_) {
+  background: var(--cal-moved-soft);
+}
+
+.cal-week-day.is-moved .cal-week-date b:not(#_) {
+  color: var(--cal-moved-ink);
+}
+
+.cal-week-day.is-moved .cal-week-tag:not(#_) {
+  background: var(--cal-moved);
+  color: #fff;
+}
+
+.cal-week-day:is(.is-moved-from, .is-cancelled) .cal-week-date b {
+  color: var(--cal-faint);
+  text-decoration: line-through;
+}
+
+.cal-week-day:is(.is-moved-from, .is-cancelled) .cal-week-tag:not(#_) {
+  background: var(--cal-row);
+  color: var(--cal-muted);
+}
+
+.cal-detail:is(.is-moved, .is-moved-from) em:not(#_) {
+  background: var(--cal-moved-soft);
+  color: var(--cal-moved-ink);
+}
+
+.cal-detail.is-cancelled em:not(#_) {
+  background: var(--cal-row);
+  color: var(--cal-muted);
+}
+
+.cal-legend .is-moved::before { background: var(--cal-moved); }

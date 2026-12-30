@@ -21,7 +21,9 @@ import { drawForEveryone, drawMemberSlot } from "@/lib/draw-slot-server";
 import { saveCheckin } from "@/lib/checkin-server";
 import { monthRace } from "@/lib/month-race-server";
 import { venueReply } from "@/lib/venue-server";
-import { normalizeSessionDateKey, rescheduledOriginalDateKey, targetSessionDateKey } from "@/lib/session-dates";
+import { loadSessionChanges } from "@/lib/session-changes-server";
+import { announceSessionChange, changeComingSession, parseSessionTime, type SessionChangeAction } from "@/lib/session-change-server";
+import { dateFromKey, moveChoicesFor, normalizeSessionDateKey, rescheduledOriginalDateKey, sessionDayLabel, targetSessionDateKey } from "@/lib/session-dates";
 import { ApiError, createSupabaseAdmin, effectiveMemberRole } from "@/lib/supabase-admin";
 import { zaloMonthKey } from "@/lib/zalo-period";
 import { clubNameFromZalo, clubNameFromZaloAlias, clubZaloAliases, hashZaloCode, zaloApi, zaloWebhookSecret } from "@/lib/zalo";
@@ -358,6 +360,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
     return zaloApi("sendMessage", { chat_id: chatId, text });
   };
   const admin = createSupabaseAdmin();
+  await loadSessionChanges(admin);
   // `offered`: what the bot asked this member to confirm last time («Mình hiểu là bạn muốn … đúng không?»), if recent.
   const { turns: history, offered } = await loadConversation(admin, chatId, senderId);
   // What the bot asks this member to confirm in this reply, kept with the conversation for their answer.
@@ -762,6 +765,54 @@ async function handleMessage(message: { text: string; date?: number; displayName
       await reply(`Đã xóa tỉ số ${line}. ${result.eloUpdated === false ? "BXH đã tính lại nhưng ELO chưa cập nhật được, bạn thử lưu lại một trận trong app." : "BXH và ELO đã tính lại."}`);
       await clearSessionRecap(admin, target.sessionId).catch(() => console.error("session recap clear failed"));
       await refreshAiAfterScores(admin, { sessionId: target.sessionId }).catch(() => console.error("AI refresh after Zalo delete failed"));
+      return;
+    }
+    // Dời / hủy buổi tuần này (Admin or Sub-admin), in two messages: the request read back with the exact day, then
+    // «xác nhận …». The check-in starts again; the group hears about it.
+    if (kind === "move_session" || kind === "confirm_move_session" || kind === "cancel_session" || kind === "confirm_cancel_session") {
+      if (!manager || !profile) {
+        await reply("Chỉ Admin hoặc Sub-admin được dời hay hủy buổi chơi.");
+        return;
+      }
+      const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
+      const target = targetSessionDateKey(now);
+      const originalDate = rescheduledOriginalDateKey(target) ?? target;
+      const saturday = sessionDayLabel(originalDate);
+      let action: SessionChangeAction = { action: "cancel" };
+      let line = `Hủy buổi ${saturday}: tuần này nghỉ, buổi không tính vào tháng, điểm danh của tuần này bị xóa.`;
+      let phrase = "xác nhận hủy buổi";
+      if (kind === "move_session" || kind === "confirm_move_session") {
+        const choices = moveChoicesFor(originalDate, now);
+        const day = choices.find((key) => dateFromKey(key).getDay() === parsed.weekday
+          && (!parsed.dayOfMonth || (Number(key.slice(8, 10)) === parsed.dayOfMonth && Number(key.slice(5, 7)) === parsed.monthNo)));
+        if (!day) {
+          await reply(`Buổi ${saturday} chỉ dời được sang một ngày từ mai đến trước buổi kế tiếp: ${choices.map(sessionDayLabel).join(", ") || "không còn ngày nào"}.`);
+          return;
+        }
+        const time = parseSessionTime(parsed.time);
+        if (!time) {
+          await reply("Giờ chơi chưa đúng, ví dụ: «dời buổi sang chủ nhật lúc 17h-19h».");
+          return;
+        }
+        action = { action: "move", sessionDate: day, sessionTime: time };
+        line = `Dời buổi ${saturday} sang ${sessionDayLabel(day)}, ${time}. Điểm danh làm lại từ đầu, bot báo lên nhóm.`;
+        const short = dateFromKey(day).getDay() === 0 ? "CN" : `T${dateFromKey(day).getDay() + 1}`;
+        phrase = `xác nhận dời buổi sang ${short} ${Number(day.slice(8, 10))}/${Number(day.slice(5, 7))}${parsed.time ? ` ${parsed.time}` : ""}`;
+      }
+      if (kind === "move_session" || kind === "cancel_session") {
+        await reply(`${line}\nNhắc bot và gõ «${phrase}» để làm.`);
+        return;
+      }
+      if (typeof message.date !== "number" || Math.abs(Date.now() - message.date) > 5 * 60_000) return;
+      try {
+        const result = await changeComingSession(admin, action, profile.id);
+        // In the group the answer is the announcement itself; in a private chat it is also posted in the group.
+        await reply(privateChat ? `${result.message} Mình đã báo lên nhóm Zalo.` : result.announcement);
+        if (privateChat) await announceSessionChange(result);
+      } catch (error) {
+        if (!(error instanceof ApiError)) throw error;
+        await reply(error.message);
+      }
       return;
     }
     // Chốt BXH (the admin only), in two messages: where the month stands, then «xác nhận chốt BXH».

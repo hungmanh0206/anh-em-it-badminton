@@ -1,0 +1,228 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { backdropDismissProps } from "@/app/ui/modal";
+import { supabase } from "@/lib/supabase";
+import {
+  dateFromKey,
+  DEFAULT_SESSION_TIME,
+  sessionChanges,
+  sessionDayLabel,
+  setSessionChanges,
+  type SessionChange,
+} from "@/lib/session-dates";
+
+// «Dời buổi» / «Hủy buổi»: this week's session moved to another day or cancelled by Admin / Sub-admin. The changes
+// live in table session_changes (migration 030); every screen reads them live, so a move shows everywhere at once.
+// Styles: app/session-change.css.
+
+type ChangeRow = { original_date: string; kind: "moved" | "cancelled"; session_date: string | null; session_time: string | null; changed_on: string };
+export type SessionChangeRequest = { action: "move"; sessionDate: string; sessionTime: string } | { action: "cancel" } | { action: "undo" };
+
+const CACHE_KEY = "aemit-session-changes-v1";
+let channelSeq = 0;
+
+const fromRow = (row: ChangeRow): SessionChange => ({ originalDate: row.original_date, kind: row.kind, sessionDate: row.session_date, sessionTime: row.session_time, changedOn: row.changed_on });
+
+/** The moved / cancelled sessions, live. Fills the session-date registry; `version` changes whenever it does, so the
+ *  screens that work out session dates render again. */
+export function useSessionChanges(signedIn: boolean) {
+  const [version, setVersion] = useState(0);
+
+  const apply = useCallback((list: SessionChange[]) => {
+    setSessionChanges(list);
+    setVersion((current) => current + 1);
+  }, []);
+
+  const reload = useCallback(async () => {
+    if (!supabase) return;
+    const { data, error } = await supabase.from("session_changes").select("original_date, kind, session_date, session_time, changed_on").order("original_date");
+    // Before migration 030 there is nothing to read: the usual Saturdays.
+    if (error) return;
+    const list = (data as ChangeRow[]).map(fromRow);
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(list)); } catch { /* private mode */ }
+    apply(list);
+  }, [apply]);
+
+  // The last known changes straight away, so a moved session does not show on Saturday for a moment first.
+  useEffect(() => {
+    try {
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (cached) window.queueMicrotask(() => apply(JSON.parse(cached) as SessionChange[]));
+    } catch { /* unreadable cache */ }
+  }, [apply]);
+
+  useEffect(() => {
+    if (!supabase || !signedIn) return;
+    const client = supabase;
+    const channel = client.channel(`session-changes-live-${++channelSeq}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "session_changes" }, () => { void reload(); })
+      // Also after a reconnect, for what changed meanwhile.
+      .subscribe((status) => { if (status === "SUBSCRIBED") void reload(); });
+    window.queueMicrotask(() => { void reload(); });
+    return () => { void client.removeChannel(channel); };
+  }, [reload, signedIn]);
+
+  /** Moves, cancels or restores this week's session (`originalDate` is its Saturday). Throws the message to show;
+   *  returns the one to confirm with. */
+  const send = async (originalDate: string, request: SessionChangeRequest) => {
+    if (!supabase) {
+      // Demo without a database: the change stays in this tab.
+      const others = sessionChanges().filter((change) => change.originalDate !== originalDate && change.originalDate !== "2026-08-22");
+      const today = new Date().toISOString().slice(0, 10);
+      if (request.action === "undo") apply(others);
+      else if (request.action === "cancel") apply([...others, { originalDate, kind: "cancelled", sessionDate: null, sessionTime: null, changedOn: today }]);
+      else apply([...others, { originalDate, kind: "moved", sessionDate: request.sessionDate, sessionTime: request.sessionTime === DEFAULT_SESSION_TIME ? null : request.sessionTime, changedOn: today }]);
+      return request.action === "move" ? `Đã dời buổi sang ${sessionDayLabel(request.sessionDate)}.` : request.action === "cancel" ? "Đã hủy buổi. Tuần này nghỉ." : "Đã hoàn tác.";
+    }
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw new Error("Bạn cần đăng nhập lại.");
+    let response: Response;
+    try {
+      response = await fetch("/api/session-change", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify(request) });
+    } catch {
+      throw new Error("Không lưu được. Kiểm tra mạng rồi thử lại.");
+    }
+    const payload = await response.json().catch(() => ({})) as { error?: string; message?: string };
+    if (!response.ok) throw new Error(payload.error || "Không lưu được thay đổi buổi chơi.");
+    await reload();
+    return payload.message || "Đã lưu.";
+  };
+
+  return { version, send };
+}
+
+const WEEKDAY_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+// The times clubs usually book; a time saved earlier that is not here is added to the list.
+const TIME_CHOICES = ["05:30 – 07:30", "06:00 – 08:00", "06:30 – 08:30", "07:00 – 09:00", "07:30 – 09:30", "08:00 – 10:00", "08:30 – 10:30", "09:00 – 11:00", "14:00 – 16:00", "15:00 – 17:00", "16:00 – 18:00", "17:00 – 19:00", "18:00 – 20:00", "19:00 – 21:00", "20:00 – 22:00"];
+
+const Chevron = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>;
+const InfoIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 11v6M12 7.5v.1" /></svg>;
+const MoveIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4M10 15h5M13 13l2 2-2 2" /></svg>;
+
+/** «Dời từ Thứ 7 02/01», under the title of a moved session. */
+export function SessionMovedPill({ originalDate }: { originalDate: string }) {
+  return <span className="sc-pill">Dời từ <s>{sessionDayLabel(originalDate)}</s></span>;
+}
+
+/** Admin / Sub-admin, beside the session's time: opens the window to move (or cancel) it. */
+export function SessionChangeButton({ moved, onClick }: { moved: boolean; onClick: () => void }) {
+  return <button type="button" className="sc-open" onClick={onClick}><MoveIcon /><span>{moved ? "Đổi ngày" : "Dời / hủy buổi"}</span></button>;
+}
+
+/** Admin / Sub-admin, in the session card: everyone has answered (or it is the day) and too few are coming. */
+export function SessionShortfall({ going, needed, onMove, onCancel }: { going: number; needed: number; onMove: () => void; onCancel: () => void }) {
+  return <div className="sc-short" role="status">
+    <p>Mới có <b>{going} người</b> tham gia, cần ít nhất {needed} để xếp lịch. Ae chốt được ngày khác thì dời buổi, không thì nghỉ tuần này.</p>
+    <div className="sc-short-actions">
+      <button type="button" className="primary" onClick={onMove}>Dời buổi</button>
+      <button type="button" className="secondary sc-danger-text" onClick={onCancel}>Hủy buổi này</button>
+    </div>
+  </div>;
+}
+
+/** The window to move this week's session: the new day, its time and court. */
+export function SessionMoveModal({ originalDate, current, choices, onSave, onUndo, onCancelSession, onClose }: {
+  originalDate: string;
+  /** Where the session is now, when it was moved already. */
+  current: { sessionDate: string; sessionTime: string } | null;
+  choices: string[];
+  onSave: (sessionDate: string, sessionTime: string, changeCourt: boolean) => Promise<void>;
+  onUndo: () => Promise<void>;
+  onCancelSession: () => void;
+  onClose: () => void;
+}) {
+  const [day, setDay] = useState(current?.sessionDate ?? "");
+  const [time, setTime] = useState(current?.sessionTime ?? DEFAULT_SESSION_TIME);
+  const [changeCourt, setChangeCourt] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const days = [...new Set([...choices, originalDate])].sort();
+  const times = TIME_CHOICES.includes(time) ? TIME_CHOICES : [...TIME_CHOICES, time].sort();
+  const run = async (action: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try { await action(); } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Không lưu được thay đổi buổi chơi.");
+      setBusy(false);
+    }
+  };
+  const save = () => {
+    if (!day) return setError("Chọn ngày mới cho buổi chơi.");
+    void run(() => onSave(day, time, changeCourt));
+  };
+  const close = () => { if (!busy) onClose(); };
+  return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={`Dời buổi ${sessionDayLabel(originalDate)}`} {...backdropDismissProps(close)}>
+    <form className="checkin-modal venue-modal sc-modal" noValidate onSubmit={(event) => { event.preventDefault(); save(); }}>
+      <button type="button" className="modal-close" onClick={close} aria-label="Đóng">×</button>
+      <h2>Dời buổi {sessionDayLabel(originalDate)}</h2>
+      <p className="venue-when">Chọn ngày ae đã thống nhất.</p>
+      <p className="sc-label" id="sc-days">Ngày mới</p>
+      <div className="sc-days" role="radiogroup" aria-labelledby="sc-days">
+        {days.map((key) => {
+          const date = dateFromKey(key);
+          const old = key === originalDate;
+          return <button type="button" key={key} role="radio" aria-checked={day === key} disabled={old || busy} className={`${old ? "is-old" : ""}${date.getDay() === 0 ? " is-sunday" : ""}`} onClick={() => { setDay(key); setError(""); }} aria-label={old ? `${sessionDayLabel(key)}, ngày cũ` : sessionDayLabel(key)}>
+            <small>{WEEKDAY_SHORT[date.getDay()]}</small><b>{key.slice(8, 10)}</b><em>{old ? "Ngày cũ" : `Tháng ${date.getMonth() + 1}`}</em>
+          </button>;
+        })}
+      </div>
+      <p className="sc-label">Giờ và sân</p>
+      <div className="sc-fields">
+        <label className="sc-field"><span>Giờ chơi</span><b>{time}</b><Chevron />
+          <select value={time} onChange={(event) => setTime(event.target.value)} disabled={busy} aria-label="Giờ chơi">{times.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+        </label>
+        <label className="sc-field"><span>Sân</span><b>{changeCourt ? "Đổi sân sau khi lưu" : "Giữ sân cũ"}</b><Chevron />
+          <select value={changeCourt ? "change" : "keep"} onChange={(event) => setChangeCourt(event.target.value === "change")} disabled={busy} aria-label="Sân">
+            <option value="keep">Giữ sân cũ</option><option value="change">Đổi sân sau khi lưu</option>
+          </select>
+        </label>
+      </div>
+      <p className="sc-info"><InfoIcon /><span>{day ? <>Ae sẽ điểm danh lại cho <b>{sessionDayLabel(day)}</b>. Bot báo lên nhóm Zalo ngay khi lưu.</> : "Ae sẽ điểm danh lại cho ngày mới. Bot báo lên nhóm Zalo ngay khi lưu."}</span></p>
+      {error && <p className="venue-error" role="alert">{error}</p>}
+      <div className="sc-links">
+        {current && <button type="button" className="venue-usual" disabled={busy} onClick={() => void run(onUndo)}>Hoàn tác: về lại {sessionDayLabel(originalDate)}</button>}
+        <button type="button" className="venue-usual sc-danger-text" disabled={busy} onClick={onCancelSession}>Không chốt được ngày? Hủy buổi này</button>
+      </div>
+      <div className="venue-actions"><button type="button" className="secondary" onClick={close} disabled={busy}>Hủy</button><button type="submit" className="primary" disabled={busy}>{busy ? "Đang lưu…" : "Lưu"}</button></div>
+    </form>
+  </div>;
+}
+
+/** Asks before cancelling this week's session. */
+export function SessionCancelDialog({ originalDate, onConfirm, onClose }: { originalDate: string; onConfirm: () => Promise<void>; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const month = dateFromKey(originalDate).getMonth() + 1;
+  const confirm = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try { await onConfirm(); } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Không hủy được buổi chơi.");
+      setBusy(false);
+    }
+  };
+  const close = () => { if (!busy) onClose(); };
+  return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={`Hủy buổi ${sessionDayLabel(originalDate)}`} {...backdropDismissProps(close)}>
+    <section className="confirm-modal sc-cancel">
+      <span className="sc-cancel-icon" aria-hidden="true">!</span>
+      <h2>Hủy buổi {sessionDayLabel(originalDate)}?</h2>
+      <p>Ae không chơi tuần này. Buổi không tính vào tháng {month}, điểm danh của tuần này bị xóa. Bot sẽ báo lên nhóm Zalo.</p>
+      {error && <p className="sc-error" role="alert">{error}</p>}
+      <div className="modal-actions confirm-actions"><button type="button" className="secondary" onClick={close} disabled={busy}>Không</button><button type="button" className="primary photo-danger" disabled={busy} aria-busy={busy} onClick={() => void confirm()}>{busy ? "Đang hủy…" : "Hủy buổi"}</button></div>
+    </section>
+  </div>;
+}
+
+/** The session card of a cancelled week: when the club plays next. */
+export function SessionCancelledCopy({ originalDate, nextLabel, canManage, onUndo }: { originalDate: string; nextLabel: string; canManage: boolean; onUndo: () => void }) {
+  return <div className="hero-copy sc-off">
+    <span className="live-dot">● ĐÃ HỦY</span>
+    <h2>Tuần này nghỉ</h2>
+    <p>Buổi {sessionDayLabel(originalDate)} đã hủy, không tính vào tháng.</p>
+    <p className="sc-next">Buổi tiếp theo: <b>{nextLabel}</b></p>
+    {canManage && <button type="button" className="sc-open" onClick={onUndo}><span>Hoàn tác, vẫn chơi {sessionDayLabel(originalDate)}</span></button>}
+  </div>;
+}

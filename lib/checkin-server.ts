@@ -2,7 +2,7 @@ import { recalculateEloIfAvailable } from "@/lib/elo/server";
 import { buildDrawReassignmentPlan } from "@/lib/draw-reassign";
 import { monthStart, nextMonthStart, sessionHasResults, syncMonthlyResults } from "@/lib/match-result";
 import { ApiError } from "@/lib/supabase-admin";
-import { isCheckinWindowOpenForDate, normalizeSessionDateKey, rescheduledOriginalDateKey, targetSessionDateKey } from "@/lib/session-dates";
+import { isCheckinWindowOpenForDate, isSessionCancelled, normalizeSessionDateKey, rescheduledOriginalDateKey, sessionDayLabel, targetSessionDateKey } from "@/lib/session-dates";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type Body = {
@@ -246,6 +246,8 @@ async function loadSessionPayload(admin: SupabaseClient, session: PlaySession) {
 export async function saveCheckin(admin: SupabaseClient, memberId: string, level: ProfileJoin["level"], body: Body) {
   const now = vietnamNow();
   if (!isTestFlowEnabled() && !isCheckinWindowOpenForDate(now)) {
+    const target = targetSessionDateKey(now);
+    if (isSessionCancelled(target)) throw new ApiError(400, `Buổi ${sessionDayLabel(target)} đã hủy, tuần này nghỉ nên không cần điểm danh.`);
     throw new ApiError(400, "Điểm danh chỉ mở từ thứ Tư đến hết ngày thi đấu của tuần này.");
   }
 

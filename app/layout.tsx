@@ -78,6 +78,7 @@ import "./session-results.css";
 import "./tools-head.css";
 import "./rank-moves.css";
 import "./rank-badges.css";
+import "./session-change.css";
 import "./concentric.css";
 import "./squircle-generated.css";
 

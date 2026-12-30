@@ -1,0 +1,433 @@
+/* «Dời buổi» / «Hủy buổi» (app/ui/session-change.tsx): the moved session's pill, the managers' button and shortfall
+   notice in the session card, the cancelled week's card, the move window and the cancel question. Glass fills, no
+   outlines; buttons, tiles and fields use the system radius tokens (app/concentric.css). */
+
+:root {
+  --sc-blue: #1f57d6;
+  --sc-blue-soft: rgba(37, 99, 235, 0.11);
+  --sc-red: #b4322c;
+  --sc-red-soft: rgba(214, 69, 69, 0.1);
+  --sc-warn-bg: linear-gradient(135deg, rgba(255, 226, 196, 0.72), rgba(255, 238, 214, 0.5));
+  --sc-warn-ink: #8a3b12;
+}
+
+:root[data-theme="dark"] {
+  --sc-blue: #9fc0ff;
+  --sc-blue-soft: rgba(96, 150, 255, 0.18);
+  --sc-red: #ff978c;
+  --sc-red-soft: rgba(255, 120, 110, 0.14);
+  --sc-warn-bg: linear-gradient(135deg, rgba(255, 150, 80, 0.16), rgba(255, 190, 120, 0.08));
+  --sc-warn-ink: #ffc3a0;
+}
+
+/* ---------- The session card ---------- */
+.hero .live-dot.is-moved:not(#_):not(#_) {
+  color: var(--sc-blue) !important;
+}
+
+.sc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--sc-blue-soft);
+  color: var(--sc-blue);
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sc-pill s {
+  font-weight: 700;
+  opacity: 0.72;
+  text-decoration-thickness: 1.5px;
+}
+
+/* A quiet text button: the card's job is the session, this is the managers' way in. */
+.sc-open:not(#_):not(#_):not(#_) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-width: 0;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 11px 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--glass-card);
+  box-shadow: none;
+  color: var(--bar-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sc-open:not(#_):not(#_):not(#_):hover {
+  background: var(--button-soft-hover, var(--glass-card));
+}
+
+.sc-open:focus-visible {
+  outline: 2px solid var(--bar-accent);
+  outline-offset: 2px;
+}
+
+.sc-open svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.75;
+}
+
+/* Too few coming: a warm note across the card with the two ways out. */
+.hero > .sc-short {
+  grid-column: 1 / -1;
+}
+
+.sc-short {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--card-gap) var(--block-gap);
+  padding: 14px;
+  border-radius: calc(14px + var(--radius-control));
+  background: var(--sc-warn-bg);
+}
+
+.sc-short p:not(#_):not(#_):not(#_) {
+  margin: 0;
+  padding-left: 2px;
+  color: var(--sc-warn-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.sc-short p b {
+  color: var(--sc-red);
+  font-weight: 900;
+}
+
+.sc-short-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--card-gap);
+}
+
+.sc-short-actions button:not(#_):not(#_):not(#_) {
+  width: auto;
+  min-width: 132px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.sc-danger-text:not(:disabled):not(#_):not(#_):not(#_) {
+  color: var(--button-danger-text) !important;
+}
+
+/* The cancelled week: red eyebrow, «Tuần này nghỉ», when the club plays next. */
+.hero-copy.sc-off .live-dot:not(#_):not(#_) {
+  color: var(--sc-red) !important;
+}
+
+.hero-copy.sc-off > p:not(#_):not(#_) {
+  margin-top: 4px;
+}
+
+.hero-copy.sc-off .sc-next:not(#_):not(#_) {
+  margin-top: 8px;
+  color: var(--bar-text);
+  font-weight: 600;
+}
+
+.hero-copy.sc-off .sc-open:not(#_):not(#_):not(#_) {
+  margin-top: 14px;
+}
+
+/* The cancelled card has no numbers row. */
+.hero:has(.sc-off):not(#_):not(#_):not(#_) {
+  grid-template-areas: "copy status";
+}
+
+/* ---------- The move window (shares the court window's frame: app/venue.css .venue-modal) ---------- */
+.sc-modal:not(#_):not(#_):not(#_) {
+  width: min(100% - 28px, 560px) !important;
+}
+
+.sc-modal .sc-label:not(#_):not(#_) {
+  margin: 0 0 8px !important;
+  color: var(--bar-accent);
+  font-size: 11px !important;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.sc-days {
+  display: grid;
+  /* Up to nine days on one row; more take a second. */
+  grid-template-columns: repeat(auto-fit, minmax(50px, 1fr));
+  gap: 6px;
+  margin-bottom: var(--block-gap);
+}
+
+.sc-days button:not(#_):not(#_):not(#_) {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 9px 2px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--glass-card);
+  box-shadow: none;
+  color: var(--bar-text);
+  font: inherit;
+  line-height: 1.1;
+  cursor: pointer;
+}
+
+.sc-days small {
+  color: var(--bar-muted);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.sc-days b {
+  font-size: 19px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-days em {
+  color: var(--bar-muted);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sc-days .is-sunday small {
+  color: #c2413b;
+}
+
+:root[data-theme="dark"] .sc-days .is-sunday small {
+  color: #ff8a80;
+}
+
+.sc-days button[aria-checked="true"]:not(#_):not(#_):not(#_) {
+  background: linear-gradient(160deg, #ffe9a8, #ffcf57);
+  box-shadow: 0 4px 12px rgba(230, 163, 0, 0.24);
+  color: #33240a;
+}
+
+:root[data-theme="dark"] .sc-days button[aria-checked="true"]:not(#_):not(#_):not(#_) {
+  background: linear-gradient(160deg, #f0c75c, #cf9a22);
+}
+
+.sc-days button[aria-checked="true"] :is(small, em) {
+  color: #5a400c;
+}
+
+:root .sc-days button[aria-checked="true"].is-sunday small {
+  color: #a3271f;
+}
+
+.sc-days button.is-old:not(#_):not(#_):not(#_) {
+  background: transparent;
+  cursor: default;
+  opacity: 1;
+}
+
+.sc-days .is-old b {
+  color: var(--bar-muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  opacity: 0.7;
+}
+
+@media (hover: hover) {
+  .sc-days button:not(.is-old):not([aria-checked="true"]):not(:disabled):not(#_):not(#_):not(#_):hover {
+    background: var(--button-soft-hover, var(--glass-card));
+  }
+}
+
+.sc-days button:focus-visible,
+.sc-field:focus-within {
+  outline: 2px solid var(--bar-accent);
+  outline-offset: 2px;
+}
+
+.sc-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--card-gap);
+  margin-bottom: var(--card-gap);
+}
+
+/* A row that reads like a setting; the real control is the native list laid over it, so phones open their own picker. */
+.sc-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 46px;
+  padding: 0 10px 0 14px;
+  border-radius: var(--radius-control);
+  background: var(--glass-card);
+  cursor: pointer;
+}
+
+.sc-field > span {
+  color: var(--bar-muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sc-field > b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 800;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-field > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.5;
+}
+
+.sc-field > select:not(#_):not(#_) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+  appearance: none;
+}
+
+.sc-info:not(#_):not(#_) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 var(--card-gap) !important;
+  color: var(--bar-muted);
+  font-size: 12.5px !important;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.sc-info b {
+  color: var(--bar-text);
+}
+
+.sc-info svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  fill: none;
+  stroke: var(--sc-blue);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.sc-links {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+
+/* ---------- The cancel question ---------- */
+.sc-cancel-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  background: var(--sc-red-soft);
+  color: var(--sc-red);
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.sc-cancel .sc-error:not(#_):not(#_) {
+  margin-top: 8px;
+  color: var(--sc-red);
+  font-weight: 700;
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 600px) {
+  .sc-short {
+    grid-template-columns: 1fr;
+    padding: 12px;
+    border-radius: calc(12px + var(--radius-control));
+  }
+
+  .sc-short p:not(#_):not(#_):not(#_) {
+    font-size: 13px;
+  }
+
+  .sc-short-actions button:not(#_):not(#_):not(#_) {
+    min-width: 0;
+  }
+
+  .hero:has(.sc-off):not(#_):not(#_):not(#_) {
+    grid-template-areas: "copy copy" "status status";
+  }
+}
+
+@media (max-width: 560px) {
+  .sc-days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .sc-fields {
+    grid-template-columns: 1fr;
+  }
+}

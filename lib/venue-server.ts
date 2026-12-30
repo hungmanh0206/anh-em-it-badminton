@@ -1,6 +1,6 @@
 // The court of a session, as the Zalo bot and the AI say it. Server only.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { normalizeSessionDateKey, targetSessionDateKey } from "@/lib/session-dates";
+import { normalizeSessionDateKey, sessionTimeFor, targetSessionDateKey } from "@/lib/session-dates";
 import { courtLabel, VENUE_DEFAULT_KEY, venueForSession, venueMapUrl, type VenueRow } from "@/lib/venue";
 
 /** The court of the session on `date` and its directions link; null while no court is saved (or before migration 028). */
@@ -30,7 +30,7 @@ export async function venueReply(admin: SupabaseClient, date = comingSessionKey(
   const day = date.split("-").reverse().join("/");
   if (!venue) return "Trong app chưa có thông tin sân. Admin / Sub-admin thêm ở Trang chủ, bấm «Thêm sân», là mình trả lời được ngay.";
   return [
-    `Buổi ${day}, 07:00 – 09:00${venue.changed ? `, ĐỔI SÂN (không đánh ở ${venue.usual} như mọi khi)` : ""}:`,
+    `Buổi ${day}, ${sessionTimeFor(date)}${venue.changed ? `, ĐỔI SÂN (không đánh ở ${venue.usual} như mọi khi)` : ""}:`,
     `• Sân: ${venue.name}`,
     `• Số sân: ${venue.courtText || "chưa nhập (Admin / Sub-admin thêm ở Trang chủ, nút bút trên thẻ sân)"}`,
     `• Địa chỉ: ${venue.address}`,
@@ -44,6 +44,6 @@ export async function venueFacts(admin: SupabaseClient) {
   const venue = await sessionVenue(admin, date);
   const day = date.split("-").reverse().join("/");
   return venue
-    ? `SÂN THI ĐẤU buổi tới (${day}, 07:00 – 09:00): ${venue.name}, ${venue.courtText ? `đánh ở ${venue.courtText}` : "số sân CHƯA nhập trong app (Admin / Sub-admin thêm bằng nút bút trên thẻ sân ở Trang chủ)"}. Địa chỉ: ${venue.address}. Link Google Maps: ${venue.link} . Ai hỏi về sân thì LUÔN trả lời đủ: tên sân, số sân (hoặc nói rõ là chưa nhập, không được đoán), địa chỉ, và link Google Maps ghi nguyên văn.${venue.changed ? ` Buổi này đổi sân; sân mọi khi là ${venue.usual}.` : " Đây là sân mọi khi."} Không biết sân của các buổi trước.`
+    ? `SÂN THI ĐẤU buổi tới (${day}, ${sessionTimeFor(date)}): ${venue.name}, ${venue.courtText ? `đánh ở ${venue.courtText}` : "số sân CHƯA nhập trong app (Admin / Sub-admin thêm bằng nút bút trên thẻ sân ở Trang chủ)"}. Địa chỉ: ${venue.address}. Link Google Maps: ${venue.link} . Ai hỏi về sân thì LUÔN trả lời đủ: tên sân, số sân (hoặc nói rõ là chưa nhập, không được đoán), địa chỉ, và link Google Maps ghi nguyên văn.${venue.changed ? ` Buổi này đổi sân; sân mọi khi là ${venue.usual}.` : " Đây là sân mọi khi."} Không biết sân của các buổi trước.`
     : "SÂN THI ĐẤU: app chưa có thông tin sân; Admin / Sub-admin thêm ở Trang chủ, nút «Thêm sân».";
 }

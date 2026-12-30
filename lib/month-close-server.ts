@@ -1,4 +1,5 @@
 // Chốt BXH: closing a month's ranking (final ranks, next month's Levels from ELO, the ELO snapshot, the next month's empty
+import { lastSessionDateKeyOfMonth } from "@/lib/session-dates";
 // ranking). Shared by the app's «Chốt BXH» (POST /api/month-close) and the Zalo bot (the admin's «chốt BXH»).
 import { ELO_INITIAL_RATING, ELO_LEVEL_ONE_SIZE } from "@/lib/elo/constants";
 import { isMissingEloFeature, snapshotEloMonthIfAvailable } from "@/lib/elo/server";
@@ -31,12 +32,8 @@ export const nextMonthKey = (month: string) => {
   const date = new Date(`${month}T00:00:00`);
   return toDateKey(new Date(date.getFullYear(), date.getMonth() + 1, 1));
 };
-export const finalSaturdayKey = (month: string) => {
-  const date = new Date(`${month}T00:00:00`);
-  const finalSaturday = new Date(date.getFullYear(), date.getMonth() + 1, 0);
-  while (finalSaturday.getDay() !== 6) finalSaturday.setDate(finalSaturday.getDate() - 1);
-  return toDateKey(finalSaturday);
-};
+// The month's last session, moved or cancelled sessions included: it must be scored before the month closes.
+export const finalSessionKey = (month: string) => lastSessionDateKeyOfMonth(new Date(`${month}T00:00:00`));
 const emptyMonthlyRow = (month: string, memberId: string, level: "1" | "2") => ({
   month,
   member_id: memberId,
@@ -87,7 +84,7 @@ export async function monthCloseCheck(admin: SupabaseClient, month: string) {
   const nextMonth = nextMonthKey(month);
   const [{ count: nextCount, error: nextError }, { data: finalSession, error: finalError }, { count: rowCount, error: rowError }] = await Promise.all([
     admin.from("monthly_results").select("id", { count: "exact", head: true }).eq("month", nextMonth),
-    admin.from("play_sessions").select("status").eq("session_date", finalSaturdayKey(month)).maybeSingle(),
+    admin.from("play_sessions").select("status").eq("session_date", finalSessionKey(month)).maybeSingle(),
     admin.from("monthly_results").select("id", { count: "exact", head: true }).eq("month", month).gt("matches_played", 0),
   ]);
   if (nextError) throw nextError;
@@ -96,7 +93,7 @@ export async function monthCloseCheck(admin: SupabaseClient, month: string) {
   const closed = (nextCount || 0) > 0;
   const finalSessionCompleted = finalSession?.status === "completed";
   const message = closed ? "Tháng này đã được chốt rồi." : !rowCount ? "Tháng này chưa có trận nào để chốt."
-    : !finalSessionCompleted ? `Buổi cuối tháng (${finalSaturdayKey(month).split("-").reverse().join("/")}) chưa hoàn tất nhập điểm nên chưa thể chốt.` : "";
+    : !finalSessionCompleted ? `Buổi cuối tháng (${finalSessionKey(month).split("-").reverse().join("/")}) chưa hoàn tất nhập điểm nên chưa thể chốt.` : "";
   return { closed, eligible: !closed && Boolean(rowCount) && finalSessionCompleted, message, nextMonth };
 }
 
@@ -119,7 +116,7 @@ async function closeMonthRows(admin: SupabaseClient, month: string) {
       { data: currentRows, error: currentRowsError },
     ] = await Promise.all([
       admin.from("monthly_results").select("id", { count: "exact", head: true }).eq("month", nextMonth),
-      admin.from("play_sessions").select("id, status").eq("session_date", finalSaturdayKey(month)).maybeSingle(),
+      admin.from("play_sessions").select("id, status").eq("session_date", finalSessionKey(month)).maybeSingle(),
       admin.from("profiles").select("id, full_name, level").eq("is_active", true),
       admin.from("monthly_results").select("id, member_id, rank, total_points, points_for, points_against, point_diff, matches_played, level_next_month, created_at").eq("month", month),
     ]);

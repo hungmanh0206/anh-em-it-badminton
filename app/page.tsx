@@ -12,6 +12,7 @@ import { cardArtImage, roundAvatarImage } from "@/app/ui/avatar-image";
 import { useCollapsingTopbar } from "@/app/ui/use-collapsing-topbar";
 import { useModalScrollLock } from "@/app/ui/use-modal-scroll-lock";
 import { SessionCalendar } from "@/app/ui/session-calendar";
+import { SessionCancelDialog, SessionCancelledCopy, SessionChangeButton, SessionMoveModal, SessionMovedPill, SessionShortfall, useSessionChanges } from "@/app/ui/session-change";
 import { AiReview, MonthSummaryCard, SESSION_REVIEW_LABELS, SessionPreviewCard } from "@/app/ui/ai-review";
 import { MonthRace } from "@/app/ui/forecast";
 import { WeekCard } from "@/app/ui/week-card";
@@ -27,7 +28,7 @@ import { ThemeToggle } from "@/app/ui/theme-toggle";
 import { Toast, useToast } from "@/app/ui/toast";
 import { setRememberLogin, supabase } from "@/lib/supabase";
 import { LoginRestoring, LoginScreen } from "./ui/login-screen";
-import { homeSessionDateKey, isCheckinWindowOpenForDate, scoreGraceSessionDateKey, sessionDatesOfMonth, sessionStateForDate, sessionWeekdayLabel, sessionWeekInMonth } from "@/lib/session-dates";
+import { addDaysKey, DEFAULT_SESSION_TIME, homeSessionDateKey, isCheckinWindowOpenForDate, isSessionCancelled, lastSessionDateKeyOfMonth, moveChoicesFor, movedSessionChangeOn, normalizeSessionDateKey, SESSION_MOVED_STATE, sessionDayLabel, sessionTimeFor, targetSessionDateKey, scoreGraceSessionDateKey, sessionDatesOfMonth, sessionStateForDate, sessionWeekdayLabel, sessionWeekInMonth } from "@/lib/session-dates";
 import { findScheduleScenario, scheduleParticipants, scheduleScenarios, slotLevel, type ParticipantCount, type ScheduleMatch, type ScheduleScenario } from "@/lib/schedule-scenarios";
 import { drawSlotsForLevel, isDrawSlotValid, LEVEL_RULES_FROM, LEVEL_TWO_FIRST_SLOT, levelTwoFirstSlotFor } from "@/lib/draw-reassign";
 import { ELO_LEVEL_ONE_SIZE, ELO_SCALE } from "@/lib/elo/constants";
@@ -207,10 +208,8 @@ const monthDateFromLabel = (label: string) => {
 const nextMonthStartDate = (date: Date) => new Date(date.getFullYear(), date.getMonth() + 1, 1);
 const shortDateLabel = (date: Date) => date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
 const sessionTitle = (date: Date) => `Buổi ${sessionWeekInMonth(date)} - ${sessionWeekdayLabel(date)} ngày ${shortDateLabel(date)}`;
-const SESSION_TIME = "07:00 – 09:00";
 function homeSession(now: Date) { const date = new Date(`${homeSessionDateKey(now)}T00:00:00`); return { date, state: sessionStateForDate(now) }; }
 function monthlyProgress(now: Date) { const sessions = sessionDatesOfMonth(now); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()); return { total: sessions.length, completed: sessions.filter((date) => date < today).length }; }
-function finalSaturdayOfMonth(date: Date) { const finalSaturday = new Date(date.getFullYear(), date.getMonth() + 1, 0); while (finalSaturday.getDay() !== 6) finalSaturday.setDate(finalSaturday.getDate() - 1); return finalSaturday; }
 const recentMonthStarts = (start: Date, count: number) => Array.from({ length: count }, (_, index) => new Date(start.getFullYear(), start.getMonth() - index, 1));
 const sortMonthlyResultRows = (rows: MonthlyResultRow[]) => [...rows].sort((a, b) =>
   b.total_points - a.total_points ||
@@ -453,6 +452,8 @@ export default function Home() {
   const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const currentMonthKey = localDateKey(currentMonthStart);
   const currentMonthLabel = monthLabel(currentMonthStart);
+  // Moved / cancelled sessions, live: every session date below reads them, so they must be known first.
+  const sessionChangeState = useSessionChanges(Boolean(activeUser));
   const session = homeSession(now);
   const sessionMonthStart = new Date(session.date.getFullYear(), session.date.getMonth(), 1);
   const sessionMonthKey = localDateKey(sessionMonthStart);
@@ -473,7 +474,16 @@ export default function Home() {
   const sessionDateKey = localDateKey(session.date);
   const venues = useVenues(sessionDateKey, Boolean(activeUser));
   const [venueOpen, setVenueOpen] = useState(false);
-  const currentCheckinPromptKey = `${activeUsername || "guest"}:${sessionId || sessionDateKey}`;
+  const [sessionMoveOpen, setSessionMoveOpen] = useState(false);
+  const [sessionCancelOpen, setSessionCancelOpen] = useState(false);
+  const { toast: pageToast, showToast: showPageToast, dismissToast: dismissPageToast } = useToast(5000);
+  // The session's day and time, and the change that put it there (a moved session) or took it away (cancelled).
+  const sessionTime = sessionTimeFor(sessionDateKey);
+  const sessionMove = movedSessionChangeOn(sessionDateKey);
+  const sessionOriginalKey = sessionMove?.originalDate ?? sessionDateKey;
+  const sessionCancelled = isSessionCancelled(sessionDateKey);
+  // A moved session asks again, even someone who closed the question before the move.
+  const currentCheckinPromptKey = `${activeUsername || "guest"}:${sessionId || ""}:${sessionDateKey}`;
   const signedInMember = activeUsername ? members.find((member) => member.username === activeUsername) : null;
   const signedInMemberPresent = Boolean(signedInMember?.present);
   const calendarProgress = monthlyProgress(now);
@@ -915,7 +925,7 @@ export default function Home() {
     const month = localDateKey(selectedMonthDate);
     const selectedNextMonthDate = nextMonthStartDate(selectedMonthDate);
     const selectedNextMonthKey = localDateKey(selectedNextMonthDate);
-    const selectedFinalSaturdayKey = localDateKey(finalSaturdayOfMonth(selectedMonthDate));
+    const selectedFinalSaturdayKey = lastSessionDateKeyOfMonth(selectedMonthDate);
     const rankingCacheKey = `aemit-ranking-cache-v4:${month}:${currentMonthKey}:${sessionMonthKey}:${previousMonthKey}`;
     const appDataCacheKey = `aemit-app-data-cache-v4:${month}:${currentMonthKey}:${sessionMonthKey}:${previousMonthKey}`;
     const loadRanking = async () => {
@@ -977,7 +987,7 @@ export default function Home() {
       const rankingSelect = "month, total_points, points_for, points_against, point_diff, matches_played, level_next_month, created_at, profiles!monthly_results_member_id_fkey(id, username, full_name, level)";
       const championMonthDates = recentMonthStarts(monthStartFromKey(currentMonthKey), 12);
       const championMonthKeys = championMonthDates.map(localDateKey);
-      const championFinalSessionKeys = championMonthDates.map((date) => localDateKey(finalSaturdayOfMonth(date)));
+      const championFinalSessionKeys = championMonthDates.map((date) => lastSessionDateKeyOfMonth(date));
       const colorForIndex = (index: number) => ["#e7ad26", "#6ba9de", "#df8d2a", "#6846e8", "#e56a4d", "#2ba98b"][index % 6];
       const initialsFromName = (name: string) => name.split(" ").map((part: string) => part[0]).slice(-2).join("");
       const zeroRowsFromProfiles = (profiles: SupabaseProfile[]) => [...profiles]
@@ -1061,7 +1071,7 @@ export default function Home() {
         const monthRows = championRowsByMonth.get(monthKey) ?? [];
         const hasRealRanking = monthRows.some((row) => row.matches_played > 0);
         const isPastMonth = monthKey < currentMonthKey;
-        const finalSessionCompleted = completedFinalSessionDates.has(localDateKey(finalSaturdayOfMonth(date)));
+        const finalSessionCompleted = completedFinalSessionDates.has(lastSessionDateKeyOfMonth(date));
         return hasRealRanking && (isPastMonth || finalSessionCompleted);
       });
       if (latestChampionMonth) {
@@ -1098,7 +1108,8 @@ export default function Home() {
     let cancelled = false;
     void loadRanking();
     return () => { cancelled = true; };
-  }, [activeUsername, rankingMonth, currentMonthKey, previousMonthKey, sessionMonthKey, rankingRefreshTick, historyRefreshTick]);
+  // sessionChangeState.version: the month's last session (for the champion) moves with a moved / cancelled session.
+  }, [activeUsername, rankingMonth, currentMonthKey, previousMonthKey, sessionMonthKey, rankingRefreshTick, historyRefreshTick, sessionChangeState.version]);
   useEffect(() => {
     if (!supabase || !activeUsername) return;
     const client = supabase;
@@ -1481,6 +1492,20 @@ export default function Home() {
   // scores can then only be viewed. app-data reloads when monthly_results changes, so every open screen locks.
   const sessionMonthClosed = rankingMonthKeys.includes(localDateKey(nextMonthStartDate(sessionMonthStart)));
   const canManageScores = canManageSession && !sessionMonthClosed;
+  // Admin / Sub-admin may move or cancel the coming session until numbers are drawn (the server checks again).
+  const sessionChangeable = canManageSession && !sessionCancelled && sessionDateKey === targetSessionDateKey(now) && ["draft", "checked_in"].includes(sessionStatus) && !Object.keys(validDrawn).length && !attendanceLocked;
+  // Everyone has answered (or it is the day) and too few are coming: the card offers to move or cancel.
+  const sessionShortfall = sessionChangeable && members.length > 0 && present.length < 5 && (allAttendanceDone || sessionDateKey === localDateKey(now));
+  const nextSessionAfterCancel = normalizeSessionDateKey(addDaysKey(sessionOriginalKey, 7));
+  const sendSessionChange = async (request: Parameters<typeof sessionChangeState.send>[1]) => {
+    const message = await sessionChangeState.send(sessionOriginalKey, request);
+    showPageToast(supabase ? `${message} Bot sẽ báo lên nhóm Zalo.` : message, "success");
+  };
+  const confirmSessionUndo = () => setConfirmation({
+    title: "Hoàn tác hủy buổi?",
+    message: `Buổi ${sessionDayLabel(sessionOriginalKey)} sẽ chơi như bình thường, ae điểm danh lại. Bot sẽ báo lên nhóm Zalo.`,
+    action: async () => { try { await sendSessionChange({ action: "undo" }); } catch (failure) { showPageToast(failure instanceof Error ? failure.message : "Không hoàn tác được."); } },
+  });
   const profileRows = ENABLE_TEST_FLOW ? (liveRankingRows.length ? liveRankingRows : currentRankingRows) : (currentRankingRows.length ? currentRankingRows : rankingRows);
   const profileAchievementMonth = ENABLE_TEST_FLOW ? sessionMonthLabel : currentMonthLabel;
   const profileRank = profileRows.findIndex((row) => row.name === currentUser.name) + 1;
@@ -1540,7 +1565,7 @@ export default function Home() {
         <i className="slide-indicator" aria-hidden="true" />
       </nav>
     </div>
-    <Presence show={calendarOpen}>{calendarOpen && <SessionCalendar today={now} sessions={historySessions} onClose={closeCalendar} />}</Presence>
+    <Presence show={calendarOpen}>{calendarOpen && <SessionCalendar today={now} sessions={historySessions} changesVersion={sessionChangeState.version} onClose={closeCalendar} />}</Presence>
     <AskClub />
     <Presence show={Boolean(logoutConfirmOpen)}>{logoutConfirmOpen && <ConfirmActionModal icon="logout" title="Đăng xuất?" message="Bạn có chắc muốn đăng xuất khỏi tài khoản này không?" confirmLabel="Đăng xuất" cancelLabel="Hủy" onCancel={() => setLogoutConfirmOpen(false)} onConfirm={() => { setLogoutConfirmOpen(false); endSession(); }} />}</Presence>
     <section className="content">
@@ -1567,9 +1592,14 @@ export default function Home() {
         <div className="home-top">
         <div className="next-session">
         <section className="hero">
-          <div className="hero-copy"><span className="live-dot">● {session.state}</span><h2>{sessionTitle(session.date)}</h2><p>{SESSION_TIME}</p></div>
-          {venues.ready && <VenueCard venue={venues.venue} canManage={canManageSession} onEdit={() => setVenueOpen(true)} />}
-          <div className="hero-stats"><div><b>{present.length}</b><small>THAM GIA</small></div><div><b>{notAttending.length}</b><small>KHÔNG THAM GIA</small></div></div>
+          {sessionCancelled
+            ? <SessionCancelledCopy originalDate={sessionOriginalKey} nextLabel={`${sessionWeekdayLabel(new Date(`${nextSessionAfterCancel}T00:00:00`))} ngày ${shortDateLabel(new Date(`${nextSessionAfterCancel}T00:00:00`))}`} canManage={canManageSession && sessionOriginalKey >= localDateKey(now)} onUndo={confirmSessionUndo} />
+            : <div className="hero-copy"><span className={`live-dot${session.state === SESSION_MOVED_STATE ? " is-moved" : ""}`}>● {session.state}</span><h2>{sessionTitle(session.date)}</h2><p>{sessionTime}</p>
+              {(sessionMove || (sessionChangeable && !sessionShortfall)) && <div className="sc-row">{sessionMove && <SessionMovedPill originalDate={sessionMove.originalDate} />}{sessionChangeable && !sessionShortfall && <SessionChangeButton moved={Boolean(sessionMove)} onClick={() => setSessionMoveOpen(true)} />}</div>}
+            </div>}
+          {venues.ready && !sessionCancelled && <VenueCard venue={venues.venue} canManage={canManageSession} onEdit={() => setVenueOpen(true)} />}
+          {sessionShortfall && <SessionShortfall going={present.length} needed={5} onMove={() => setSessionMoveOpen(true)} onCancel={() => setSessionCancelOpen(true)} />}
+          {!sessionCancelled && <div className="hero-stats"><div><b>{present.length}</b><small>THAM GIA</small></div><div><b>{notAttending.length}</b><small>KHÔNG THAM GIA</small></div></div>}
           <div className="hero-status">
           <div className="hero-progress">
             <span className="hero-progress-month">{currentMonthLabel.replace(", ", "/").toUpperCase()}</span>
@@ -1585,26 +1615,32 @@ export default function Home() {
         </div>
         {loginError && <div className="warning">{loginError}</div>}
         {attendanceChangeNotice && <div className="warning">{attendanceChangeNotice}</div>}
-        <SessionRulesContext.Provider value={sessionDateKey}>
-        {step === 0 && <CheckIn header={stepper} drawOpen={drawOpen} members={members} setMembers={setMembers} onContinue={() => setConfirmation({ title: "Xác nhận điểm danh", message: "Mở chọn số sau khi xác nhận toàn bộ thành viên đã phản hồi?", action: confirmAttendanceAndOpenDraw })} canSchedule={canSchedule} canManageSession={canManageSession} currentUser={currentUser} isCheckinWindowOpen={isCheckinWindowOpen} isCheckinTestMode={isCheckinTestMode} attendanceLocked={attendanceLocked} openSelfCheckin={() => { if (attendanceLocked) return; setCheckinPopupMode("manual"); setShowCheckin(true); }} onAnswer={(attending) => { if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} />}
+        {!sessionCancelled && <SessionRulesContext.Provider value={sessionDateKey}>
+        {step === 0 && <CheckIn header={stepper} movedTo={sessionMove ? sessionDayLabel(sessionDateKey) : undefined} drawOpen={drawOpen} members={members} setMembers={setMembers} onContinue={() => setConfirmation({ title: "Xác nhận điểm danh", message: "Mở chọn số sau khi xác nhận toàn bộ thành viên đã phản hồi?", action: confirmAttendanceAndOpenDraw })} canSchedule={canSchedule} canManageSession={canManageSession} currentUser={currentUser} isCheckinWindowOpen={isCheckinWindowOpen} isCheckinTestMode={isCheckinTestMode} attendanceLocked={attendanceLocked} openSelfCheckin={() => { if (attendanceLocked) return; setCheckinPopupMode("manual"); setShowCheckin(true); }} onAnswer={(attending) => { if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} />}
         {step === 1 && <Draw header={stepper} scenario={currentScheduleScenario} scheduleOpen={scheduleOpen} members={present} drawn={validDrawn} allDrawn={allDrawn} drawSelf={drawSelf} spinning={spinning} spinTarget={spinTarget} currentUser={currentUser} canManageSession={canManageSession} onContinue={() => setConfirmation({ title: "Xác nhận tạo lịch", message: "Tạo lịch thi đấu từ kết quả chọn số hiện tại?", action: confirmScheduleFromDraw })} />}
         {step === 2 && <Schedule eloByName={eloByName} header={stepper} monthClosed={canManageSession && sessionMonthClosed ? sessionMonthLabel : null} members={members} onEditingChange={(rows) => { editingScoreRows.current = new Set(rows); }} scenario={currentScheduleScenario} drawn={validDrawn} scores={scores} setScores={setScores} confirmedMatches={confirmedMatches} setConfirmedMatches={setConfirmedMatches} sessionId={sessionId} canManageScores={canManageScores} rankingRows={liveRankingRows} rankingMonth={sessionMonthLabel} onSaved={(completed) => { setSessionStatus(completed ? "completed" : "scheduled"); if (completed) setHistoryRefreshTick((tick) => tick + 1); setRankingMonth(ENABLE_TEST_FLOW ? sessionMonthLabel : currentMonthLabel); setRankingRefreshTick((tick) => tick + 1); }} />}
-        </SessionRulesContext.Provider>
+        </SessionRulesContext.Provider>}
         </>}
       </>}</div>
       {/* The site footer: who, when they play, where to reach them, the rules. Styles: app/footer.css. */}
       <footer className="site-footer">
         <img src="/club-logo.png" alt="" aria-hidden="true" />
         <b>ANH EM IT Badminton Club</b><i aria-hidden="true">·</i>
-        <span>Sáng Thứ Bảy, {SESSION_TIME}</span><i aria-hidden="true">·</i>
+        <span>Sáng Thứ Bảy, {DEFAULT_SESSION_TIME}</span><i aria-hidden="true">·</i>
         <span>Liên hệ: nhóm Zalo CLB</span><i aria-hidden="true">·</i>
         <button type="button" onClick={() => openScreen("rules")}>Thể lệ</button><i aria-hidden="true">·</i>
         <span>© {now.getFullYear()}</span>
       </footer>
     </section>
     <Presence show={isAdmin && Boolean(deletingMember)}>{isAdmin && deletingMember && <DeleteMemberModal member={deletingMember} onCancel={() => setDeletingMember(null)} onDeleted={() => { window.history.replaceState(null, "", "#members"); window.location.reload(); }} />}</Presence>
-    <Presence show={Boolean(showCheckin)}>{showCheckin && <CheckinModal member={activeUser} members={members} venue={venues.venue} onAnswer={(attending) => { closeCheckinPopup(); if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} onSkip={dismissCheckinPopupToAttendance} />}</Presence>
+    <Presence show={Boolean(showCheckin)}>{showCheckin && <CheckinModal member={activeUser} members={members} venue={venues.venue} eyebrow={sessionMove ? `BUỔI ĐÃ DỜI · ${sessionDayLabel(sessionDateKey).toUpperCase()}` : `BUỔI CHƠI ${sessionDayLabel(sessionDateKey).toUpperCase()}`} time={sessionTime} onAnswer={(attending) => { closeCheckinPopup(); if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} onSkip={dismissCheckinPopupToAttendance} />}</Presence>
     <Presence show={venueOpen && canManageSession}>{venueOpen && <VenueModal when={`${sessionWeekdayLabel(session.date)}, ${shortDateLabel(session.date).slice(0, 5)}`} usual={venues.usual} own={venues.own} onSave={venues.save} onUseUsual={venues.useUsual} onClose={() => setVenueOpen(false)} />}</Presence>
+    <Presence show={sessionMoveOpen && sessionChangeable}>{sessionMoveOpen && <SessionMoveModal originalDate={sessionOriginalKey} current={sessionMove?.sessionDate ? { sessionDate: sessionMove.sessionDate, sessionTime } : null} choices={moveChoicesFor(sessionOriginalKey, now)}
+      onSave={async (sessionDate, time, changeCourt) => { await sendSessionChange({ action: "move", sessionDate, sessionTime: time }); setSessionMoveOpen(false); if (changeCourt) setVenueOpen(true); }}
+      onUndo={async () => { await sendSessionChange({ action: "undo" }); setSessionMoveOpen(false); }}
+      onCancelSession={() => { setSessionMoveOpen(false); setSessionCancelOpen(true); }} onClose={() => setSessionMoveOpen(false)} />}</Presence>
+    <Presence show={sessionCancelOpen && sessionChangeable}>{sessionCancelOpen && <SessionCancelDialog originalDate={sessionOriginalKey} onConfirm={async () => { await sendSessionChange({ action: "cancel" }); setSessionCancelOpen(false); }} onClose={() => setSessionCancelOpen(false)} />}</Presence>
+    <Toast toast={pageToast} onClose={dismissPageToast} />
     <Presence show={Boolean(confirmation)}>{confirmation && <ConfirmActionModal title={confirmation.title} message={confirmation.message} onCancel={() => setConfirmation(null)} onConfirm={async () => { await confirmation.action(); setConfirmation(null); }} />}</Presence>
     <Presence show={celebrating && Boolean(champion)}>{champion && <ChampionCelebration name={champion.name} crown={<AppIcon name="crown" />} avatar={<div className={avatarClassName("avatar", champion)} style={avatarStyle(champion)}>{champion.initials}</div>} runnersUp={championRankingRows.slice(1, 3).map((row, index) => ({ rank: index + 2, name: row.name, avatar: <div className={avatarClassName("avatar", row)} style={avatarStyle(row)}>{row.initials}</div> }))} onClose={closeCelebration} />}</Presence>
     <Presence show={Boolean(showProfileCard)}>{showProfileCard && <><div className="modal-backdrop profile-backdrop" /><ProfilePopover member={currentUser} rank={profileRank} achievement={profileAchievement} achievementMonth={profileAchievementMonth} rankClass={profileRankClass} hasRankingData={profileHasRankingData} elo={profileElo} form={formByUsername[currentUser.username]} onClose={() => setShowProfileCard(false)} onLogout={() => { setShowProfileCard(false); setLogoutConfirmOpen(true); }} zalo={supabase ? { status: zaloStatus, onOpen: () => { setShowProfileCard(false); setZaloOpen(true); } } : undefined} /></>}</Presence>
@@ -1741,7 +1777,7 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
 // Level 2, so the two counts side by side say at a glance whether the session balances), and one line saying what the
 // session is waiting for. Each person's card takes the green wash when they are coming and the red one when they are
 // not (it sweeps in when an answer changes); a card still waiting stays plain.
-function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManageSession, currentUser, isCheckinWindowOpen, attendanceLocked, openSelfCheckin, onAnswer }: { header?: ReactNode; attendanceLocked?: boolean; drawOpen: boolean; members: Member[]; setMembers: (m: Member[]) => void; onContinue: () => void; canSchedule: boolean; canManageSession: boolean; currentUser: Member; isCheckinWindowOpen: boolean; isCheckinTestMode: boolean; openSelfCheckin: () => void; onAnswer: (attending: boolean) => void }) {
+function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManageSession, currentUser, isCheckinWindowOpen, attendanceLocked, openSelfCheckin, onAnswer, movedTo }: { header?: ReactNode; movedTo?: string; attendanceLocked?: boolean; drawOpen: boolean; members: Member[]; setMembers: (m: Member[]) => void; onContinue: () => void; canSchedule: boolean; canManageSession: boolean; currentUser: Member; isCheckinWindowOpen: boolean; isCheckinTestMode: boolean; openSelfCheckin: () => void; onAnswer: (attending: boolean) => void }) {
   const n = members.filter((m) => m.present).length;
   const l1 = members.filter((m) => m.present && m.level === 1).length;
   const l2 = n - l1;
@@ -1760,7 +1796,7 @@ function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManage
       ? <div className={`ci-me ${me.responded ? (me.present ? "is-in" : "is-out") : "is-idle"}`}>{!me.responded && clockIcon}<span>{me.responded ? `Bạn đã điểm danh: ${me.present ? "Tham gia" : "Không tham gia"}` : "Điểm danh mở vào thứ Tư"}</span></div>
       : me.responded
         ? <div className={`ci-me ${me.present ? "is-in" : "is-out"}`}><span>Bạn đã điểm danh: {me.present ? "Tham gia" : "Không tham gia"}</span><button type="button" className="ci-me-change" onClick={openSelfCheckin}>Đổi</button></div>
-        : <div className="ci-me is-ask"><p>Bạn có đi buổi này không?</p><small>Điểm danh để admin chốt danh sách</small><div className="ci-me-actions"><button type="button" className="primary" onClick={() => onAnswer(true)}>Tham gia</button><button type="button" className="secondary" onClick={() => onAnswer(false)}>Không tham gia</button></div></div>;
+        : <div className="ci-me is-ask"><p>{movedTo ? `Bạn có đi ${movedTo} không?` : "Bạn có đi buổi này không?"}</p><small>{movedTo ? "Buổi đã dời ngày, ae điểm danh lại nhé" : "Điểm danh để admin chốt danh sách"}</small><div className="ci-me-actions"><button type="button" className="primary" onClick={() => onAnswer(true)}>Tham gia</button><button type="button" className="secondary" onClick={() => onAnswer(false)}>Không tham gia</button></div></div>;
   const status = attendanceLocked
     ? <p className="ci-status">{lockIcon}<span>Đã có tỉ số · không đổi điểm danh được</span></p>
     : waiting > 0
@@ -3639,13 +3675,13 @@ function Login({ onLogin, error }: { onLogin: (username: string, password: strin
 }
 
 // The check-in prompt: who you are (your Level on the ring), the question, who has said yes so far, and the answer.
-function CheckinModal({ member, members, venue, onAnswer, onSkip }: { member: Member; members: Member[]; venue: SessionVenue | null; onAnswer: (attending: boolean) => void; onSkip: () => void }) {
+function CheckinModal({ member, members, venue, eyebrow, time, onAnswer, onSkip }: { member: Member; members: Member[]; venue: SessionVenue | null; eyebrow: string; time: string; onAnswer: (attending: boolean) => void; onSkip: () => void }) {
   const level = member.level === 1 ? 1 : 2;
   const coming = members.filter((m) => m.present && m.username !== member.username);
   const comingL1 = coming.filter((m) => m.level === 1).length;
   return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Điểm danh buổi chơi" {...backdropDismissProps(onSkip)}><section className="checkin-modal"><button className="modal-close" onClick={onSkip} aria-label="Đóng">×</button>
     <div className={`cm-me lv-${level}`}><div className={avatarClassName("avatar", member)} style={avatarStyle(member)}>{member.initials}</div><b>Level {level}</b></div>
-    <p className="eyebrow">BUỔI CHƠI THỨ BẢY</p><h2>Chào {member.name}, bạn có tham gia không?</h2>{venue && <VenueLine venue={venue} time={SESSION_TIME} />}<p>Chưa quyết định? Bấm × để điểm danh sau ở Trang chủ.</p>
+    <p className="eyebrow">{eyebrow}</p><h2>Chào {member.name}, bạn có tham gia không?</h2>{venue && <VenueLine venue={venue} time={time} />}<p>Chưa quyết định? Bấm × để điểm danh sau ở Trang chủ.</p>
     {coming.length > 0 && <div className="cm-who"><span className="cm-who-faces" aria-hidden="true">{coming.slice(0, 4).map((m) => <span key={m.username || m.name} className={avatarClassName("avatar", m)} style={avatarStyle(m)}>{m.initials}</span>)}</span><span><b>{coming.length} người</b> đã tham gia · <span className="lv-text lv-1">{comingL1} L1</span> · <span className="lv-text lv-2">{coming.length - comingL1} L2</span></span></div>}
     <div className="modal-actions"><button className="primary" onClick={() => onAnswer(true)}>Tôi tham gia</button><button className="secondary" onClick={() => onAnswer(false)}>Tôi không tham gia</button></div></section></div>;
 }

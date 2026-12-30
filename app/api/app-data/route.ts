@@ -4,6 +4,7 @@ import { startRatingForProfile } from "@/lib/elo/start-rating";
 import { isMissingEloFeature } from "@/lib/elo/server";
 import { getCloudinaryConfig } from "@/lib/cloudinary";
 import { nextMonthStart } from "@/lib/match-result";
+import { lastSessionDateKeyOfMonth } from "@/lib/session-dates";
 import { eloRankMoves, monthRankMoves } from "@/lib/rank-moves";
 import { cardArtUrl, cardArtVersion } from "@/lib/member-avatar";
 import { ApiError, jsonError, requireUser } from "@/lib/supabase-admin";
@@ -93,11 +94,6 @@ const monthStartFromKey = (key: string) => {
 };
 const monthLabel = (date: Date) => `Tháng ${date.getMonth() + 1}, ${date.getFullYear()}`;
 const nextMonthStartDate = (date: Date) => new Date(date.getFullYear(), date.getMonth() + 1, 1);
-const finalSaturdayOfMonth = (date: Date) => {
-  const finalSaturday = new Date(date.getFullYear(), date.getMonth() + 1, 0);
-  while (finalSaturday.getDay() !== 6) finalSaturday.setDate(finalSaturday.getDate() - 1);
-  return finalSaturday;
-};
 const recentMonthStarts = (start: Date, count: number) => Array.from({ length: count }, (_, index) => new Date(start.getFullYear(), start.getMonth() - index, 1));
 const initialsFromName = (name: string) => name.split(" ").map((part) => part[0]).slice(-2).join("");
 const profileFromJoin = (value: SupabaseProfile | SupabaseProfile[] | null | undefined) => Array.isArray(value) ? value[0] : value;
@@ -418,7 +414,7 @@ export async function GET(request: Request) {
     const selectedMonthDate = monthStartFromKey(month);
     const selectedNextMonthDate = nextMonthStartDate(selectedMonthDate);
     const selectedNextMonthKey = dateKey(selectedNextMonthDate);
-    const selectedFinalSaturdayKey = dateKey(finalSaturdayOfMonth(selectedMonthDate));
+    const selectedFinalSaturdayKey = lastSessionDateKeyOfMonth(selectedMonthDate);
     const championMonthDates = recentMonthStarts(monthStartFromKey(currentMonthKey), 12);
     const championMonthKeys = championMonthDates.map(dateKey);
     const requestedRankingMonths = [...new Set([month, currentMonthKey, sessionMonthKey, previousMonthKey, ...championMonthKeys])];

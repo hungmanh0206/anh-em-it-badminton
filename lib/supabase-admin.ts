@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { loadSessionChanges } from "@/lib/session-changes-server";
 
 export type MemberRole = "admin" | "sub-admin" | "member";
 export const SUB_ADMIN_ROLE_MARKER = "[aemit-role:sub-admin]";
@@ -81,6 +82,8 @@ export async function requireUser(request: Request) {
   const [{ data: authData, error: authError }, claimedProfile] = await Promise.all([
     admin.auth.getUser(token),
     claimedId ? admin.from("profiles").select(profileColumns).eq("id", claimedId).single() : Promise.resolve(null),
+    // Every signed-in request knows the moved / cancelled sessions before it works out a session date.
+    loadSessionChanges(admin),
   ]);
   if (authError || !authData.user) throw new ApiError(401, "Phiên đăng nhập không hợp lệ.");
 

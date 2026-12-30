@@ -2828,6 +2828,29 @@
     .session-result-score {
         corner-shape: round
     }
+    .sc-pill {
+        corner-shape: round
+    }
+    .sc-open:not(#_):not(#_):not(#_) {
+        corner-shape: round
+    }
+    .sc-short {
+        corner-shape: squircle
+    }
+    .sc-days button:not(#_):not(#_):not(#_) {
+        corner-shape: squircle
+    }
+    .sc-field {
+        corner-shape: squircle
+    }
+    .sc-cancel-icon {
+        corner-shape: round
+    }
+    @media (max-width: 600px) {
+        .sc-short {
+            corner-shape: squircle
+        }
+    }
     @media (max-width: 560px) {
         :is(.panel, .hero, .rules-section):not(#_):not(#_) {
             corner-shape: squircle !important

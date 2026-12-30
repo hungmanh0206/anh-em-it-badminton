@@ -9,9 +9,9 @@
 // Announcements only go out for the session in progress (its week, up to the day after it), so trying the app's test
 // flow on another day does not post in the group. A failed post is logged and never fails the action itself.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { finalSaturdayKey, monthCloseCheck } from "@/lib/month-close-server";
+import { finalSessionKey, monthCloseCheck } from "@/lib/month-close-server";
 import { openSessionDraw } from "@/lib/session-draw-open-server";
-import { dateFromKey, dateKey, isCheckinWindowOpenForDate, normalizeSessionDateKey, rescheduledOriginalDateKey, sessionWeekdayLabel, targetSessionDateKey } from "@/lib/session-dates";
+import { dateFromKey, dateKey, isCheckinWindowOpenForDate, normalizeSessionDateKey, rescheduledOriginalDateKey, sessionTimeFor, sessionWeekdayLabel, targetSessionDateKey } from "@/lib/session-dates";
 import { zaloApi } from "@/lib/zalo";
 import { monthRace } from "@/lib/month-race-server";
 import { venueMoved } from "@/lib/venue";
@@ -257,7 +257,7 @@ export async function announceVenueChange(admin: SupabaseClient, before: Session
   const now = await sessionVenue(admin, date);
   if (!before || !now || !venueMoved(before, now)) return;
   await postToClubGroup([
-    `ĐỔI SÂN buổi ${dayLabel(date)}, 07:00 – 09:00:`,
+    `ĐỔI SÂN buổi ${dayLabel(date)}, ${sessionTimeFor(date)}:`,
     `• Sân: ${now.name}`,
     ...(now.courtText ? [`• Số sân: ${now.courtText}`] : []),
     `• Địa chỉ: ${now.address}`,
@@ -322,8 +322,8 @@ export async function dailyReminder(admin: SupabaseClient) {
   if (monthError) throw monthError;
   const month = latest?.month as string | undefined;
   if (month) {
-    const finalSaturday = finalSaturdayKey(month);
-    if (today >= addDays(finalSaturday, 2) && today <= addDays(finalSaturday, 4) && (await monthCloseCheck(admin, month)).eligible) {
+    const finalSession = finalSessionKey(month);
+    if (today >= addDays(finalSession, 2) && today <= addDays(finalSession, 4) && (await monthCloseCheck(admin, month)).eligible) {
       const [year, monthNo] = month.split("-").map(Number);
       await post("close_month", `Buổi cuối tháng ${monthNo}/${year} đã nhập xong điểm. Admin chốt BXH tháng ${monthNo} được rồi (trong app, hoặc nhắc bot «chốt BXH»).`);
     }
