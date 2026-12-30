@@ -783,19 +783,24 @@ async function handleMessage(message: { text: string; date?: number; displayName
       let phrase = "xác nhận hủy buổi";
       if (kind === "move_session" || kind === "confirm_move_session") {
         const choices = moveChoicesFor(originalDate, now);
-        const day = choices.find((key) => dateFromKey(key).getDay() === parsed.weekday
-          && (!parsed.dayOfMonth || (Number(key.slice(8, 10)) === parsed.dayOfMonth && Number(key.slice(5, 7)) === parsed.monthNo)));
-        if (!day) {
-          await reply(`Buổi ${saturday} chỉ dời được sang một ngày từ mai đến trước buổi kế tiếp: ${choices.map(sessionDayLabel).join(", ") || "không còn ngày nào"}.`);
-          return;
-        }
         const time = parseSessionTime(parsed.time);
         if (!time) {
           await reply("Giờ chơi chưa đúng, ví dụ: «dời buổi sang chủ nhật lúc 17h-19h».");
           return;
         }
+        // Today only at a time still to come.
+        const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+        const later = (key: string) => key !== todayKey || Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) > now.getHours() * 60 + now.getMinutes();
+        const day = choices.find((key) => dateFromKey(key).getDay() === parsed.weekday && later(key)
+          && (!parsed.dayOfMonth || (Number(key.slice(8, 10)) === parsed.dayOfMonth && Number(key.slice(5, 7)) === parsed.monthNo)));
+        if (!day) {
+          await reply(`Buổi ${saturday} chỉ dời được sang một ngày, giờ chưa qua, từ hôm nay đến trước buổi kế tiếp: ${choices.map(sessionDayLabel).join(", ") || "không còn ngày nào"}.`);
+          return;
+        }
         action = { action: "move", sessionDate: day, sessionTime: time };
-        line = `Dời buổi ${saturday} sang ${sessionDayLabel(day)}, ${time}. Điểm danh làm lại từ đầu, bot báo lên nhóm.`;
+        line = day === originalDate
+          ? `Đổi giờ buổi ${saturday} sang ${time}. Điểm danh làm lại từ đầu, bot báo lên nhóm.`
+          : `Dời buổi ${saturday} sang ${sessionDayLabel(day)}, ${time}. Điểm danh làm lại từ đầu, bot báo lên nhóm.`;
         const short = dateFromKey(day).getDay() === 0 ? "CN" : `T${dateFromKey(day).getDay() + 1}`;
         phrase = `xác nhận dời buổi sang ${short} ${Number(day.slice(8, 10))}/${Number(day.slice(5, 7))}${parsed.time ? ` ${parsed.time}` : ""}`;
       }

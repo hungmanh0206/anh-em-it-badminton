@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { lunarMonthLabel, lunarYearName, solarToLunar } from "@/lib/lunar";
-import { dateKey, movedSessionChangeOn, sessionChangeFor, sessionDatesOfMonth, sessionDayLabel } from "@/lib/session-dates";
+import { dateKey, movedSessionChangeOn, sessionChangeFor, sessionDatesOfMonth, sessionDayLabel, sessionTimeFor } from "@/lib/session-dates";
 import { backdropDismissProps } from "./modal";
 
 export type CalendarSession = { date: string; matches: number; attendees: number };
@@ -116,6 +116,7 @@ export function SessionCalendar({ today, sessions, changesVersion = 0, onClose }
     if (change?.kind === "moved" && change.sessionDate && change.sessionDate !== key) return `Dời sang ${sessionDayLabel(change.sessionDate)}`;
     if (change?.kind === "cancelled") return "Đã hủy · tuần này nghỉ";
     const from = movedSessionChangeOn(key)?.originalDate;
+    if (from === key && upcoming.has(key)) return `Đổi giờ · ${sessionTimeFor(key)}`;
     if (from && upcoming.has(key)) return key === todayKey ? `Hôm nay · dời từ ${sessionDayLabel(from)}` : `Dời từ ${sessionDayLabel(from)}`;
     if (key === nextSessionKey) return key === todayKey ? "Buổi thi đấu hôm nay" : "Buổi thi đấu sắp tới";
     if (upcoming.has(key)) return "Buổi thi đấu";

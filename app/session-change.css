@@ -154,8 +154,8 @@
 
 .sc-days {
   display: grid;
-  /* Up to nine days on one row; more take a second. */
-  grid-template-columns: repeat(auto-fit, minmax(50px, 1fr));
+  /* A week to a row, as on a calendar. */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
   margin-bottom: var(--block-gap);
 }
@@ -224,19 +224,6 @@
 
 :root .sc-days button[aria-checked="true"].is-sunday small {
   color: #a3271f;
-}
-
-.sc-days button.is-old:not(#_):not(#_):not(#_) {
-  background: transparent;
-  cursor: default;
-  opacity: 1;
-}
-
-.sc-days .is-old b {
-  color: var(--bar-muted);
-  text-decoration: line-through;
-  text-decoration-thickness: 2px;
-  opacity: 0.7;
 }
 
 @media (hover: hover) {
@@ -380,8 +367,8 @@
 
 @media (max-width: 560px) {
   .sc-days {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
   }
 
   .sc-fields {

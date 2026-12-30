@@ -87,10 +87,21 @@ test("cancelled: the week shows «Tuần này nghỉ», check-in is closed, no s
   assert.equal(lastSessionDateKeyOfMonth(new Date(2027, 0, 1)), "2027-01-23");
 });
 
-test("the days a session may move to: tomorrow on, between the sessions around it", () => {
+test("the days a session may move to: today on (its own Saturday too, for another time), between the sessions around it", () => {
   setSessionChanges([]);
-  assert.deepEqual(moveChoicesFor("2027-01-02", at("2026-12-30")), ["2026-12-31", "2027-01-01", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"]);
+  assert.deepEqual(moveChoicesFor("2027-01-02", at("2026-12-30")), ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"]);
   setSessionChanges([moved("2027-01-09", "2027-01-07")]);
-  assert.deepEqual(moveChoicesFor("2027-01-02", at("2027-01-01")), ["2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06"]);
+  assert.deepEqual(moveChoicesFor("2027-01-02", at("2027-01-01")), ["2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06"]);
+  setSessionChanges([]);
+});
+
+test("the same Saturday at another time: «Đã đổi giờ», the new time, no other day involved", () => {
+  setSessionChanges([moved("2027-01-02", "2027-01-02", "2026-12-30", "17:00 – 19:00")]);
+  assert.equal(targetSessionDateKey(at("2027-01-01")), "2027-01-02");
+  assert.equal(sessionStateForDate(at("2027-01-01")), "ĐÃ ĐỔI GIỜ");
+  assert.equal(sessionTimeFor("2027-01-02"), "17:00 – 19:00");
+  assert.equal(isCheckinWindowOpenForDate(at("2027-01-02")), true);
+  assert.equal(scoreGraceSessionDateKey(at("2027-01-03")), "2027-01-02");
+  assert.deepEqual(keys(sessionDatesOfMonth(new Date(2027, 0, 1))).slice(0, 2), ["2027-01-02", "2027-01-09"]);
   setSessionChanges([]);
 });

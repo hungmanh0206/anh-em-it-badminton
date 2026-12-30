@@ -5,6 +5,7 @@ import { backdropDismissProps } from "@/app/ui/modal";
 import { supabase } from "@/lib/supabase";
 import {
   dateFromKey,
+  dateKey,
   DEFAULT_SESSION_TIME,
   sessionChanges,
   sessionDayLabel,
@@ -101,18 +102,21 @@ const InfoIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="1
 const MoveIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4M10 15h5M13 13l2 2-2 2" /></svg>;
 
 /** «Dời từ Thứ 7 02/01», under the title of a moved session. */
-export function SessionMovedPill({ originalDate }: { originalDate: string }) {
-  return <span className="sc-pill">Dời từ <s>{sessionDayLabel(originalDate)}</s></span>;
+export function SessionMovedPill({ originalDate, retimed }: { originalDate: string; retimed?: boolean }) {
+  return retimed
+    ? <span className="sc-pill">Đổi giờ từ <s>{DEFAULT_SESSION_TIME}</s></span>
+    : <span className="sc-pill">Dời từ <s>{sessionDayLabel(originalDate)}</s></span>;
 }
 
 /** Admin / Sub-admin, beside the session's time: opens the window to move (or cancel) it. */
 export function SessionChangeButton({ moved, onClick }: { moved: boolean; onClick: () => void }) {
-  return <button type="button" className="sc-open" onClick={onClick}><MoveIcon /><span>{moved ? "Đổi ngày" : "Dời / hủy buổi"}</span></button>;
+  return <button type="button" className="sc-open" onClick={onClick}><MoveIcon /><span>{moved ? "Đổi ngày giờ" : "Dời / hủy buổi"}</span></button>;
 }
 
 /** The window to move this week's session: the new day, its time and court. */
-export function SessionMoveModal({ originalDate, current, choices, onSave, onUndo, onCancelSession, onClose }: {
+export function SessionMoveModal({ originalDate, current, choices, now, onSave, onUndo, onCancelSession, onClose }: {
   originalDate: string;
+  now: Date;
   /** Where the session is now, when it was moved already. */
   current: { sessionDate: string; sessionTime: string } | null;
   choices: string[];
@@ -121,13 +125,28 @@ export function SessionMoveModal({ originalDate, current, choices, onSave, onUnd
   onCancelSession: () => void;
   onClose: () => void;
 }) {
+  const todayKey = dateKey(now);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  // Only times still to come: today keeps the slots that start later than now.
+  const timesFor = (key: string) => key === todayKey ? TIME_CHOICES.filter((value) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5)) > nowMinutes) : TIME_CHOICES;
+  const days = choices.filter((key) => timesFor(key).length > 0);
+  // Where the session is now: what saving must change (the day, the time or both).
+  const currentDay = current?.sessionDate ?? originalDate;
+  const currentTime = current?.sessionTime ?? DEFAULT_SESSION_TIME;
   const [day, setDay] = useState(current?.sessionDate ?? "");
-  const [time, setTime] = useState(current?.sessionTime ?? DEFAULT_SESSION_TIME);
+  const [time, setTime] = useState(currentTime);
   const [changeCourt, setChangeCourt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const days = [...new Set([...choices, originalDate])].sort();
-  const times = TIME_CHOICES.includes(time) ? TIME_CHOICES : [...TIME_CHOICES, time].sort();
+  const offered = day ? timesFor(day) : TIME_CHOICES;
+  const times = offered.includes(time) || (day === todayKey) ? offered : [...offered, time].sort();
+  const pickDay = (key: string) => {
+    setDay(key);
+    setError("");
+    // A time that has passed today moves to the first one still to come.
+    const open = timesFor(key);
+    if (key === todayKey && !open.includes(time)) setTime(open[0]);
+  };
   const run = async (action: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -138,7 +157,8 @@ export function SessionMoveModal({ originalDate, current, choices, onSave, onUnd
     }
   };
   const save = () => {
-    if (!day) return setError("Chọn ngày mới cho buổi chơi.");
+    if (!day) return setError("Chọn ngày cho buổi chơi.");
+    if (day === currentDay && time === currentTime) return setError(`Buổi đang ở ${sessionDayLabel(day)}, ${time} rồi. Chọn ngày hoặc giờ khác.`);
     void run(() => onSave(day, time, changeCourt));
   };
   const close = () => { if (!busy) onClose(); };
@@ -146,21 +166,21 @@ export function SessionMoveModal({ originalDate, current, choices, onSave, onUnd
     <form className="checkin-modal venue-modal sc-modal" noValidate onSubmit={(event) => { event.preventDefault(); save(); }}>
       <button type="button" className="modal-close" onClick={close} aria-label="Đóng">×</button>
       <h2>Dời buổi {sessionDayLabel(originalDate)}</h2>
-      <p className="venue-when">Chọn ngày ae đã thống nhất.</p>
-      <p className="sc-label" id="sc-days">Ngày mới</p>
+      <p className="venue-when">Chọn ngày và giờ ae đã thống nhất. Giữ ngày cũ, đổi giờ cũng được.</p>
+      <p className="sc-label" id="sc-days">Ngày</p>
       <div className="sc-days" role="radiogroup" aria-labelledby="sc-days">
         {days.map((key) => {
           const date = dateFromKey(key);
-          const old = key === originalDate;
-          return <button type="button" key={key} role="radio" aria-checked={day === key} disabled={old || busy} className={`${old ? "is-old" : ""}${date.getDay() === 0 ? " is-sunday" : ""}`} onClick={() => { setDay(key); setError(""); }} aria-label={old ? `${sessionDayLabel(key)}, ngày cũ` : sessionDayLabel(key)}>
-            <small>{WEEKDAY_SHORT[date.getDay()]}</small><b>{key.slice(8, 10)}</b><em>{old ? "Ngày cũ" : `Tháng ${date.getMonth() + 1}`}</em>
+          const note = key === originalDate ? "Ngày cũ" : key === todayKey ? "Hôm nay" : `Tháng ${date.getMonth() + 1}`;
+          return <button type="button" key={key} role="radio" aria-checked={day === key} disabled={busy} className={`${key === originalDate ? "is-old" : ""}${date.getDay() === 0 ? " is-sunday" : ""}`} onClick={() => pickDay(key)} aria-label={`${sessionDayLabel(key)}, ${note}`}>
+            <small>{WEEKDAY_SHORT[date.getDay()]}</small><b>{key.slice(8, 10)}</b><em>{note}</em>
           </button>;
         })}
       </div>
       <p className="sc-label">Giờ và sân</p>
       <div className="sc-fields">
         <label className="sc-field"><span>Giờ chơi</span><b>{time}</b><Chevron />
-          <select value={time} onChange={(event) => setTime(event.target.value)} disabled={busy} aria-label="Giờ chơi">{times.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+          <select value={time} onChange={(event) => { setTime(event.target.value); setError(""); }} disabled={busy} aria-label="Giờ chơi">{times.map((value) => <option key={value} value={value}>{value}</option>)}</select>
         </label>
         <label className="sc-field"><span>Sân</span><b>{changeCourt ? "Đổi sân sau khi lưu" : "Giữ sân cũ"}</b><Chevron />
           <select value={changeCourt ? "change" : "keep"} onChange={(event) => setChangeCourt(event.target.value === "change")} disabled={busy} aria-label="Sân">
@@ -168,7 +188,7 @@ export function SessionMoveModal({ originalDate, current, choices, onSave, onUnd
           </select>
         </label>
       </div>
-      <p className="sc-info"><InfoIcon /><span>{day ? <>Ae sẽ điểm danh lại cho <b>{sessionDayLabel(day)}</b>. Bot báo lên nhóm Zalo ngay khi lưu.</> : "Ae sẽ điểm danh lại cho ngày mới. Bot báo lên nhóm Zalo ngay khi lưu."}</span></p>
+      <p className="sc-info"><InfoIcon /><span>{day ? <>Ae sẽ điểm danh lại cho <b>{sessionDayLabel(day)}, {time}</b>. Bot báo lên nhóm Zalo ngay khi lưu.</> : "Ae sẽ điểm danh lại cho ngày giờ mới. Bot báo lên nhóm Zalo ngay khi lưu."}</span></p>
       {error && <p className="venue-error" role="alert">{error}</p>}
       <div className="sc-links">
         {current && <button type="button" className="venue-usual" disabled={busy} onClick={() => void run(onUndo)}>Hoàn tác: về lại {sessionDayLabel(originalDate)}</button>}

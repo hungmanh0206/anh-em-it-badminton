@@ -109,6 +109,10 @@ export const homeSessionDateKey = (now: Date) => scoreGraceSessionDateKey(now) ?
 
 export const SESSION_CANCELLED_STATE = "TUẦN NÀY NGHỈ";
 export const SESSION_MOVED_STATE = "ĐÃ DỜI NGÀY";
+export const SESSION_RETIMED_STATE = "ĐÃ ĐỔI GIỜ";
+
+/** A session kept on its Saturday but played at another time. */
+export const isRetimedSession = (key: string) => movedSessionChangeOn(key)?.originalDate === key;
 
 export const sessionStateForDate = (now: Date) => {
   const today = dateKey(now);
@@ -116,7 +120,7 @@ export const sessionStateForDate = (now: Date) => {
   const sessionDate = targetSessionDateKey(now);
   if (isSessionCancelled(sessionDate)) return SESSION_CANCELLED_STATE;
   if (today === sessionDate) return "ĐANG DIỄN RA";
-  if (movedSessionChangeOn(sessionDate)) return SESSION_MOVED_STATE;
+  if (movedSessionChangeOn(sessionDate)) return isRetimedSession(sessionDate) ? SESSION_RETIMED_STATE : SESSION_MOVED_STATE;
   return isCheckinWindowOpenForDate(now) ? "CHƯA DIỄN RA" : "CHỜ THỨ TƯ";
 };
 
@@ -147,15 +151,16 @@ export const lastSessionDateKeyOfMonth = (date: Date) => {
   return dateKey(finalSaturday);
 };
 
-/** The days a session may be moved to: from tomorrow, after the previous session and before the next one. */
+/** The days a session may be moved to: from today (a time still to come), after the previous session and before the
+ *  next one. Its own Saturday is one of them: the same day at another time. */
 export const moveChoicesFor = (originalDate: string, now: Date) => {
-  const tomorrow = addDaysKey(dateKey(now), 1);
+  const today = dateKey(now);
   const previous = normalizeSessionDateKey(addDaysKey(originalDate, -7));
   const next = normalizeSessionDateKey(addDaysKey(originalDate, 7));
   const keys: string[] = [];
   for (let offset = -6; offset <= 6; offset += 1) {
     const key = addDaysKey(originalDate, offset);
-    if (key === originalDate || key < tomorrow || key <= previous || key >= next) continue;
+    if (key < today || key <= previous || key >= next) continue;
     if (changes.some((change) => change.originalDate !== originalDate && change.sessionDate === key)) continue;
     keys.push(key);
   }

@@ -12,6 +12,7 @@ import {
   rescheduledOriginalDateKey,
   sessionChangeFor,
   sessionDayLabel,
+  sessionTimeFor,
   targetSessionDateKey,
 } from "@/lib/session-dates";
 import { ApiError } from "@/lib/supabase-admin";
@@ -107,7 +108,7 @@ async function moveVenue(admin: SupabaseClient, from: string, to: string) {
 export type SessionChangeResult = { message: string; announcement: string };
 
 /** Moves, cancels or restores this week's session; returns what to tell the person and what to post in the group. */
-export async function changeComingSession(admin: SupabaseClient, change: SessionChangeAction, by: string): Promise<SessionChangeResult> {
+export async function changeComingSession(admin: SupabaseClient, request: SessionChangeAction, by: string): Promise<SessionChangeResult> {
   // Before migration 030 nothing may be touched: the check-in would be emptied with no change to show for it.
   const probe = await admin.from("session_changes").select("original_date").limit(1);
   if (probe.error) throw tableError(probe.error);
@@ -116,10 +117,24 @@ export async function changeComingSession(admin: SupabaseClient, change: Session
   const existing = sessionChangeFor(originalDate);
   const saturday = sessionDayLabel(originalDate);
   if (row) await assertNotStarted(admin, row.id, row.status);
+  const today = dateKey(now);
+  // Only a time still to come: a session moved to today must start later than now.
+  const startsLater = (date: string, time: string) => {
+    if (date !== today) return date > today;
+    const [hours, minutes] = time.slice(0, 5).split(":").map(Number);
+    return hours * 60 + minutes > now.getHours() * 60 + now.getMinutes();
+  };
+  let change = request;
+  if (change.action === "move") {
+    const time = change.sessionTime || DEFAULT_SESSION_TIME;
+    if (change.sessionDate === playedOn && time === sessionTimeFor(playedOn)) throw new ApiError(409, `Buổi đang ở ${sessionDayLabel(playedOn)}, ${time} rồi. Chọn ngày hoặc giờ khác.`);
+    // Back to its own Saturday at the usual time is no change at all.
+    if (change.sessionDate === originalDate && time === DEFAULT_SESSION_TIME) change = { action: "undo" };
+  }
 
   if (change.action === "undo") {
     if (!existing) throw new ApiError(409, `Buổi ${saturday} chưa bị dời hay hủy.`);
-    if (originalDate < dateKey(now)) throw new ApiError(409, `${saturday} đã qua nên không hoàn tác được. Dời buổi sang ngày khác nếu cần.`);
+    if (!startsLater(originalDate, DEFAULT_SESSION_TIME)) throw new ApiError(409, `${saturday}, ${DEFAULT_SESSION_TIME} đã qua nên không hoàn tác được. Dời buổi sang ngày hoặc giờ khác nếu cần.`);
     if (row) await resetSessionTo(admin, row.id, originalDate);
     await moveVenue(admin, playedOn, originalDate);
     const { error } = await admin.from("session_changes").delete().eq("original_date", originalDate);
@@ -148,8 +163,9 @@ export async function changeComingSession(admin: SupabaseClient, change: Session
   }
 
   const choices = moveChoicesFor(originalDate, now);
-  if (!choices.includes(change.sessionDate)) throw new ApiError(400, `Chỉ dời được sang một ngày từ mai đến trước buổi kế tiếp, không trùng buổi khác.`);
+  if (!choices.includes(change.sessionDate)) throw new ApiError(400, `Chỉ dời được sang một ngày từ hôm nay đến trước buổi kế tiếp, không trùng buổi khác.`);
   const sessionTime = change.sessionTime || DEFAULT_SESSION_TIME;
+  if (!startsLater(change.sessionDate, sessionTime)) throw new ApiError(400, `${sessionTime} hôm nay đã qua, chọn giờ muộn hơn.`);
   if (existing?.kind === "moved" && existing.sessionDate === change.sessionDate && (existing.sessionTime || DEFAULT_SESSION_TIME) === sessionTime) {
     throw new ApiError(409, `Buổi đã ở ${sessionDayLabel(change.sessionDate)}, ${sessionTime} rồi.`);
   }
@@ -177,6 +193,14 @@ export async function changeComingSession(admin: SupabaseClient, change: Session
   await loadSessionChanges(admin, true);
   const day = sessionDayLabel(change.sessionDate);
   const venue = await venueReminderLine(admin, change.sessionDate);
+  // The same Saturday at another time.
+  if (change.sessionDate === originalDate) return {
+    message: `Đã đổi giờ buổi ${day} sang ${sessionTime}.`,
+    announcement: [
+      `ĐỔI GIỜ: buổi ${day} chuyển sang ${sessionTime} (không phải ${DEFAULT_SESSION_TIME} như mọi khi).`,
+      "Điểm danh làm lại từ đầu: cả nhà vào app bấm Tham gia / Không tham gia, hoặc nhắc bot «điểm danh» / «không đi được».",
+    ].join("\n") + venue,
+  };
   return {
     message: `Đã dời buổi sang ${day}, ${sessionTime}.`,
     announcement: [
