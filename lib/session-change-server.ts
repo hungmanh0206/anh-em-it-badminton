@@ -10,6 +10,7 @@ import {
   moveChoicesFor,
   normalizeSessionDateKey,
   rescheduledOriginalDateKey,
+  saturdayOnOrAfterKey,
   sessionChangeFor,
   sessionDayLabel,
   sessionTimeFor,
@@ -212,3 +213,53 @@ export async function changeComingSession(admin: SupabaseClient, request: Sessio
 
 /** Tells the group; a failed post never fails the change itself. */
 export const announceSessionChange = (result: SessionChangeResult) => postToClubGroup(result.announcement);
+
+/** How many must come for a session to be played (the schedule templates start at 5). */
+const MIN_PLAYERS = 5;
+/** How far back the morning run looks, so a missed run still catches up within the week. */
+const UNPLAYED_LOOKBACK_DAYS = 7;
+
+/** A session whose day has passed with too few coming and nothing played (no number drawn, no match): it did not take
+ *  place, so it is marked cancelled (out of the month) instead of slipping by as a session of the month. Run by the
+ *  morning cron (app/api/zalo/reminder); returns the Saturdays it cancelled, after telling the club group. */
+export async function cancelUnplayedSessions(admin: SupabaseClient) {
+  const probe = await admin.from("session_changes").select("original_date").limit(1);
+  if (probe.error) return [];
+  await loadSessionChanges(admin, true);
+  const today = dateKey(vietnamNow());
+  const cancelled: string[] = [];
+  // Every Saturday whose session (moved or not) fell in the last week.
+  for (let saturday = saturdayOnOrAfterKey(addDaysKey(today, -UNPLAYED_LOOKBACK_DAYS - 6)); saturday < addDaysKey(today, 7); saturday = addDaysKey(saturday, 7)) {
+    const change = sessionChangeFor(saturday);
+    if (change?.kind === "cancelled") continue;
+    const playedOn = normalizeSessionDateKey(saturday);
+    if (playedOn >= today || playedOn < addDaysKey(today, -UNPLAYED_LOOKBACK_DAYS)) continue;
+    const { data: rows, error } = await admin.from("play_sessions").select("id, session_date, status").in("session_date", [...new Set([playedOn, saturday])]);
+    if (error) throw error;
+    const row = (rows || []).find((session) => session.session_date === playedOn) ?? rows?.[0] ?? null;
+    if (row) {
+      if (!["draft", "checked_in"].includes(row.status)) continue;
+      const [{ count: drawn, error: drawnError }, { count: matches, error: matchesError }, { count: going, error: goingError }] = await Promise.all([
+        admin.from("attendances").select("member_id", { count: "exact", head: true }).eq("session_id", row.id).not("drawn_number", "is", null),
+        admin.from("matches").select("id", { count: "exact", head: true }).eq("session_id", row.id),
+        admin.from("attendances").select("member_id", { count: "exact", head: true }).eq("session_id", row.id).eq("choice", "attending"),
+      ]);
+      if (drawnError) throw drawnError;
+      if (matchesError) throw matchesError;
+      if (goingError) throw goingError;
+      if (drawn || matches || (going ?? 0) >= MIN_PLAYERS) continue;
+      await resetSessionTo(admin, row.id, saturday);
+    }
+    await moveVenue(admin, playedOn, saturday);
+    const { error: saveError } = await admin.from("session_changes").upsert({
+      original_date: saturday, kind: "cancelled", session_date: null, session_time: null, changed_on: today, created_by: null, created_at: new Date().toISOString(),
+    });
+    if (saveError) throw saveError;
+    cancelled.push(saturday);
+    const label = sessionDayLabel(saturday);
+    await postToClubGroup(`Buổi ${label}${change ? ` (đã dời sang ${sessionDayLabel(playedOn)}, ${sessionTimeFor(playedOn)})` : ""} đã qua mà chưa đủ ${MIN_PLAYERS} người, không có trận nào: bot ghi là HỦY BUỔI, không tính vào tháng.`)
+      .catch((failure) => console.error("Unplayed session: group not told", failure));
+  }
+  if (cancelled.length) await loadSessionChanges(admin, true);
+  return cancelled;
+}
