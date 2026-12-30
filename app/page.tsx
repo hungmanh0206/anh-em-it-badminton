@@ -28,7 +28,7 @@ import { ThemeToggle } from "@/app/ui/theme-toggle";
 import { Toast, useToast } from "@/app/ui/toast";
 import { setRememberLogin, supabase } from "@/lib/supabase";
 import { LoginRestoring, LoginScreen } from "./ui/login-screen";
-import { addDaysKey, DEFAULT_SESSION_TIME, homeSessionDateKey, isCheckinWindowOpenForDate, isSessionCancelled, lastSessionDateKeyOfMonth, moveChoicesFor, movedSessionChangeOn, normalizeSessionDateKey, SESSION_MOVED_STATE, SESSION_RETIMED_STATE, sessionDayLabel, sessionTimeFor, targetSessionDateKey, scoreGraceSessionDateKey, sessionDatesOfMonth, sessionStateForDate, sessionWeekdayLabel, sessionWeekInMonth } from "@/lib/session-dates";
+import { addDaysKey, DEFAULT_SESSION_TIME, homeSessionDateKey, isCheckinWindowOpenForDate, isSessionCancelled, lastSessionDateKeyOfMonth, moveChoicesFor, moveTimesOn, movedSessionChangeOn, openMoveDaysFor, normalizeSessionDateKey, SESSION_MOVED_STATE, SESSION_RETIMED_STATE, sessionDayLabel, sessionTimeFor, targetSessionDateKey, scoreGraceSessionDateKey, sessionDatesOfMonth, sessionStateForDate, sessionWeekdayLabel, sessionWeekInMonth } from "@/lib/session-dates";
 import { findScheduleScenario, scheduleParticipants, scheduleScenarios, slotLevel, type ParticipantCount, type ScheduleMatch, type ScheduleScenario } from "@/lib/schedule-scenarios";
 import { drawSlotsForLevel, isDrawSlotValid, LEVEL_RULES_FROM, LEVEL_TWO_FIRST_SLOT, levelTwoFirstSlotFor } from "@/lib/draw-reassign";
 import { ELO_LEVEL_ONE_SIZE, ELO_SCALE } from "@/lib/elo/constants";
@@ -1501,6 +1501,9 @@ export default function Home() {
   const nextSessionAfterCancel = normalizeSessionDateKey(addDaysKey(sessionOriginalKey, 7));
   const sendSessionChange = async (request: Parameters<typeof sessionChangeState.send>[1]) => {
     const message = await sessionChangeState.send(sessionOriginalKey, request);
+    // The server resets check-in for the new day or time: start over here at once, not only when realtime catches up.
+    setMembers((list) => list.map((member) => ({ ...member, present: false, responded: false })));
+    setSessionStatus("draft");
     showPageToast(supabase ? `${message} Bot sẽ báo lên nhóm Zalo.` : message, "success");
   };
   const confirmSessionUndo = () => setConfirmation({
@@ -1595,7 +1598,7 @@ export default function Home() {
         <div className="next-session">
         <section className="hero">
           {sessionCancelled
-            ? <SessionCancelledCopy originalDate={sessionOriginalKey} nextLabel={`${sessionWeekdayLabel(new Date(`${nextSessionAfterCancel}T00:00:00`))} ngày ${shortDateLabel(new Date(`${nextSessionAfterCancel}T00:00:00`))}`} canManage={canManageSession && sessionOriginalKey >= localDateKey(now)} onUndo={confirmSessionUndo} />
+            ? <SessionCancelledCopy originalDate={sessionOriginalKey} nextLabel={`${sessionWeekdayLabel(new Date(`${nextSessionAfterCancel}T00:00:00`))} ngày ${shortDateLabel(new Date(`${nextSessionAfterCancel}T00:00:00`))}`} canManage={canManageSession && sessionOriginalKey >= localDateKey(now) && moveTimesOn(sessionOriginalKey, now).includes(DEFAULT_SESSION_TIME)} onUndo={confirmSessionUndo} />
             : <div className="hero-copy"><span className={`live-dot${session.state === SESSION_MOVED_STATE || session.state === SESSION_RETIMED_STATE ? " is-moved" : ""}`}>● {session.state}</span><h2>{sessionTitle(session.date)}</h2><p>{sessionTime}</p>
               {(sessionMove || sessionChangeable) && <div className="sc-row">{sessionMove && <SessionMovedPill originalDate={sessionMove.originalDate} retimed={sessionRetimed} />}{sessionChangeable && <SessionChangeButton moved={Boolean(sessionMove)} onClick={() => setSessionMoveOpen(true)} />}</div>}
             </div>}
@@ -1617,7 +1620,7 @@ export default function Home() {
         {loginError && <div className="warning">{loginError}</div>}
         {attendanceChangeNotice && <div className="warning">{attendanceChangeNotice}</div>}
         {!sessionCancelled && <SessionRulesContext.Provider value={sessionDateKey}>
-        {step === 0 && <CheckIn header={stepper} shortfall={sessionShortfall ? { onMove: () => setSessionMoveOpen(true), onCancel: () => setSessionCancelOpen(true) } : undefined} movedTo={sessionMove ? `${sessionDayLabel(sessionDateKey)}, ${sessionTime}` : undefined} movedNote={sessionRetimed ? "Buổi đã đổi giờ, ae điểm danh lại nhé" : undefined} drawOpen={drawOpen} members={members} setMembers={setMembers} onContinue={() => setConfirmation({ title: "Xác nhận điểm danh", message: "Mở chọn số sau khi xác nhận toàn bộ thành viên đã phản hồi?", action: confirmAttendanceAndOpenDraw })} canSchedule={canSchedule} canManageSession={canManageSession} currentUser={currentUser} isCheckinWindowOpen={isCheckinWindowOpen} isCheckinTestMode={isCheckinTestMode} attendanceLocked={attendanceLocked} openSelfCheckin={() => { if (attendanceLocked) return; setCheckinPopupMode("manual"); setShowCheckin(true); }} onAnswer={(attending) => { if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} />}
+        {step === 0 && <CheckIn header={stepper} shortfall={sessionShortfall ? { moved: Boolean(sessionMove), canMove: openMoveDaysFor(sessionOriginalKey, now).length > 0, onMove: () => setSessionMoveOpen(true), onCancel: () => setSessionCancelOpen(true) } : undefined} movedTo={sessionMove ? `${sessionDayLabel(sessionDateKey)}, ${sessionTime}` : undefined} movedNote={sessionRetimed ? "Buổi đã đổi giờ, ae điểm danh lại nhé" : undefined} drawOpen={drawOpen} members={members} setMembers={setMembers} onContinue={() => setConfirmation({ title: "Xác nhận điểm danh", message: "Mở chọn số sau khi xác nhận toàn bộ thành viên đã phản hồi?", action: confirmAttendanceAndOpenDraw })} canSchedule={canSchedule} canManageSession={canManageSession} currentUser={currentUser} isCheckinWindowOpen={isCheckinWindowOpen} isCheckinTestMode={isCheckinTestMode} attendanceLocked={attendanceLocked} openSelfCheckin={() => { if (attendanceLocked) return; setCheckinPopupMode("manual"); setShowCheckin(true); }} onAnswer={(attending) => { if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} />}
         {step === 1 && <Draw header={stepper} scenario={currentScheduleScenario} scheduleOpen={scheduleOpen} members={present} drawn={validDrawn} allDrawn={allDrawn} drawSelf={drawSelf} spinning={spinning} spinTarget={spinTarget} currentUser={currentUser} canManageSession={canManageSession} onContinue={() => setConfirmation({ title: "Xác nhận tạo lịch", message: "Tạo lịch thi đấu từ kết quả chọn số hiện tại?", action: confirmScheduleFromDraw })} />}
         {step === 2 && <Schedule eloByName={eloByName} header={stepper} monthClosed={canManageSession && sessionMonthClosed ? sessionMonthLabel : null} members={members} onEditingChange={(rows) => { editingScoreRows.current = new Set(rows); }} scenario={currentScheduleScenario} drawn={validDrawn} scores={scores} setScores={setScores} confirmedMatches={confirmedMatches} setConfirmedMatches={setConfirmedMatches} sessionId={sessionId} canManageScores={canManageScores} rankingRows={liveRankingRows} rankingMonth={sessionMonthLabel} onSaved={(completed) => { setSessionStatus(completed ? "completed" : "scheduled"); if (completed) setHistoryRefreshTick((tick) => tick + 1); setRankingMonth(ENABLE_TEST_FLOW ? sessionMonthLabel : currentMonthLabel); setRankingRefreshTick((tick) => tick + 1); }} />}
         </SessionRulesContext.Provider>}
@@ -1778,7 +1781,7 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
 // Level 2, so the two counts side by side say at a glance whether the session balances), and one line saying what the
 // session is waiting for. Each person's card takes the green wash when they are coming and the red one when they are
 // not (it sweeps in when an answer changes); a card still waiting stays plain.
-function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManageSession, currentUser, isCheckinWindowOpen, attendanceLocked, openSelfCheckin, onAnswer, movedTo, movedNote, shortfall }: { header?: ReactNode; movedTo?: string; movedNote?: string; shortfall?: { onMove: () => void; onCancel: () => void }; attendanceLocked?: boolean; drawOpen: boolean; members: Member[]; setMembers: (m: Member[]) => void; onContinue: () => void; canSchedule: boolean; canManageSession: boolean; currentUser: Member; isCheckinWindowOpen: boolean; isCheckinTestMode: boolean; openSelfCheckin: () => void; onAnswer: (attending: boolean) => void }) {
+function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManageSession, currentUser, isCheckinWindowOpen, attendanceLocked, openSelfCheckin, onAnswer, movedTo, movedNote, shortfall }: { header?: ReactNode; movedTo?: string; movedNote?: string; shortfall?: { moved: boolean; canMove: boolean; onMove: () => void; onCancel: () => void }; attendanceLocked?: boolean; drawOpen: boolean; members: Member[]; setMembers: (m: Member[]) => void; onContinue: () => void; canSchedule: boolean; canManageSession: boolean; currentUser: Member; isCheckinWindowOpen: boolean; isCheckinTestMode: boolean; openSelfCheckin: () => void; onAnswer: (attending: boolean) => void }) {
   const n = members.filter((m) => m.present).length;
   const l1 = members.filter((m) => m.present && m.level === 1).length;
   const l2 = n - l1;
@@ -1801,7 +1804,7 @@ function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManage
   // Admin / Sub-admin, too few coming once everyone has answered (or on the day): move or cancel the session here.
   const warnIcon = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z" /><path d="M12 10v4.5M12 17.5v.1" /></svg>;
   const status = shortfall
-    ? <p className="ci-status is-warn">{warnIcon}<span>Mới có <b>{n} người</b> tham gia, cần ít nhất 5 để xếp lịch. Ae chốt được ngày khác thì dời buổi, không thì nghỉ tuần này.</span></p>
+    ? <p className="ci-status is-warn">{warnIcon}<span>{shortfall.moved ? "Dời rồi mà vẫn mới có " : "Mới có "}<b>{n} người</b> tham gia, cần ít nhất 5 để xếp lịch. {!shortfall.canMove ? "Tuần này hết ngày để dời, hủy buổi để báo ae nghỉ tuần này." : shortfall.moved ? "Ae chốt được ngày khác thì dời tiếp, không thì nghỉ tuần này." : "Ae chốt được ngày khác thì dời buổi, không thì nghỉ tuần này."}</span></p>
     : attendanceLocked
     ? <p className="ci-status">{lockIcon}<span>Đã có tỉ số · không đổi điểm danh được</span></p>
     : waiting > 0
@@ -1828,7 +1831,9 @@ function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManage
       </section>;
     })}</div>
     <div className={`ci-foot${action || shortfall ? " has-action" : ""}`}>{status}{shortfall
-      ? <div className="ci-action is-pair"><button type="button" className="primary" onClick={shortfall.onMove}>Dời buổi</button><button type="button" className="secondary sc-danger-text" onClick={shortfall.onCancel}>Hủy buổi này</button></div>
+      ? shortfall.canMove
+        ? <div className="ci-action is-pair"><button type="button" className="primary" onClick={shortfall.onMove}>{shortfall.moved ? "Dời tiếp" : "Dời buổi"}</button><button type="button" className="secondary sc-danger-text" onClick={shortfall.onCancel}>Hủy buổi này</button></div>
+        : <div className="ci-action"><button type="button" className="secondary sc-danger-text" onClick={shortfall.onCancel}>Hủy buổi này</button></div>
       : action && <div className="ci-action">{action}</div>}</div>
   </section>;
 }

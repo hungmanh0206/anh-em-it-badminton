@@ -167,6 +167,19 @@ export const moveChoicesFor = (originalDate: string, now: Date) => {
   return keys;
 };
 
+/** The play times a session can be moved to. */
+export const SESSION_TIME_CHOICES = ["05:30 – 07:30", "06:00 – 08:00", "06:30 – 08:30", "07:00 – 09:00", "07:30 – 09:30", "08:00 – 10:00", "08:30 – 10:30", "09:00 – 11:00", "14:00 – 16:00", "15:00 – 17:00", "16:00 – 18:00", "17:00 – 19:00", "18:00 – 20:00", "19:00 – 21:00", "20:00 – 22:00"];
+
+const startMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** The times still open on a day: today only those that start later than now. */
+export const moveTimesOn = (key: string, now: Date) => key === dateKey(now)
+  ? SESSION_TIME_CHOICES.filter((time) => startMinutes(time) > now.getHours() * 60 + now.getMinutes())
+  : SESSION_TIME_CHOICES;
+
+/** The days a session can still be moved to, with at least one time to come. None left: the week can only be cancelled. */
+export const openMoveDaysFor = (originalDate: string, now: Date) => moveChoicesFor(originalDate, now).filter((key) => moveTimesOn(key, now).length > 0);
+
 export const sessionWeekdayLabel = (date: Date) => {
   if (date.getDay() === 0) return "Chủ nhật";
   if (date.getDay() === 6) return "Thứ 7";

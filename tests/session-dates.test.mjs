@@ -7,6 +7,7 @@ import {
   lastSessionDateKeyOfMonth,
   moveChoicesFor,
   normalizeSessionDateKey,
+  openMoveDaysFor,
   rescheduledOriginalDateKey,
   scoreGraceSessionDateKey,
   sessionDatesOfMonth,
@@ -103,5 +104,18 @@ test("the same Saturday at another time: «Đã đổi giờ», the new time, no
   assert.equal(isCheckinWindowOpenForDate(at("2027-01-02")), true);
   assert.equal(scoreGraceSessionDateKey(at("2027-01-03")), "2027-01-02");
   assert.deepEqual(keys(sessionDatesOfMonth(new Date(2027, 0, 1))).slice(0, 2), ["2027-01-02", "2027-01-09"]);
+  setSessionChanges([]);
+});
+
+test("moving again and again: each move keeps the same window, until no day is left and only cancelling remains", () => {
+  setSessionChanges([moved("2027-01-02", "2027-01-03")]);
+  // Moved to Sunday, still too few on Sunday: Monday to Friday are left.
+  assert.deepEqual(openMoveDaysFor("2027-01-02", at("2027-01-03")), ["2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"]);
+  setSessionChanges([moved("2027-01-02", "2027-01-08", "2027-01-03", "17:00 – 19:00")]);
+  assert.equal(targetSessionDateKey(at("2027-01-08")), "2027-01-08");
+  // Friday morning: Friday's later times are still open.
+  assert.deepEqual(openMoveDaysFor("2027-01-02", at("2027-01-08")), ["2027-01-08"]);
+  // Friday night: nothing is left before the next Saturday.
+  assert.deepEqual(openMoveDaysFor("2027-01-02", new Date("2027-01-08T20:30:00")), []);
   setSessionChanges([]);
 });

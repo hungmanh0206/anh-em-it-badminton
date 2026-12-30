@@ -412,3 +412,15 @@
 .sc-modal .sc-days + .sc-field-error:not(#_):not(#_) {
   margin-bottom: var(--block-gap) !important;
 }
+
+/* No day left to move to this week: only cancelling is left. */
+.sc-info.is-warn:not(#_):not(#_) {
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  background: var(--sc-red-soft);
+  color: var(--sc-red);
+}
+
+.sc-info.is-warn svg {
+  stroke: currentColor;
+}

@@ -11,7 +11,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { finalSessionKey, monthCloseCheck } from "@/lib/month-close-server";
 import { openSessionDraw } from "@/lib/session-draw-open-server";
-import { dateFromKey, dateKey, isCheckinWindowOpenForDate, normalizeSessionDateKey, rescheduledOriginalDateKey, sessionTimeFor, sessionWeekdayLabel, targetSessionDateKey } from "@/lib/session-dates";
+import { dateFromKey, dateKey, isCheckinWindowOpenForDate, normalizeSessionDateKey, openMoveDaysFor, rescheduledOriginalDateKey, sessionTimeFor, sessionWeekdayLabel, targetSessionDateKey } from "@/lib/session-dates";
 import { zaloApi } from "@/lib/zalo";
 import { monthRace } from "@/lib/month-race-server";
 import { venueMoved } from "@/lib/venue";
@@ -20,6 +20,15 @@ import { matchdayPreview, sessionMatches } from "@/lib/zalo-competition";
 
 const MIN_PLAYERS = 5;
 const vietnamNow = () => new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
+
+/** Too few coming: move the session again (as many times as it takes) or cancel the week, once no day is left. */
+const shortfallNext = (date: string) => {
+  const movedFrom = rescheduledOriginalDateKey(date);
+  const moved = Boolean(movedFrom);
+  return openMoveDaysFor(movedFrom ?? date, vietnamNow()).length
+    ? `Admin / Sub-admin: ae chốt được ngày khác thì ${moved ? "dời tiếp" : "dời buổi"} (trong app, hoặc nhắc bot «dời buổi sang …»), không thì «hủy buổi tuần này».`
+    : "Tuần này hết ngày để dời: Admin / Sub-admin hủy buổi (trong app, hoặc nhắc bot «hủy buổi tuần này») để báo ae nghỉ.";
+};
 const dayLabel = (date: string) => `${sessionWeekdayLabel(dateFromKey(date))} ${date.slice(8, 10)}/${date.slice(5, 7)}`;
 const addDays = (date: string, days: number) => {
   const day = dateFromKey(date);
@@ -83,7 +92,7 @@ export async function announceCheckinComplete(admin: SupabaseClient, sessionId: 
   const absent = rows.filter(({ choice }) => choice === "absent");
   const answered = `Cả ${rows.length} thành viên đã điểm danh buổi ${dayLabel(session.session_date)}: ${going.length} người đi${absent.length ? `, ${absent.length} người vắng (${names(absent)})` : ""}.`;
   if (going.length < MIN_PLAYERS) {
-    await postToClubGroup(`${answered}\nMới có ${going.length} người đi, cần ít nhất ${MIN_PLAYERS} người mới mở chọn số được.`);
+    await postToClubGroup(`${answered}\nMới có ${going.length} người đi, cần ít nhất ${MIN_PLAYERS} người mới mở chọn số được.\n${shortfallNext(session.session_date)}`);
     return;
   }
   // Only the call that moved the session from "draft" posts (two last answers at once open it once).
@@ -302,7 +311,7 @@ export async function dailyReminder(admin: SupabaseClient) {
         // Everyone answered but the draw is still closed (the moment it should have opened went wrong): open it now.
         await announceCheckinComplete(admin, session.id);
       } else {
-        await post("checkin", `Buổi ${label}: mọi người đã điểm danh nhưng mới có ${going.length} người đi, cần ít nhất ${MIN_PLAYERS} người để mở chọn số.`);
+        await post("checkin", `Buổi ${label}: mọi người đã điểm danh nhưng mới có ${going.length} người đi, cần ít nhất ${MIN_PLAYERS} người để mở chọn số.\n${shortfallNext(date)}`);
       }
     } else if (today === date && session.status === "scheduled") {
       const preview = await matchdayPreview(admin, session.session_date);
