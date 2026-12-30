@@ -19,6 +19,13 @@
   box-shadow: var(--bar-switch-shadow) !important;
 }
 
+/* In light mode the gold groove swallowed the gold pill: the groove is a plain warm recess instead (as dark mode's dark
+   one), so the chosen view stands out. The theme switch keeps its gold groove: its thumb is white. */
+:root:not([data-theme="dark"]) .photo-view-toggle:not(#_):not(#_):not(#_) {
+  background: rgba(92, 70, 30, 0.08) !important;
+  box-shadow: inset 0 1px 2px rgba(92, 70, 30, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.55) !important;
+}
+
 /* Smooth glides: the moving pills and the theme thumb are drawn on their own layer, and the thumb no longer blurs what
    is under it (it sits on a plain groove, and a blur would be recomputed on every frame of its slide). */
 .slide-indicator,
