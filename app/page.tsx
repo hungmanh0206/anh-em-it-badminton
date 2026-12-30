@@ -12,7 +12,7 @@ import { cardArtImage, roundAvatarImage } from "@/app/ui/avatar-image";
 import { useCollapsingTopbar } from "@/app/ui/use-collapsing-topbar";
 import { useModalScrollLock } from "@/app/ui/use-modal-scroll-lock";
 import { SessionCalendar } from "@/app/ui/session-calendar";
-import { SessionCancelDialog, SessionCancelledCopy, SessionChangeButton, SessionMoveModal, SessionMovedPill, SessionShortfall, useSessionChanges } from "@/app/ui/session-change";
+import { SessionCancelDialog, SessionCancelledCopy, SessionChangeButton, SessionMoveModal, SessionMovedPill, useSessionChanges } from "@/app/ui/session-change";
 import { AiReview, MonthSummaryCard, SESSION_REVIEW_LABELS, SessionPreviewCard } from "@/app/ui/ai-review";
 import { MonthRace } from "@/app/ui/forecast";
 import { WeekCard } from "@/app/ui/week-card";
@@ -1595,10 +1595,9 @@ export default function Home() {
           {sessionCancelled
             ? <SessionCancelledCopy originalDate={sessionOriginalKey} nextLabel={`${sessionWeekdayLabel(new Date(`${nextSessionAfterCancel}T00:00:00`))} ngày ${shortDateLabel(new Date(`${nextSessionAfterCancel}T00:00:00`))}`} canManage={canManageSession && sessionOriginalKey >= localDateKey(now)} onUndo={confirmSessionUndo} />
             : <div className="hero-copy"><span className={`live-dot${session.state === SESSION_MOVED_STATE ? " is-moved" : ""}`}>● {session.state}</span><h2>{sessionTitle(session.date)}</h2><p>{sessionTime}</p>
-              {(sessionMove || (sessionChangeable && !sessionShortfall)) && <div className="sc-row">{sessionMove && <SessionMovedPill originalDate={sessionMove.originalDate} />}{sessionChangeable && !sessionShortfall && <SessionChangeButton moved={Boolean(sessionMove)} onClick={() => setSessionMoveOpen(true)} />}</div>}
+              {(sessionMove || sessionChangeable) && <div className="sc-row">{sessionMove && <SessionMovedPill originalDate={sessionMove.originalDate} />}{sessionChangeable && <SessionChangeButton moved={Boolean(sessionMove)} onClick={() => setSessionMoveOpen(true)} />}</div>}
             </div>}
           {venues.ready && !sessionCancelled && <VenueCard venue={venues.venue} canManage={canManageSession} onEdit={() => setVenueOpen(true)} />}
-          {sessionShortfall && <SessionShortfall going={present.length} needed={5} onMove={() => setSessionMoveOpen(true)} onCancel={() => setSessionCancelOpen(true)} />}
           {!sessionCancelled && <div className="hero-stats"><div><b>{present.length}</b><small>THAM GIA</small></div><div><b>{notAttending.length}</b><small>KHÔNG THAM GIA</small></div></div>}
           <div className="hero-status">
           <div className="hero-progress">
@@ -1616,7 +1615,7 @@ export default function Home() {
         {loginError && <div className="warning">{loginError}</div>}
         {attendanceChangeNotice && <div className="warning">{attendanceChangeNotice}</div>}
         {!sessionCancelled && <SessionRulesContext.Provider value={sessionDateKey}>
-        {step === 0 && <CheckIn header={stepper} movedTo={sessionMove ? sessionDayLabel(sessionDateKey) : undefined} drawOpen={drawOpen} members={members} setMembers={setMembers} onContinue={() => setConfirmation({ title: "Xác nhận điểm danh", message: "Mở chọn số sau khi xác nhận toàn bộ thành viên đã phản hồi?", action: confirmAttendanceAndOpenDraw })} canSchedule={canSchedule} canManageSession={canManageSession} currentUser={currentUser} isCheckinWindowOpen={isCheckinWindowOpen} isCheckinTestMode={isCheckinTestMode} attendanceLocked={attendanceLocked} openSelfCheckin={() => { if (attendanceLocked) return; setCheckinPopupMode("manual"); setShowCheckin(true); }} onAnswer={(attending) => { if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} />}
+        {step === 0 && <CheckIn header={stepper} shortfall={sessionShortfall ? { onMove: () => setSessionMoveOpen(true), onCancel: () => setSessionCancelOpen(true) } : undefined} movedTo={sessionMove ? sessionDayLabel(sessionDateKey) : undefined} drawOpen={drawOpen} members={members} setMembers={setMembers} onContinue={() => setConfirmation({ title: "Xác nhận điểm danh", message: "Mở chọn số sau khi xác nhận toàn bộ thành viên đã phản hồi?", action: confirmAttendanceAndOpenDraw })} canSchedule={canSchedule} canManageSession={canManageSession} currentUser={currentUser} isCheckinWindowOpen={isCheckinWindowOpen} isCheckinTestMode={isCheckinTestMode} attendanceLocked={attendanceLocked} openSelfCheckin={() => { if (attendanceLocked) return; setCheckinPopupMode("manual"); setShowCheckin(true); }} onAnswer={(attending) => { if (!attending) setDismissedCheckinPromptKey(currentCheckinPromptKey); setConfirmation({ title: "Xác nhận điểm danh", message: attending ? "Bạn xác nhận tham gia buổi chơi này?" : "Bạn xác nhận không tham gia buổi chơi này?", action: () => checkInSelf(attending) }); }} />}
         {step === 1 && <Draw header={stepper} scenario={currentScheduleScenario} scheduleOpen={scheduleOpen} members={present} drawn={validDrawn} allDrawn={allDrawn} drawSelf={drawSelf} spinning={spinning} spinTarget={spinTarget} currentUser={currentUser} canManageSession={canManageSession} onContinue={() => setConfirmation({ title: "Xác nhận tạo lịch", message: "Tạo lịch thi đấu từ kết quả chọn số hiện tại?", action: confirmScheduleFromDraw })} />}
         {step === 2 && <Schedule eloByName={eloByName} header={stepper} monthClosed={canManageSession && sessionMonthClosed ? sessionMonthLabel : null} members={members} onEditingChange={(rows) => { editingScoreRows.current = new Set(rows); }} scenario={currentScheduleScenario} drawn={validDrawn} scores={scores} setScores={setScores} confirmedMatches={confirmedMatches} setConfirmedMatches={setConfirmedMatches} sessionId={sessionId} canManageScores={canManageScores} rankingRows={liveRankingRows} rankingMonth={sessionMonthLabel} onSaved={(completed) => { setSessionStatus(completed ? "completed" : "scheduled"); if (completed) setHistoryRefreshTick((tick) => tick + 1); setRankingMonth(ENABLE_TEST_FLOW ? sessionMonthLabel : currentMonthLabel); setRankingRefreshTick((tick) => tick + 1); }} />}
         </SessionRulesContext.Provider>}
@@ -1777,7 +1776,7 @@ function ProfilePopover({ detail = false, showUsername = false, member, rank, ac
 // Level 2, so the two counts side by side say at a glance whether the session balances), and one line saying what the
 // session is waiting for. Each person's card takes the green wash when they are coming and the red one when they are
 // not (it sweeps in when an answer changes); a card still waiting stays plain.
-function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManageSession, currentUser, isCheckinWindowOpen, attendanceLocked, openSelfCheckin, onAnswer, movedTo }: { header?: ReactNode; movedTo?: string; attendanceLocked?: boolean; drawOpen: boolean; members: Member[]; setMembers: (m: Member[]) => void; onContinue: () => void; canSchedule: boolean; canManageSession: boolean; currentUser: Member; isCheckinWindowOpen: boolean; isCheckinTestMode: boolean; openSelfCheckin: () => void; onAnswer: (attending: boolean) => void }) {
+function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManageSession, currentUser, isCheckinWindowOpen, attendanceLocked, openSelfCheckin, onAnswer, movedTo, shortfall }: { header?: ReactNode; movedTo?: string; shortfall?: { onMove: () => void; onCancel: () => void }; attendanceLocked?: boolean; drawOpen: boolean; members: Member[]; setMembers: (m: Member[]) => void; onContinue: () => void; canSchedule: boolean; canManageSession: boolean; currentUser: Member; isCheckinWindowOpen: boolean; isCheckinTestMode: boolean; openSelfCheckin: () => void; onAnswer: (attending: boolean) => void }) {
   const n = members.filter((m) => m.present).length;
   const l1 = members.filter((m) => m.present && m.level === 1).length;
   const l2 = n - l1;
@@ -1797,7 +1796,11 @@ function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManage
       : me.responded
         ? <div className={`ci-me ${me.present ? "is-in" : "is-out"}`}><span>Bạn đã điểm danh: {me.present ? "Tham gia" : "Không tham gia"}</span><button type="button" className="ci-me-change" onClick={openSelfCheckin}>Đổi</button></div>
         : <div className="ci-me is-ask"><p>{movedTo ? `Bạn có đi ${movedTo} không?` : "Bạn có đi buổi này không?"}</p><small>{movedTo ? "Buổi đã dời ngày, ae điểm danh lại nhé" : "Điểm danh để admin chốt danh sách"}</small><div className="ci-me-actions"><button type="button" className="primary" onClick={() => onAnswer(true)}>Tham gia</button><button type="button" className="secondary" onClick={() => onAnswer(false)}>Không tham gia</button></div></div>;
-  const status = attendanceLocked
+  // Admin / Sub-admin, too few coming once everyone has answered (or on the day): move or cancel the session here.
+  const warnIcon = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z" /><path d="M12 10v4.5M12 17.5v.1" /></svg>;
+  const status = shortfall
+    ? <p className="ci-status is-warn">{warnIcon}<span>Mới có <b>{n} người</b> tham gia, cần ít nhất 5 để xếp lịch. Ae chốt được ngày khác thì dời buổi, không thì nghỉ tuần này.</span></p>
+    : attendanceLocked
     ? <p className="ci-status">{lockIcon}<span>Đã có tỉ số · không đổi điểm danh được</span></p>
     : waiting > 0
       ? isCheckinWindowOpen ? <p className="ci-status">{clockIcon}<span>Còn <b>{waiting} người</b> chưa điểm danh</span></p> : null
@@ -1822,7 +1825,9 @@ function CheckIn({ header, drawOpen, members, onContinue, canSchedule, canManage
         <ul>{group.map((m) => <li key={m.username || m.name} className={`ci-person is-${state(m)}`} aria-label={`${m.name}: ${said[state(m)]}`}><div className={avatarClassName("avatar", m)} style={avatarStyle(m)}>{m.initials}</div><span className="ci-name">{m.name}</span>{m.username === currentUser.username && <em>Bạn</em>}</li>)}</ul>
       </section>;
     })}</div>
-    <div className={`ci-foot${action ? " has-action" : ""}`}>{status}{action && <div className="ci-action">{action}</div>}</div>
+    <div className={`ci-foot${action || shortfall ? " has-action" : ""}`}>{status}{shortfall
+      ? <div className="ci-action is-pair"><button type="button" className="primary" onClick={shortfall.onMove}>Dời buổi</button><button type="button" className="secondary sc-danger-text" onClick={shortfall.onCancel}>Hủy buổi này</button></div>
+      : action && <div className="ci-action">{action}</div>}</div>
   </section>;
 }
 function Draw({ header, scenario, scheduleOpen, members, drawn, allDrawn, drawSelf, spinning, spinTarget, currentUser, canManageSession, onContinue }: { header?: ReactNode; scenario: ScheduleScenario | null | undefined; scheduleOpen: boolean; members: Member[]; drawn: Record<string, number>; allDrawn: boolean; drawSelf: () => void; spinning: boolean; spinTarget: number | null; currentUser: Member; canManageSession: boolean; onContinue: () => void }) {

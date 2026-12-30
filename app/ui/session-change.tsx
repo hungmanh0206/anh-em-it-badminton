@@ -110,17 +110,6 @@ export function SessionChangeButton({ moved, onClick }: { moved: boolean; onClic
   return <button type="button" className="sc-open" onClick={onClick}><MoveIcon /><span>{moved ? "Đổi ngày" : "Dời / hủy buổi"}</span></button>;
 }
 
-/** Admin / Sub-admin, in the session card: everyone has answered (or it is the day) and too few are coming. */
-export function SessionShortfall({ going, needed, onMove, onCancel }: { going: number; needed: number; onMove: () => void; onCancel: () => void }) {
-  return <div className="sc-short" role="status">
-    <p>Mới có <b>{going} người</b> tham gia, cần ít nhất {needed} để xếp lịch. Ae chốt được ngày khác thì dời buổi, không thì nghỉ tuần này.</p>
-    <div className="sc-short-actions">
-      <button type="button" className="primary" onClick={onMove}>Dời buổi</button>
-      <button type="button" className="secondary sc-danger-text" onClick={onCancel}>Hủy buổi này</button>
-    </div>
-  </div>;
-}
-
 /** The window to move this week's session: the new day, its time and court. */
 export function SessionMoveModal({ originalDate, current, choices, onSave, onUndo, onCancelSession, onClose }: {
   originalDate: string;
