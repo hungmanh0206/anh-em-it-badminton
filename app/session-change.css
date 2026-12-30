@@ -375,3 +375,40 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Required fields: the missing one turns soft red and says what to pick ---------- */
+.sc-modal .sc-label i {
+  color: var(--sc-red);
+  font-style: normal;
+}
+
+.sc-field > b.is-empty {
+  color: var(--bar-muted);
+  font-weight: 600;
+}
+
+.sc-field-wrap {
+  min-width: 0;
+}
+
+.sc-days.is-invalid button:not([aria-checked="true"]):not(#_):not(#_):not(#_),
+.sc-field.is-invalid {
+  background: var(--sc-red-soft);
+}
+
+.sc-days:has(+ .sc-field-error) {
+  margin-bottom: 0;
+}
+
+.sc-modal .sc-field-error:not(#_):not(#_) {
+  margin: 6px 0 0 2px !important;
+  color: var(--sc-red);
+  font-size: 12.5px !important;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.sc-modal .sc-days + .sc-field-error:not(#_):not(#_) {
+  margin-bottom: var(--block-gap) !important;
+}

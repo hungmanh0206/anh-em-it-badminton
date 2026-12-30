@@ -134,18 +134,21 @@ export function SessionMoveModal({ originalDate, current, choices, now, onSave, 
   const currentDay = current?.sessionDate ?? originalDate;
   const currentTime = current?.sessionTime ?? DEFAULT_SESSION_TIME;
   const [day, setDay] = useState(current?.sessionDate ?? "");
-  const [time, setTime] = useState(currentTime);
-  const [changeCourt, setChangeCourt] = useState(false);
+  // Every field is required: a new move starts empty, an edit starts from what was saved.
+  const [time, setTime] = useState(current ? currentTime : "");
+  const [court, setCourt] = useState<"" | "keep" | "change">(current ? "keep" : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [missing, setMissing] = useState<{ day?: string; time?: string; court?: string }>({});
   const offered = day ? timesFor(day) : TIME_CHOICES;
-  const times = offered.includes(time) || (day === todayKey) ? offered : [...offered, time].sort();
+  const times = !time || offered.includes(time) || day === todayKey ? offered : [...offered, time].sort();
+  const clearMissing = (field: "day" | "time" | "court") => setMissing((was) => (was[field] ? { ...was, [field]: undefined } : was));
   const pickDay = (key: string) => {
     setDay(key);
     setError("");
-    // A time that has passed today moves to the first one still to come.
-    const open = timesFor(key);
-    if (key === todayKey && !open.includes(time)) setTime(open[0]);
+    clearMissing("day");
+    // A time that has passed today is cleared: the admin picks one still to come.
+    if (key === todayKey && time && !timesFor(key).includes(time)) setTime("");
   };
   const run = async (action: () => Promise<void>) => {
     if (busy) return;
@@ -157,9 +160,15 @@ export function SessionMoveModal({ originalDate, current, choices, now, onSave, 
     }
   };
   const save = () => {
-    if (!day) return setError("Chọn ngày cho buổi chơi.");
+    const need = {
+      day: day ? undefined : "Chọn ngày cho buổi chơi.",
+      time: time ? undefined : "Chọn giờ chơi.",
+      court: court ? undefined : "Chọn sân: giữ sân cũ hoặc đổi sân.",
+    };
+    setMissing(need);
+    if (need.day || need.time || need.court) return setError("");
     if (day === currentDay && time === currentTime) return setError(`Buổi đang ở ${sessionDayLabel(day)}, ${time} rồi. Chọn ngày hoặc giờ khác.`);
-    void run(() => onSave(day, time, changeCourt));
+    void run(() => onSave(day, time, court === "change"));
   };
   const close = () => { if (!busy) onClose(); };
   return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={`Dời buổi ${sessionDayLabel(originalDate)}`} {...backdropDismissProps(close)}>
@@ -167,8 +176,8 @@ export function SessionMoveModal({ originalDate, current, choices, now, onSave, 
       <button type="button" className="modal-close" onClick={close} aria-label="Đóng">×</button>
       <h2>Dời buổi {sessionDayLabel(originalDate)}</h2>
       <p className="venue-when">Chọn ngày và giờ ae đã thống nhất. Giữ ngày cũ, đổi giờ cũng được.</p>
-      <p className="sc-label" id="sc-days">Ngày</p>
-      <div className="sc-days" role="radiogroup" aria-labelledby="sc-days">
+      <p className="sc-label" id="sc-days">Ngày <i aria-hidden="true">*</i></p>
+      <div className={`sc-days${missing.day ? " is-invalid" : ""}`} role="radiogroup" aria-labelledby="sc-days" aria-required="true" aria-invalid={Boolean(missing.day)} aria-describedby={missing.day ? "sc-day-error" : undefined}>
         {days.map((key) => {
           const date = dateFromKey(key);
           const note = key === originalDate ? "Ngày cũ" : key === todayKey ? "Hôm nay" : `Tháng ${date.getMonth() + 1}`;
@@ -177,18 +186,29 @@ export function SessionMoveModal({ originalDate, current, choices, now, onSave, 
           </button>;
         })}
       </div>
-      <p className="sc-label">Giờ và sân</p>
+      {missing.day && <p className="sc-field-error" id="sc-day-error" role="alert">{missing.day}</p>}
+      <p className="sc-label">Giờ và sân <i aria-hidden="true">*</i></p>
       <div className="sc-fields">
-        <label className="sc-field"><span>Giờ chơi</span><b>{time}</b><Chevron />
-          <select value={time} onChange={(event) => { setTime(event.target.value); setError(""); }} disabled={busy} aria-label="Giờ chơi">{times.map((value) => <option key={value} value={value}>{value}</option>)}</select>
-        </label>
-        <label className="sc-field"><span>Sân</span><b>{changeCourt ? "Đổi sân sau khi lưu" : "Giữ sân cũ"}</b><Chevron />
-          <select value={changeCourt ? "change" : "keep"} onChange={(event) => setChangeCourt(event.target.value === "change")} disabled={busy} aria-label="Sân">
-            <option value="keep">Giữ sân cũ</option><option value="change">Đổi sân sau khi lưu</option>
-          </select>
-        </label>
+        <div className="sc-field-wrap">
+          <label className={`sc-field${missing.time ? " is-invalid" : ""}`}><span>Giờ chơi</span><b className={time ? undefined : "is-empty"}>{time || "Chọn giờ"}</b><Chevron />
+            <select value={time} required aria-invalid={Boolean(missing.time)} aria-describedby={missing.time ? "sc-time-error" : undefined} onChange={(event) => { setTime(event.target.value); setError(""); clearMissing("time"); }} disabled={busy} aria-label="Giờ chơi">
+              <option value="" disabled>Chọn giờ</option>
+              {times.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          {missing.time && <p className="sc-field-error" id="sc-time-error" role="alert">{missing.time}</p>}
+        </div>
+        <div className="sc-field-wrap">
+          <label className={`sc-field${missing.court ? " is-invalid" : ""}`}><span>Sân</span><b className={court ? undefined : "is-empty"}>{court === "change" ? "Đổi sân sau khi lưu" : court === "keep" ? "Giữ sân cũ" : "Chọn sân"}</b><Chevron />
+            <select value={court} required aria-invalid={Boolean(missing.court)} aria-describedby={missing.court ? "sc-court-error" : undefined} onChange={(event) => { setCourt(event.target.value as "keep" | "change"); clearMissing("court"); }} disabled={busy} aria-label="Sân">
+              <option value="" disabled>Chọn sân</option>
+              <option value="keep">Giữ sân cũ</option><option value="change">Đổi sân sau khi lưu</option>
+            </select>
+          </label>
+          {missing.court && <p className="sc-field-error" id="sc-court-error" role="alert">{missing.court}</p>}
+        </div>
       </div>
-      <p className="sc-info"><InfoIcon /><span>{day ? <>Ae sẽ điểm danh lại cho <b>{sessionDayLabel(day)}, {time}</b>. Bot báo lên nhóm Zalo ngay khi lưu.</> : "Ae sẽ điểm danh lại cho ngày giờ mới. Bot báo lên nhóm Zalo ngay khi lưu."}</span></p>
+      <p className="sc-info"><InfoIcon /><span>{day && time ? <>Ae sẽ điểm danh lại cho <b>{sessionDayLabel(day)}, {time}</b>. Bot báo lên nhóm Zalo ngay khi lưu.</> : "Ae sẽ điểm danh lại cho ngày giờ mới. Bot báo lên nhóm Zalo ngay khi lưu."}</span></p>
       {error && <p className="venue-error" role="alert">{error}</p>}
       <div className="sc-links">
         {current && <button type="button" className="venue-usual" disabled={busy} onClick={() => void run(onUndo)}>Hoàn tác: về lại {sessionDayLabel(originalDate)}</button>}
