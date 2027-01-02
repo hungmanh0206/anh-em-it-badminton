@@ -1,3 +1,4 @@
+import { restyleStoredTexts } from "@/lib/ai-restyle";
 import { badgeBoard } from "@/lib/badges-server";
 import { ensureMemberRecap } from "@/lib/member-recap";
 import { ensureMonthRecap, recentClosedMonths } from "@/lib/month-recap";
@@ -20,6 +21,7 @@ const TIME_BUDGET_MS = 220_000;
 //   1. session reviews (missing, or scores changed)      2. month summaries (this month's running one, closed ones)
 //   3. each member's form comment (their results moved)    4. the badge lines (holders changed)
 //   5. the title race comment (the race moved)
+// Before those, texts still in the old voice are rewritten in plain words (lib/ai-restyle.ts).
 // Each step only calls the AI when its source changed; texts someone removed on purpose stay removed.
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -35,6 +37,15 @@ export async function GET(request: Request) {
   const busy = () => Response.json({ ok: true, written: done, failed, stopped: "busy" });
   // A freshly written text carries its model; an up-to-date stored one comes back without it.
   const wrote = (row: unknown) => Boolean(row && typeof row === "object" && "model" in row);
+
+  // 0. Texts still in the old voice (IT jokes) rewritten in plain words; a few a night until none is left.
+  try {
+    const restyled = await restyleStoredTexts(admin, { budgetMs: 170_000 });
+    if (restyled.done) done.push(`restyled ${restyled.done}${restyled.left ? `, ${restyled.left} left` : ""}`);
+    if (restyled.failed) failed.push(`restyle ${restyled.failed}`);
+  } catch (error) {
+    console.error("cron: restyle failed", error);
+  }
 
   // 1. Session reviews, sessions without one first.
   const since = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 10);

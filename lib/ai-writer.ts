@@ -1,3 +1,4 @@
+import { hasJargon } from "@/lib/ai-jargon";
 import { CLUB_VOICE } from "@/lib/ai-voice";
 
 // Writes a short Vietnamese text with an AI model, trying one model after another until one answers. Used by the
@@ -107,5 +108,13 @@ export async function chatWithAI(system: string, turns: ChatTurn[], { timeoutMs 
 }
 
 
-/** One question, one answer: the session review, the month summary and the member comment. */
-export const writeWithAI = (system: string, user: string) => chatWithAI(system, [{ role: "user", content: user }]);
+/**
+ * One question, one answer: the session review, the month summary, the member comment and the notes. A text that
+ * still talks shop (code, bug, deploy…, against the club's voice) is asked for once more.
+ */
+export async function writeWithAI(system: string, user: string) {
+  const first = await chatWithAI(system, [{ role: "user", content: user }]);
+  if (!hasJargon(first.text)) return first;
+  const again = await chatWithAI(`${system}\n\nLƯU Ý: không dùng bất kỳ từ ngữ IT, lập trình, máy tính nào (code, bug, deploy, fix, server, hệ thống…); nói bằng lời đời thường.`, [{ role: "user", content: user }]).catch(() => first);
+  return hasJargon(again.text) ? first : again;
+}
