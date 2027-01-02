@@ -2,7 +2,8 @@
    lib/form-profile.js). Built from the Thống kê pieces (.st-card glass, .st-stat, the win / lose colours) and laid out
    on the system's gaps; nothing here draws a border. */
 
-.fp {
+.fp,
+.fp-findings {
   --fp-sure: #11703c;
   --fp-sure-bg: rgba(22, 163, 74, 0.13);
   --fp-hint: #9a6200;
@@ -11,7 +12,8 @@
   --fp-portrait: linear-gradient(135deg, rgba(255, 214, 107, 0.42), rgba(255, 233, 170, 0.26));
 }
 
-:root[data-theme="dark"] .fp {
+:root[data-theme="dark"] .fp,
+:root[data-theme="dark"] .fp-findings {
   --fp-sure: #6ee7a0;
   --fp-sure-bg: rgba(74, 222, 128, 0.16);
   --fp-hint: #ffd27a;
@@ -36,6 +38,14 @@
 .fp-portrait.is-calm h3 { font-size: 15.5px; }
 .fp-portrait p { margin: 6px 0 0; color: var(--bar-muted); font-size: 13.5px; font-weight: 600; line-height: 1.55; text-wrap: pretty; }
 .fp-portrait:not(.is-calm) p { color: var(--bar-text); }
+/* Inside the AI comment on the member page: plain lines under the comment, no card of their own (no card in a card). */
+.fp-findings { margin-top: 6px; }
+.fp-findings .fp-portraits { gap: 14px 28px; }
+.fp-findings .fp-portrait { padding: 0; }
+.fp-findings .fp-portrait-head { justify-content: flex-start; }
+.fp-findings .fp-portrait h3 { font-size: 15.5px; }
+.fp-findings .fp-portrait p { margin-top: 4px; font-size: 13.5px; }
+.fp-findings .fp-portrait.is-calm p { color: var(--bar-muted); }
 
 /* ---------- Tiles ---------- */
 .fp-tile { display: flex; flex-direction: column; }

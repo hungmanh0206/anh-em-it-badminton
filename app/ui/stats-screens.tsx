@@ -226,7 +226,21 @@ function SessionBars({ sessions }: { sessions: FormProfile["bySession"] }) {
   </>;
 }
 
-function FormProfileBlock({ matches, id, name, rangeLabel }: { matches: StatsMatch[]; id: string; name: string; rangeLabel: string }) {
+// The patterns the numbers bear out, or a calm note when none does. On the member page they sit inside the AI comment
+// (one block at the top); on Thống kê › Cá nhân, where there is no comment, at the head of Hồ sơ phong độ.
+function Portraits({ portrait, name, inReview = false }: { portrait: NonNullable<ReturnType<typeof formProfile>>["portrait"]; name: string; inReview?: boolean }) {
+  const calmText = `Các chênh lệch của ${name} còn nằm trong mức may rủi, nên chưa gọi tên được.${inReview ? "" : " Số liệu bên dưới vẫn chính xác, chỉ là chưa đủ để kết luận."}`;
+  return portrait.length
+    ? <div className={"fp-portraits" + (portrait.length > 1 ? " is-many" : "") + (inReview ? " in-review" : "")}>{portrait.map((x) => <div key={x.key} className={(inReview ? "" : "st-card ") + "fp-portrait"}><div className="fp-portrait-head"><h3>{x.title}</h3><Sure level={x.level as Level} /></div><p>{x.text}</p></div>)}</div>
+    : <div className={(inReview ? "" : "st-card ") + "fp-portrait is-calm" + (inReview ? " in-review" : "")}><div className="fp-portrait-head"><h3>Chưa có quy luật nào đủ rõ</h3></div><p>{calmText}</p></div>;
+}
+
+function ReviewFindings({ matches, id, name }: { matches: StatsMatch[]; id: string; name: string }) {
+  const p = useMemo(() => formProfile(matches, id), [matches, id]);
+  return p ? <div className="fp-findings"><Portraits portrait={p.portrait} name={name} inReview /></div> : null;
+}
+
+function FormProfileBlock({ matches, id, name, rangeLabel, findings = true }: { matches: StatsMatch[]; id: string; name: string; rangeLabel: string; findings?: boolean }) {
   const grown = useGrown();
   const p = useMemo(() => formProfile(matches, id), [matches, id]);
   if (!p) return null;
@@ -234,9 +248,7 @@ function FormProfileBlock({ matches, id, name, rangeLabel }: { matches: StatsMat
   return <section className="panel st-panel fp">
     <Head title="Hồ sơ phong độ" sub={`${rangeLabel} · ${p.matches} trận có tỉ số · ${p.sessions} buổi`}><RateKey name={name} /></Head>
     <div className="st-body">
-      {p.portrait.length
-        ? <div className={"fp-portraits" + (p.portrait.length > 1 ? " is-many" : "")}>{p.portrait.map((x) => <div key={x.key} className="st-card fp-portrait"><div className="fp-portrait-head"><h3>{x.title}</h3><Sure level={x.level as Level} /></div><p>{x.text}</p></div>)}</div>
-        : <div className="st-card fp-portrait is-calm"><div className="fp-portrait-head"><h3>Chưa có quy luật nào đủ rõ</h3></div><p>Các chênh lệch của {name} còn nằm trong mức may rủi, nên chưa gọi tên được. Số liệu bên dưới vẫn chính xác, chỉ là chưa đủ để kết luận.</p></div>}
+      {findings && <Portraits portrait={p.portrait} name={name} />}
       <div className="st-grid-4 fp-tiles">
         <div className="st-card st-stat sm fp-tile"><div className="fp-tile-head"><span>So với kỳ vọng</span></div><b className={o.diff > 0.05 ? "st-pos" : o.diff < -0.05 ? "st-neg" : ""}>{o.m ? signedDec(o.diff) : "–"}<small>trận</small></b><em>Thắng {o.w}, ELO dự đoán {dec(o.exp)}<Sure level={o.level as Level} /></em></div>
         <div className="st-card st-stat sm fp-tile"><div className="fp-tile-head"><span>{r.sessions} buổi gần nhất</span></div><b>{r.w}/{r.m}<small>thắng</small></b><em>Kỳ vọng {dec(r.exp)} · {r.diff >= 0 ? "hơn" : "kém"} {dec(Math.abs(r.diff))} trận</em></div>
@@ -263,7 +275,7 @@ function FormProfileBlock({ matches, id, name, rangeLabel }: { matches: StatsMat
 }
 
 // ---------- Personal block (the Cá nhân tab and the member page) ----------
-function Personal({ st, data, id, compact, rangeLabel, model, avatarOf, sessions, meId, onOpenMember, filters, matches, review }: { filters?: ReactNode; review?: ReactNode; matches: StatsMatch[]; st: Stats; data: StatsPayload; id: string; compact: boolean; rangeLabel: string; model: NonNullable<ReturnType<typeof useModel>>; avatarOf: (id: string, size?: AvatarSize) => ReactNode; sessions: { date: string; present: string[] }[]; meId: string | null; onOpenMember: (id: string) => void }) {
+function Personal({ st, data, id, compact, rangeLabel, model, avatarOf, sessions, meId, onOpenMember, filters, matches, review }: { filters?: ReactNode; review?: (findings: ReactNode) => ReactNode; matches: StatsMatch[]; st: Stats; data: StatsPayload; id: string; compact: boolean; rangeLabel: string; model: NonNullable<ReturnType<typeof useModel>>; avatarOf: (id: string, size?: AvatarSize) => ReactNode; sessions: { date: string; present: string[] }[]; meId: string | null; onOpenMember: (id: string) => void }) {
   const grown = useGrown();
   const member = model.byId.get(id);
   const p = (st.person as Record<string, Tally & { closeW: number; closeL: number; deuceW: number; deuceL: number; blowW: number; upsetW: number; bestStreak: number; current: { won: boolean; n: number } }>)[id];
@@ -282,9 +294,10 @@ function Personal({ st, data, id, compact, rangeLabel, model, avatarOf, sessions
   const { nemesis, prey } = rivals(st, id, model.nameOf, collator) as { nemesis: [string, Tally][]; prey: [string, Tally][] };
   const partners = bestPartners(st, id, model.nameOf, collator) as [string, Tally][];
   const cur = p.current.n ? `${p.current.won ? "Thắng" : "Thua"} ${p.current.n}` : "–";
-  const profile = <FormProfileBlock matches={matches} id={id} name={name} rangeLabel={rangeLabel} />;
+  // Member page: the AI comment with the patterns first, one block, then the numbers of Hồ sơ phong độ.
+  const profile = <FormProfileBlock matches={matches} id={id} name={name} rangeLabel={rangeLabel} findings={!review} />;
   return <>
-    {compact && <>{profile}{review}</>}
+    {compact && <>{review?.(<ReviewFindings matches={matches} id={id} name={name} />)}{profile}</>}
     <section className="panel st-panel">{head}
       <div className="st-body"><div className="st-me-main">
         <div className="st-ring" role="img" aria-label={`Tỉ lệ thắng ${pct(winRate(p))}`}><svg viewBox="0 0 148 148"><circle className="bg" cx="74" cy="74" r="60" /><circle className="fg" cx="74" cy="74" r="60" style={grow(grown, winRate(p) * 100)} /></svg><div><b><Count value={winRate(p) * 100} format="pct" /></b><span>tỉ lệ thắng</span></div></div>
@@ -538,7 +551,7 @@ export function MemberStatsPage({ data, error, meId, avatar, onOpenMember, membe
         <div><span>4 tuần qua</span><b className={delta >= 0 ? "st-pos" : "st-neg"}>{signed(delta)}</b></div>
       </div>
     </section>
-    <Personal matches={matches} review={<MemberFormReview key={memberId} memberId={memberId} />} st={st} data={data} id={memberId} compact rangeLabel={rangeLabel} model={model} avatarOf={avatarOf} sessions={sessions} meId={meId} onOpenMember={onOpenMember} />
+    <Personal matches={matches} review={(findings) => <MemberFormReview key={memberId} memberId={memberId} findings={findings} />} st={st} data={data} id={memberId} compact rangeLabel={rangeLabel} model={model} avatarOf={avatarOf} sessions={sessions} meId={meId} onOpenMember={onOpenMember} />
     {p && <>
       <div className="st-cols even">
         <section className="panel st-panel"><Head title="Với từng đồng đội" sub="Mọi người đã đánh cùng đội. Bấm để mở trang của người đó." />

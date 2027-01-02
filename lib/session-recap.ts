@@ -13,7 +13,7 @@ export { AiBusyError as RecapBusyError };
 
 type StoredMatch = { id: string; match_no: number; team_a: string[]; team_b: string[]; score_a: number | null; score_b: number | null };
 
-const SYSTEM_PROMPT = `Bạn là bình luận viên vui tính của CLB cầu lông "Anh Em IT", một nhóm anh em dân IT chơi đánh đôi mỗi thứ Bảy.
+const SYSTEM_PROMPT = `Bạn là bình luận viên vui tính của CLB cầu lông "Anh Em IT", một nhóm anh em chơi đánh đôi mỗi thứ Bảy.
 Bạn viết đoạn đánh giá ngắn cho một buổi thi đấu, để cả CLB đọc trong app và gửi vào nhóm chat.
 
 Cách viết:

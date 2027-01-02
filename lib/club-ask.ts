@@ -7,6 +7,7 @@ import { APP_GUIDE } from "@/lib/app-guide";
 import { clubLookups } from "@/lib/club-lookup";
 import { lessonsText } from "@/lib/zalo-lessons";
 import { CLUB_RULES } from "@/lib/club-rules";
+import { formProfile } from "@/lib/form-profile";
 import { analyze, pointDiff, winRate } from "@/lib/stats";
 import { venueFacts } from "@/lib/venue-server";
 import { loadStatsPayload } from "@/lib/stats-server";
@@ -31,6 +32,10 @@ function clubData(data: Payload, months: MonthRow[], today: string) {
     const record = p ? `${p.m} trận, ${p.w} thắng ${p.m - p.w} thua (${pct(p)}), hiệu số ${signed(pointDiff(p))}, chuỗi thắng dài nhất ${p.bestStreak}${p.current ? `, đang ${p.current.won ? "thắng" : "thua"} ${p.current.n} trận liền` : ""}` : "chưa đấu trận nào";
     lines.push(`${index + 1}. ${m.name}: ELO ${Math.round(m.elo)}, Level ${m.level}; ${record}`);
   });
+
+  // The patterns Hồ sơ phong độ names for each member: the only strengths and weaknesses the answer may state.
+  const patterns = ranked.flatMap((m) => (formProfile(data.matches, m.id)?.portrait ?? []).map((f) => `${m.name} · ${f.title} (${f.level === "sure" ? "rõ ràng" : "có dấu hiệu"}): ${f.text}`));
+  lines.push("", "HỒ SƠ PHONG ĐỘ (điểm mạnh, điểm yếu đã được số liệu chứng minh; người không có tên ở đây là chưa có quy luật nào đủ rõ):", ...(patterns.length ? patterns : ["(chưa ai có quy luật đủ rõ)"]));
 
   lines.push("", "CẶP ĐỒNG ĐỘI (cùng đội; trận, thắng, tỉ lệ, hiệu số):");
   Object.values(st.pair).sort((a, b) => b.m - a.m).forEach((q) => lines.push(`${name(q.ids[0])} + ${name(q.ids[1])}: ${q.m} trận, ${q.w} thắng (${pct(q)}), ${signed(pointDiff(q))}`));
@@ -72,6 +77,7 @@ Cách trả lời:
 - Hỏi BXH, bảng ELO hay một danh sách thành viên thì liệt kê ĐỦ mọi thành viên có trong dữ liệu, đúng thứ tự, không chỉ top 3 hay top 5 (trừ khi người hỏi nói rõ chỉ muốn top).
 - Chỉ dựa vào THỂ LỆ và DỮ LIỆU CLB bên dưới. Có mục KẾT QUẢ TRA CỨU CHÍNH XÁC thì dùng số liệu ở đó trước tiên (code đã tính đúng cho câu hỏi này). Sau đó ưu tiên các con số đã tính sẵn (tổng, cặp đồng đội, đối đầu, BXH tháng) thay vì tự cộng lại từ danh sách trận.
 - Khi phải tự đếm từ danh sách trận, đếm cẩn thận và nói rõ là số đếm từ các trận đã lưu.
+- Hỏi ai mạnh/yếu ở đâu, đánh thế nào, nên cải thiện gì: chỉ nói điểm mạnh, điểm yếu có trong HỒ SƠ PHONG ĐỘ (kèm con số), còn lại chỉ kể thành tích; nói rõ app chỉ có tỉ số nên không nhận xét được kỹ thuật.
 - Không có trong dữ liệu thì nói thẳng là app chưa có thông tin đó; không đoán, không bịa.
 - Câu hỏi không liên quan đến CLB hay cầu lông thì từ chối nhẹ nhàng và gợi ý hỏi về CLB.
 - "Tôi", "mình", "em" là người đang hỏi, có tên ở dòng NGƯỜI HỎI.

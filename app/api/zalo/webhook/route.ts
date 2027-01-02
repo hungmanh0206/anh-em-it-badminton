@@ -1146,14 +1146,14 @@ async function handleMessage(message: { text: string; date?: number; displayName
       if (answers[0] === groupHelp) await logUnanswered(admin, question, "not_understood");
       for (const answer of answers) await reply(answer);
     } else {
-      await reply("Chức năng hỏi dữ liệu CLB đang tạm tắt. Bạn vẫn có thể hỏi ai đã hoặc chưa điểm danh.");
+      await reply("Phần hỏi đáp về CLB đang tạm nghỉ. Bạn vẫn có thể hỏi ai đã hoặc chưa điểm danh nhé.");
     }
   } catch (error) {
     if (error instanceof ApiError && error.status < 500) {
       await reply(error.message).catch(() => console.error("Could not send Zalo reply"));
     } else {
       console.error("Zalo message failed", error instanceof Error ? error.message : "unknown");
-      await reply("Mình đang gặp trục trặc khi tra dữ liệu. Bạn thử lại sau ít phút nhé.").catch(() => {});
+      await reply("Mình đang hơi khựng, chưa tra được. Bạn thử lại sau ít phút nhé.").catch(() => {});
     }
   } finally {
     // The link code is never kept.

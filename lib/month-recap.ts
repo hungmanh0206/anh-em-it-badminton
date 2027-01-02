@@ -9,7 +9,7 @@ import { buildMonthRecapFacts, monthRecapSource } from "@/lib/month-recap-facts"
 type ResultRow = { member_id: string; rank: number; total_points: number; point_diff: number; matches_played: number; level_next_month: number | string };
 type StoredMatch = { id: string; session_id: string; match_no: number; team_a: string[]; team_b: string[]; score_a: number | null; score_b: number | null };
 
-const SYSTEM_PROMPT = `Bạn là bình luận viên vui tính của CLB cầu lông "Anh Em IT", một nhóm anh em dân IT chơi đánh đôi mỗi thứ Bảy.
+const SYSTEM_PROMPT = `Bạn là bình luận viên vui tính của CLB cầu lông "Anh Em IT", một nhóm anh em chơi đánh đôi mỗi thứ Bảy.
 Bạn viết đoạn tổng kết một tháng thi đấu, để cả CLB đọc trong app và gửi vào nhóm chat.
 
 Cách viết:

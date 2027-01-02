@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { RevealText } from "./reveal-text";
 
@@ -9,7 +9,7 @@ import { RevealText } from "./reveal-text";
 // AI-written text (a session's review, a month's summary). Every signed-in member can write, rewrite or remove it
 // (removed stays removed until someone asks again); the parent keeps `text` live, so everyone sees each change.
 export type AiReviewLabels = { title: string; write: string; rewrite: string; writing: string; writingText: string; empty: string; remove: string; failed: string };
-export function AiReview({ text, endpoint, payload, labels, onChange, className = "", forcePayload = false, pending = false }: { forcePayload?: boolean; pending?: boolean; text: string; endpoint: string; payload: Record<string, unknown>; labels: AiReviewLabels; onChange: (text: string) => void; className?: string }) {
+export function AiReview({ text, endpoint, payload, labels, onChange, className = "", forcePayload = false, pending = false, children }: { children?: ReactNode; forcePayload?: boolean; pending?: boolean; text: string; endpoint: string; payload: Record<string, unknown>; labels: AiReviewLabels; onChange: (text: string) => void; className?: string }) {
   const [busy, setBusy] = useState<"" | "write" | "remove">("");
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [notice, setNotice] = useState("");
@@ -55,6 +55,7 @@ export function AiReview({ text, endpoint, payload, labels, onChange, className 
     </div>
     {text ? <p className="ai-review-text"><RevealText text={text} animate={text !== firstText} /></p> : <p className="ai-review-empty">{writing ? labels.writingText : labels.empty}</p>}
     {notice && <p className="ai-review-notice">{notice}</p>}
+    {children}
   </section>;
 }
 
@@ -95,7 +96,7 @@ let memberChannelSeq = 0;
 
 // A member's form comment on their page (mounted with key={memberId}, so each member starts empty): read from member_recaps, kept live, and written on its own the first time
 // (or after the member's results changed) — the server decides, so opening the page twice costs no second AI call.
-export function MemberFormReview({ memberId }: { memberId: string }) {
+export function MemberFormReview({ memberId, findings }: { memberId: string; findings?: ReactNode }) {
   const [text, setText] = useState("");
   const [auto, setAuto] = useState(false);
   useEffect(() => {
@@ -132,7 +133,7 @@ export function MemberFormReview({ memberId }: { memberId: string }) {
       .subscribe();
     return () => { cancelled = true; void client.removeChannel(channel); };
   }, [memberId]);
-  return <AiReview className="st-member-review" text={text} endpoint="/api/member-recap" payload={{ memberId }} forcePayload labels={MEMBER_FORM_LABELS} onChange={setText} pending={auto && !text} />;
+  return <AiReview className="st-member-review" text={text} endpoint="/api/member-recap" payload={{ memberId }} forcePayload labels={MEMBER_FORM_LABELS} onChange={setText} pending={auto && !text}>{findings}</AiReview>;
 }
 
 export const SESSION_PREVIEW_LABELS: AiReviewLabels = {

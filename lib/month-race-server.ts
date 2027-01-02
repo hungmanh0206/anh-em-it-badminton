@@ -9,7 +9,7 @@ import { loadStatsPayload } from "@/lib/stats-server";
 
 type ResultRow = { member_id: string; total_points: number; point_diff: number; points_for: number; matches_played: number };
 
-const SYSTEM_PROMPT = `Bạn là bình luận viên vui tính của CLB cầu lông "Anh Em IT", một nhóm anh em dân IT chơi đánh đôi mỗi thứ Bảy.
+const SYSTEM_PROMPT = `Bạn là bình luận viên vui tính của CLB cầu lông "Anh Em IT", một nhóm anh em chơi đánh đôi mỗi thứ Bảy.
 Bạn viết 2–3 câu bình luận ngắn về cuộc đua vô địch tháng, dựa trên khả năng vô địch đã được tính bằng giả lập.
 
 Cách viết:

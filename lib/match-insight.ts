@@ -14,6 +14,7 @@ Bạn viết 1–2 câu dự đoán ngắn cho MỘT trận sắp đấu, dựa 
 Cách viết:
 - Tiếng Việt theo giọng văn của CLB ở trên: một câu dí dỏm. Không markdown, không gạch đầu dòng; tối đa 1 emoji. Dưới 45 chữ.
 - Nói đội nào được đánh giá nhỉnh hơn và vì sao (một lý do có trong dữ liệu), hoặc nói trận cân nếu hai bên gần 50-50.
+- Lý do phải có đủ trận mới đáng tin: thành tích đánh chung hay đối đầu dưới 3 trận thì không lấy làm lý do chính. eloTrack cho biết ở CLB đội được ELO chọn thắng bao nhiêu trận (similar là các trận chênh lệch giống trận này); có thể dùng để nói kèo chắc hay dễ bất ngờ.
 - Đây là dự đoán, không khẳng định kết quả. Chỉ dùng tên và con số có trong dữ liệu.
 
 Chỉ trả về câu dự đoán.`;
@@ -65,6 +66,15 @@ export async function matchInsightFacts(admin: SupabaseClient, { sessionId, a, b
   const form = (id: string) => matches.filter((m) => m.a.includes(id) || m.b.includes(id)).slice(-5)
     .map((m) => ((m.a.includes(id) ? m.sa > m.sb : m.sb > m.sa) ? "T" : "B")).join("");
   const name = (u: string) => byUsername.get(u)!.name;
+  // How often ELO's pick has won in this club: overall, and in matches about as lopsided as this one.
+  const lean = Math.max(chanceA, 1 - chanceA);
+  const rated = matches.filter((m) => typeof m.expA === "number" && m.expA !== 0.5 && m.sa !== m.sb);
+  const pickWon = (m: StatMatch) => (m.expA! > 0.5) === (m.sa > m.sb);
+  const similar = rated.filter((m) => Math.abs(Math.max(m.expA!, 1 - m.expA!) - lean) <= 0.075);
+  const eloTrack = {
+    matches: rated.length, pickWon: rated.filter(pickWon).length,
+    similarMatches: similar.length, similarPickWon: similar.filter(pickWon).length,
+  };
   // The match itself once its score is saved (the same four players, this session, this match number), from team A's
   // side, with the chance ELO gave team A before it.
   const played = session && matchNo ? matches.find((m) => m.date === session.session_date && m.no === matchNo
@@ -80,6 +90,7 @@ export async function matchInsightFacts(admin: SupabaseClient, { sessionId, a, b
     teamA: { names: a.map(name), elo: Math.round(eloA), chance: Math.round(chanceA * 100), together: pairRecord(idsA), form: idsA.map(form) },
     teamB: { names: b.map(name), elo: Math.round(eloB), chance: 100 - Math.round(chanceA * 100), together: pairRecord(idsB), form: idsB.map(form) },
     meetings,
+    eloTrack,
   };
 }
 
@@ -106,7 +117,7 @@ export async function matchInsight(admin: SupabaseClient, request: InsightReques
   if (mode === "predict" && !facts.result && !prediction) {
     const note = await ensureNote(admin, noteKey(request), JSON.stringify([request.a, request.b]), {
       system: SYSTEM_PROMPT,
-      user: `Dữ liệu trận (JSON; chance là % khả năng thắng theo ELO; together là số trận và số thắng khi đánh chung; meetings là các lần hai cặp gặp nhau, aWon là đội A thắng):\n${factsJson}\n\nViết câu dự đoán cho trận này.`,
+      user: `Dữ liệu trận (JSON; chance là % khả năng thắng theo ELO; together là số trận và số thắng khi đánh chung; meetings là các lần hai cặp gặp nhau, aWon là đội A thắng; eloTrack: matches/pickWon là số trận và số lần đội được ELO chọn thắng, similarMatches/similarPickWon là như vậy với các trận chênh lệch giống trận này):\n${factsJson}\n\nViết câu dự đoán cho trận này.`,
     });
     prediction = note?.content || null;
   }
