@@ -1,3 +1,4 @@
+import { playedDayBeforeCreating } from "@/lib/session-changes-server";
 import { ApiError, jsonError, requireAdmin } from "@/lib/supabase-admin";
 import { normalizeSessionDateKey, rescheduledOriginalDateKey, targetSessionDateKey } from "@/lib/session-dates";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -53,6 +54,11 @@ async function getOrCreateSession(admin: SupabaseClient, userId: string, session
       if (!moveError && movedSession) return movedSession as PlaySession;
     }
   }
+
+  // Never a second row for a moved session, nor one for a cancelled week, whatever this server's registry says.
+  const playedDay = await playedDayBeforeCreating(admin, normalizedSessionDate);
+  if (playedDay === null) throw new ApiError(409, "Buổi tuần này đã hủy.");
+  if (playedDay !== normalizedSessionDate) return getOrCreateSession(admin, userId, playedDay);
 
   const { data: created, error: createError } = await admin
     .from("play_sessions")

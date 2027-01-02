@@ -38,3 +38,21 @@ export function loadSessionChanges(admin: SupabaseClient, force = false) {
   pending = run;
   return run;
 }
+
+/**
+ * Asked right before a session row is created: the day it is really played, read from the table itself (not the
+ * registry, which may have failed to load on this server), or null when the week is cancelled. So a moved session is
+ * never created a second time on its old Saturday.
+ */
+export async function playedDayBeforeCreating(admin: SupabaseClient, date: string): Promise<string | null> {
+  const { data, error } = await admin.from("session_changes").select("kind, session_date").eq("original_date", date).maybeSingle();
+  if (error) {
+    if (/session_changes|does not exist|schema cache/i.test(error.message ?? "")) return date;
+    throw error;
+  }
+  const row = data as { kind: string; session_date: string | null } | null;
+  if (!row) return date;
+  // The registry missed it: fill it again for the rest of this request.
+  await loadSessionChanges(admin, true);
+  return row.kind === "cancelled" ? null : row.session_date || date;
+}

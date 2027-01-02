@@ -1,3 +1,4 @@
+import { playedDayBeforeCreating } from "@/lib/session-changes-server";
 import { recalculateEloIfAvailable } from "@/lib/elo/server";
 import { buildDrawReassignmentPlan } from "@/lib/draw-reassign";
 import { monthStart, nextMonthStart, sessionHasResults, syncMonthlyResults } from "@/lib/match-result";
@@ -160,6 +161,11 @@ async function getOrCreateSession(admin: SupabaseClient, userId: string, session
     if (originalError) throw originalError;
     if (originalSession) return await moveSessionToDate(admin, originalSession as PlaySession, normalizedSessionDate);
   }
+
+  // Never a second row for a moved session, nor one for a cancelled week, whatever this server's registry says.
+  const playedDay = await playedDayBeforeCreating(admin, normalizedSessionDate);
+  if (playedDay === null) throw new ApiError(409, "Buổi tuần này đã hủy.");
+  if (playedDay !== normalizedSessionDate) return getOrCreateSession(admin, userId, playedDay);
 
   const { data: created, error: createError } = await admin
     .from("play_sessions")
