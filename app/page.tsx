@@ -3631,7 +3631,7 @@ function Members({ canManage, members, onOpenMember, onEdit, onAdd, notice }: { 
   return <>
     <PageHero
       eyebrow="THÀNH VIÊN CLB"
-      title="Anh em Anh Em IT"
+      title="Đại gia đình Anh Em IT"
       description="Những người cùng ra sân mỗi thứ Bảy, cùng tranh tài và cùng vui."
       statsLabel="Tóm tắt thành viên"
       stats={[

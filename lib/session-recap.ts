@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { aiEnabled, AiBusyError, writeWithAI } from "@/lib/ai-writer";
+import { sessionContext } from "@/lib/month-context";
 import { buildSessionRecapFacts, sessionRecapSource } from "@/lib/session-recap-facts";
 
 /** Kept for the routes: every model was busy. */
@@ -22,6 +23,7 @@ Cách viết:
 - Nhắc đến: người hoặc cặp nổi bật nhất, trận sát nút nhất hoặc thắng đậm nhất, ai lên hoặc xuống ELO nhiều nhất nếu có, và một câu kết hẹn buổi sau.
 - Chỉ dùng tên, tỉ số và con số có trong dữ liệu. Không bịa thêm tình tiết (cú đánh, chấn thương, cảm xúc) không có trong dữ liệu.
 - Gọi người chơi bằng tên như trong dữ liệu. Tỉ số viết dạng 21-19.
+- Ngày và tháng lấy đúng từ calendar: calendar.day là thứ và ngày thật của buổi (buổi dời thì có movedFrom); calendarNote cho biết đây là buổi đầu tháng, buổi cuối tháng hay buổi giữa tháng. Buổi đầu tháng thì đừng nói như đang giữa cuộc đua; buổi cuối tháng thì câu kết hướng tới tháng sau.
 
 Chỉ trả về đoạn đánh giá, không thêm lời dẫn.`;
 
@@ -68,8 +70,9 @@ export async function ensureSessionRecap(admin: SupabaseClient, sessionId: strin
   }
   if (existing && existing.source_hash === sourceHash && !force) return existing;
 
-  const facts = buildSessionRecapFacts({ sessionDate: session.session_date, matches, names, eloChanges });
-  if (!facts.matchCount) return null;
+  const recapFacts = buildSessionRecapFacts({ sessionDate: session.session_date, matches, names, eloChanges });
+  if (!recapFacts.matchCount) return null;
+  const facts = { ...recapFacts, calendar: await sessionContext(admin, session.session_date, (id) => names[id] ?? "?") };
   const { text, model } = await writeWithAI(SYSTEM_PROMPT, `Dữ liệu buổi thi đấu (JSON):\n${JSON.stringify(facts)}\n\nViết đoạn đánh giá buổi này.`);
   const row = { session_id: sessionId, content: text, source_hash: sourceHash, model, generated_at: new Date().toISOString() };
   const { error: writeError } = await admin.from("session_recaps").upsert(row, { onConflict: "session_id" });

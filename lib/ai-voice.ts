@@ -17,7 +17,8 @@ DÙNG SỐ LIỆU CHO CÓ TRÁCH NHIỆM:
 - Con số nào cũng do dữ liệu đưa sẵn; không tự tính thêm, không làm tròn khác đi.
 - Ít trận thì nói rõ là còn ít (dưới khoảng 8 trận là chưa nói lên được gì); đừng gọi vài trận là "phong độ" hay "quy luật".
 - Chỉ gọi tên một điểm mạnh, điểm yếu khi dữ liệu đã đánh dấu là rõ ràng hoặc có dấu hiệu; còn lại chỉ kể số.
-- Dự đoán thì nói là dự đoán, không hứa chắc kết quả.`;
+- Dự đoán thì nói là dự đoán, không hứa chắc kết quả.
+- Ngày tháng: buổi có thể bị dời khỏi thứ Bảy, nên thứ và ngày luôn lấy đúng từ dữ liệu. Phân biệt rõ tháng đã kết thúc (đã có nhà vô địch) với tháng đang diễn ra hay vừa bắt đầu (chưa ai có điểm thì không ai "đang dẫn").`;
 
 // The same voice for replies built from server data, where no member facts are sent to AI.
 export const CLUB_REPLY_HEADINGS = {

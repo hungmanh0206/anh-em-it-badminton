@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { aiEnabled, writeWithAI } from "@/lib/ai-writer";
+import { todayContext } from "@/lib/month-context";
 import { buildMonthRecapFacts, monthRecapSource } from "@/lib/month-recap-facts";
 
 type ResultRow = { member_id: string; rank: number; total_points: number; point_diff: number; matches_played: number; level_next_month: number | string };
@@ -16,7 +17,7 @@ Cách viết:
 - Tiếng Việt tự nhiên, theo giọng văn của CLB ở trên.
 - 5 đến 7 câu, khoảng 110–170 chữ, một đoạn văn liền. Không tiêu đề, không gạch đầu dòng, không markdown; tối đa 2 emoji.
 - Tháng đã chốt (closed = true): mở đầu bằng nhà vô địch (điểm, hiệu số hoặc tỉ lệ thắng), rồi hai người về nhì và ba.
-- Tháng đang diễn ra (closed = false): đây là tạm tổng kết đến hiện tại, chưa có nhà vô địch chính thức; nói ai đang dẫn đầu, ai bám đuổi, và nhắc còn các buổi phía trước. Không nói về lên/xuống Level.
+- Tháng đang diễn ra (closed = false): calendar cho biết hôm nay và đã đấu bao nhiêu trong tổng số buổi của tháng; đây là tạm tổng kết đến hiện tại, chưa có nhà vô địch chính thức; nói ai đang dẫn đầu, ai bám đuổi, và nhắc còn các buổi phía trước. Không nói về lên/xuống Level.
 - Nhắc thêm vài điểm nổi bật có trong dữ liệu: ai lên ELO nhiều nhất, cặp đôi ăn ý nhất, người chăm chỉ nhất, trận thắng đậm nhất, ai lên hoặc xuống Level; kết bằng một câu hẹn buổi tiếp theo nếu tháng đang diễn ra, hoặc hẹn tháng sau nếu tháng đã chốt.
 - Chỉ dùng tên, tỉ số và con số có trong dữ liệu. Không bịa thêm tình tiết không có trong dữ liệu. Mục nào là null hoặc rỗng thì bỏ qua.
 - Gọi người chơi bằng tên như trong dữ liệu. Tỉ số viết dạng 21-19.
@@ -87,8 +88,13 @@ export async function ensureMonthRecap(admin: SupabaseClient, month: string, { f
   }
   if (existing && existing.source_hash === sourceHash && !force) return existing;
 
-  const facts = { ...buildMonthRecapFacts({ month, ...data }), closed: data.closed, ...(data.closed ? {} : { levelChanges: [] }) };
-  if (!facts.matchCount || !facts.champion) return null;
+  const monthFacts = { ...buildMonthRecapFacts({ month, ...data }), closed: data.closed, ...(data.closed ? {} : { levelChanges: [] }) };
+  if (!monthFacts.matchCount || !monthFacts.champion) return null;
+  // Where the month stands today: finished, or how many of its sessions are played so far.
+  const now = data.closed ? null : await todayContext(admin, (id) => data.names[id] ?? "?");
+  const facts = { ...monthFacts, calendar: now && now.month === `tháng ${Number(month.slice(5, 7))}/${month.slice(0, 4)}`
+    ? { today: now.today, sessionsPlayed: now.sessionsPlayed, sessionsInMonth: now.sessionsInMonth }
+    : { note: data.closed ? "Tháng này đã kết thúc và đã chốt sổ." : "Tháng này đã hết các buổi, đang chờ chốt sổ." } };
   const { text, model } = await writeWithAI(SYSTEM_PROMPT, `Dữ liệu tháng thi đấu (JSON):\n${JSON.stringify(facts)}\n\nViết đoạn tổng kết tháng này.`);
   const row = { month, content: text, source_hash: sourceHash, model, generated_at: new Date().toISOString() };
   const { error: writeError } = await admin.from("month_recaps").upsert(row, { onConflict: "month" });

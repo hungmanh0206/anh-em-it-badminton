@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dismissNote, ensureNote } from "@/lib/ai-notes";
 import { ELO_K_FACTOR, ELO_SCALE } from "@/lib/elo/constants";
+import { dayLabel, sessionContext } from "@/lib/month-context";
 import { loadStatsPayload } from "@/lib/stats-server";
 
 export type LineupMatch = { a: [string, string]; b: [string, string] };
@@ -17,6 +18,7 @@ Cách viết:
 - Nhắc đến: trận cân nhất đáng xem nhất, trận kèo lệch nhất (đội cửa dưới có cơ hội làm nên bất ngờ), người có nhiều cơ hội lên ELO nhất, ai đang có phong độ tốt hoặc cần lấy lại phong độ; kết bằng lời chúc cả buổi.
 - "Khả năng thắng" là ước tính theo ELO, không phải chắc chắn; nói như nhận định, đừng khẳng định kết quả.
 - Chỉ dùng tên và con số có trong dữ liệu. Không bịa thêm tình tiết. Gọi trận bằng số trận (Trận 1, Trận 2…).
+- Ngày lấy đúng từ calendar.day (buổi có thể bị dời khỏi thứ Bảy; có movedFrom thì buổi đã dời). Dựa vào calendarNote: buổi đầu tháng thì nói cuộc đua tháng mới bắt đầu, ai cũng 0 điểm (có thể nhắc nhà vô địch tháng trước); buổi cuối tháng thì nói đây là buổi quyết định.
 
 Chỉ trả về đoạn nhận định, không thêm lời dẫn.`;
 
@@ -60,7 +62,7 @@ async function previewFacts(admin: SupabaseClient, sessionId: string, lineup: Li
   const mostUpside = [...upside.entries()].sort((x, y) => y[1] - x[1])[0];
 
   return {
-    date: session.session_date.split("-").reverse().join("/"),
+    calendar: await sessionContext(admin, session.session_date, (id) => data.members.find((m) => m.id === id)?.name ?? "?"),
     matches,
     players: players.map((username) => {
       const member = byUsername.get(username)!;
@@ -76,10 +78,16 @@ async function previewFacts(admin: SupabaseClient, sessionId: string, lineup: Li
 export async function ensureSessionPreview(admin: SupabaseClient, sessionId: string, lineup: LineupMatch[], { force = false } = {}) {
   const facts = await previewFacts(admin, sessionId, lineup);
   if (!facts) return null;
-  return ensureNote(admin, noteKey(sessionId), JSON.stringify(lineup), {
+  // The day too: a session moved to another day gets a preview that says so.
+  return ensureNote(admin, noteKey(sessionId), previewSource(lineup, facts.calendar.day), {
     system: SYSTEM_PROMPT,
     user: `Dữ liệu buổi sắp đấu (JSON; chanceA/chanceB là % khả năng thắng theo ELO):\n${JSON.stringify(facts)}\n\nViết đoạn nhận định trước buổi đấu.`,
   }, { force });
 }
 
-export const dismissSessionPreview = (admin: SupabaseClient, sessionId: string, lineup: LineupMatch[]) => dismissNote(admin, noteKey(sessionId), JSON.stringify(lineup));
+const previewSource = (lineup: LineupMatch[], day: string) => JSON.stringify([lineup, day]);
+
+export async function dismissSessionPreview(admin: SupabaseClient, sessionId: string, lineup: LineupMatch[]) {
+  const { data: session } = await admin.from("play_sessions").select("session_date").eq("id", sessionId).maybeSingle();
+  return dismissNote(admin, noteKey(sessionId), previewSource(lineup, session ? dayLabel((session as { session_date: string }).session_date) : ""));
+}

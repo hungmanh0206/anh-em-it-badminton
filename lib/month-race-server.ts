@@ -5,6 +5,7 @@ import { dismissNote, ensureNote, isMissingNotesTable } from "@/lib/ai-notes";
 import { ELO_SCALE } from "@/lib/elo/constants";
 import { RACE_RUNS, simulateMonthRace } from "@/lib/month-race";
 import { dateKey, sessionDatesOfMonth } from "@/lib/session-dates";
+import { todayContext } from "@/lib/month-context";
 import { loadStatsPayload } from "@/lib/stats-server";
 
 type ResultRow = { member_id: string; total_points: number; point_diff: number; points_for: number; matches_played: number };
@@ -15,6 +16,7 @@ Bạn viết 2–3 câu bình luận ngắn về cuộc đua vô địch tháng,
 Cách viết:
 - Tiếng Việt tự nhiên, theo giọng văn của CLB ở trên. Không tiêu đề, không gạch đầu dòng, không markdown; tối đa 1 emoji.
 - Nói ai đang là ứng viên số một, ai bám đuổi, và cuộc đua còn mở hay gần như ngã ngũ (dựa vào số buổi còn lại).
+- Xem calendar: sessionsPlayed = 0 nghĩa là tháng MỚI BẮT ĐẦU, chưa đấu buổi nào, mọi người đều 0 điểm: nói đây là dự đoán đầu tháng chỉ dựa vào ELO và độ chăm đi, KHÔNG nói ai "đang dẫn", "đang đứng đầu" hay "bám đuổi". previousMonth là tháng vừa kết thúc (có thể nhắc nhẹ nhà vô địch tháng đó); đừng lẫn tháng đó với tháng đang đua.
 - Đây là dự đoán theo ELO và tỉ lệ đi đều, không chắc chắn; đừng khẳng định kết quả.
 - Chỉ dùng tên và con số có trong dữ liệu.
 
@@ -75,13 +77,16 @@ export async function monthRace(admin: SupabaseClient) {
 type Race = NonNullable<Awaited<ReturnType<typeof monthRace>>>;
 
 // The comment follows the race only when it really moves: chances rounded to 5 points, and the sessions left.
-const raceSource = (race: Race) => JSON.stringify([race.sessionsLeft, race.rows.filter((row) => row.chance >= 1).map((row) => [row.name, Math.round(row.chance / 5) * 5])]);
+const raceSource = (race: Race) => JSON.stringify([race.sessionsLeft, race.rows.some((row) => row.points > 0), race.rows.filter((row) => row.chance >= 1).map((row) => [row.name, Math.round(row.chance / 5) * 5])]);
 
 export async function ensureRaceNote(admin: SupabaseClient, race: Race, { force = false } = {}) {
   const contenders = race.rows.filter((row) => row.chance > 0).slice(0, 6);
+  const { data: profiles } = await admin.from("profiles").select("id, full_name");
+  const names = new Map(((profiles || []) as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name]));
+  const calendar = await todayContext(admin, (id) => names.get(id) ?? "?");
   return ensureNote(admin, noteKey(race.month), raceSource(race), {
     system: SYSTEM_PROMPT,
-    user: `Dữ liệu (JSON; chance là % khả năng vô địch, points là điểm hiện tại; sessionsLeft là số buổi còn lại trong tháng):\n${JSON.stringify({ month: race.month.slice(0, 7), sessionsLeft: race.sessionsLeft, contenders: contenders.map(({ name, points, chance }) => ({ name, points, chance })) })}\n\nViết bình luận cuộc đua vô địch tháng.`,
+    user: `Dữ liệu (JSON; chance là % khả năng vô địch, points là điểm hiện tại; sessionsLeft là số buổi còn lại trong tháng; calendar.sessionsPlayed là số buổi đã đấu trong tháng, calendar.previousMonth là tháng vừa kết thúc):\n${JSON.stringify({ month: race.month.slice(0, 7), sessionsLeft: race.sessionsLeft, calendar, contenders: contenders.map(({ name, points, chance }) => ({ name, points, chance })) })}\n\nViết bình luận cuộc đua vô địch tháng.`,
   }, { force });
 }
 
