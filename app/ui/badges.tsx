@@ -1,5 +1,6 @@
 "use client";
 
+import { onAppResume, reloadOnRejoin } from "@/app/ui/live";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -62,8 +63,9 @@ export function BadgeBoard({ avatarOf }: { avatarOf: (username: string) => React
         const id = row.key.slice("badges:".length);
         setBadges((current) => current?.map((badge) => (badge.id === id ? { ...badge, note: row.content || null } : badge)) ?? current);
       })
-      .subscribe();
-    return () => { if (timer.current) window.clearTimeout(timer.current); void client.removeChannel(channel); };
+      .subscribe(reloadOnRejoin(refresh));
+    const stopResume = onAppResume(refresh);
+    return () => { stopResume(); if (timer.current) window.clearTimeout(timer.current); void client.removeChannel(channel); };
   }, []);
 
   if (!badges) return <section className="panel badge-loading" aria-busy="true">Đang tải danh hiệu…</section>;

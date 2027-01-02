@@ -1,5 +1,6 @@
 "use client";
 
+import { onAppResume } from "@/app/ui/live";
 import { useCallback, useEffect, useState } from "react";
 import { backdropDismissProps } from "@/app/ui/modal";
 import { supabase } from "@/lib/supabase";
@@ -34,7 +35,8 @@ export function useVenues(sessionDate: string, signedIn: boolean) {
       // Also after a reconnect, for what changed meanwhile.
       .subscribe((status) => { if (status === "SUBSCRIBED") void reload(); });
     window.queueMicrotask(() => { void reload(); });
-    return () => { void client.removeChannel(channel); };
+    const stopResume = onAppResume(() => { void reload(); });
+    return () => { stopResume(); void client.removeChannel(channel); };
   }, [reload, signedIn]);
 
   // Both throw an Error with the message to show.

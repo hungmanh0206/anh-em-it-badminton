@@ -12,6 +12,7 @@ import { cardArtImage, roundAvatarImage } from "@/app/ui/avatar-image";
 import { useCollapsingTopbar } from "@/app/ui/use-collapsing-topbar";
 import { useModalScrollLock } from "@/app/ui/use-modal-scroll-lock";
 import { SessionCalendar } from "@/app/ui/session-calendar";
+import { onAppResume, reloadOnRejoin } from "@/app/ui/live";
 import { SessionCancelDialog, SessionCancelledCopy, SessionChangeButton, SessionMoveModal, SessionMovedPill, useSessionChanges } from "@/app/ui/session-change";
 import { AiReview, MonthSummaryCard, SESSION_REVIEW_LABELS, SessionPreviewCard } from "@/app/ui/ai-review";
 import { MonthRace } from "@/app/ui/forecast";
@@ -881,8 +882,9 @@ export default function Home() {
     const channel = client.channel(liveChannelName("club-attendance-live"))
       .on("postgres_changes", { event: "*", schema: "public", table: "attendances" }, loadLiveAttendance)
       .on("postgres_changes", { event: "*", schema: "public", table: "play_sessions" }, loadLiveAttendance)
-      .subscribe();
-    return () => { cancelled = true; void client.removeChannel(channel); };
+      .subscribe(reloadOnRejoin(loadLiveAttendance));
+    const stopResume = onAppResume(loadLiveAttendance);
+    return () => { cancelled = true; stopResume(); void client.removeChannel(channel); };
   }, [activeUsername, applyHomeSessionPayload, checkinPopupMode, sessionDateKey, shouldLoadHomeSession]);
   useEffect(() => {
     if (!activeUsername) return;
@@ -1123,8 +1125,9 @@ export default function Home() {
       .on("postgres_changes", { event: "*", schema: "public", table: "elo_ratings" }, () => {
         setRankingRefreshTick((tick) => tick + 1);
       })
-      .subscribe();
-    return () => { void client.removeChannel(channel); };
+      .subscribe(reloadOnRejoin(() => setRankingRefreshTick((tick) => tick + 1)));
+    const stopResume = onAppResume(() => setRankingRefreshTick((tick) => tick + 1));
+    return () => { stopResume(); void client.removeChannel(channel); };
   }, [activeUsername]);
   const statsOpen = screen === "stats" || screen === "member";
   // Thống kê and the member pages show at once: the last copy is kept on the device, and a fresh one is fetched in the
@@ -1175,8 +1178,9 @@ export default function Home() {
       .on("postgres_changes", { event: "*", schema: "public", table: "play_sessions" }, reload)
       // ELO is written after the match itself, so the match event alone can arrive before the new ELO is there.
       .on("postgres_changes", { event: "*", schema: "public", table: "elo_ratings" }, reload)
-      .subscribe();
-    return () => { void client.removeChannel(channel); };
+      .subscribe(reloadOnRejoin(reload));
+    const stopResume = onAppResume(reload);
+    return () => { stopResume(); void client.removeChannel(channel); };
   }, [activeUsername, statsOpen]);
   useEffect(() => {
     if (!attendanceChangeNotice) return;
@@ -1260,8 +1264,9 @@ export default function Home() {
       .channel(liveChannelName("club-history-live"))
       .on("postgres_changes", { event: "*", schema: "public", table: "play_sessions" }, refreshHistory)
       .on("postgres_changes", { event: "*", schema: "public", table: "matches" }, refreshHistory)
-      .subscribe();
-    return () => { void client.removeChannel(channel); };
+      .subscribe(reloadOnRejoin(refreshHistory));
+    const stopResume = onAppResume(refreshHistory);
+    return () => { stopResume(); void client.removeChannel(channel); };
   }, [activeUsername]);
   useEffect(() => {
     setScores({});
@@ -1290,8 +1295,9 @@ export default function Home() {
       setConfirmedMatches(nextConfirmed);
     };
     void loadSavedMatches();
-    const channel = client.channel(liveChannelName("club-match-results")).on("postgres_changes", { event: "*", schema: "public", table: "matches", filter: `session_id=eq.${sessionId}` }, loadSavedMatches).subscribe();
-    return () => { cancelled = true; void client.removeChannel(channel); };
+    const channel = client.channel(liveChannelName("club-match-results")).on("postgres_changes", { event: "*", schema: "public", table: "matches", filter: `session_id=eq.${sessionId}` }, loadSavedMatches).subscribe(reloadOnRejoin(loadSavedMatches));
+    const stopResume = onAppResume(loadSavedMatches);
+    return () => { cancelled = true; stopResume(); void client.removeChannel(channel); };
   }, [sessionId]);
   const drawSelf = async () => {
     if (!activeUser || spinning) return;

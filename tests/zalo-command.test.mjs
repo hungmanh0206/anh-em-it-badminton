@@ -254,3 +254,17 @@ test("moving or cancelling this week's session: the request, then «xác nhận 
     assert.ok(!/session/.test(parseZaloCommand(text).kind), text);
   }
 });
+
+test("the admin's «draw for everyone» in its everyday forms", () => {
+  for (const phrase of ["bốc số tất cả đi", "bốc số cho mọi người", "bốc hết đi", "bốc số hết luôn", "bốc cho cả nhóm nhé", "quay số cho ae đi", "bot bốc số cho những người còn lại", "chọn số cho cả anh em luôn", "bốc số toàn bộ"]) {
+    const parsed = parseZaloCommand(phrase);
+    assert.equal(parsed.kind, "open_draw", phrase);
+    assert.equal(parsed.drawAll, true, phrase);
+  }
+  // Still one's own draw, a question, or the list of numbers.
+  assert.equal(parseZaloCommand("bốc số").kind, "draw");
+  // «anh em» alone is the sender (anh) talking to the bot (em).
+  assert.notEqual(parseZaloCommand("bốc số giúp anh em").drawAll, true);
+  assert.notEqual(parseZaloCommand("bốc số hết chưa").drawAll, true);
+  assert.equal(parseZaloCommand("mọi người bốc được số mấy").kind, "draw_list");
+});

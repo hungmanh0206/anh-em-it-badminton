@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { CLUB_REPLY_HEADINGS } from "@/lib/ai-voice";
 import { aiEnabled, chatWithAI, type ChatTurn } from "@/lib/ai-writer";
 import { askClub } from "@/lib/club-ask";
+import { claimsAction } from "@/lib/zalo-guard";
 import { routeZaloMessage } from "@/lib/zalo-ai";
 import { CLUB_RULES } from "@/lib/club-rules";
 import { zaloEloReply, zaloMatchReply, zaloMemberMatches, zaloScheduleReply, zaloScoreTarget, zaloSessionDay, zaloToday, zaloWeekScheduleText, type ZaloPeriod } from "@/lib/zalo-competition";
@@ -346,7 +347,7 @@ type ParsedCommand = ReturnType<typeof parseZaloCommand>;
 async function handleMessage(message: { text: string; date?: number; displayName?: string }, chatId: string, senderId: string, privateChat: boolean, parsed: ParsedCommand) {
   let { kind, subject, matchNo, question, period, scores } = parsed;
   // «Bốc số cho mọi người»: the admin's open-draw step that also draws for everyone going who has no number yet.
-  const drawAll = "drawAll" in parsed && parsed.drawAll === true;
+  let drawAll = "drawAll" in parsed && parsed.drawAll === true;
   // Scores written out in full by an admin («trận 8 14-21»): saved at once. A score the AI only worked out is asked first.
   let entries = parsed.entries;
   // Everything the bot says to this message, kept with the question as the conversation's next turn.
@@ -542,6 +543,15 @@ async function handleMessage(message: { text: string; date?: number; displayName
       if (routed?.kind === "member_identity" && !/\b(?:la ai|ten gi|ten la gi)\b/.test(plain)) routed.kind = "question";
       // The title race is for «ai vô địch tháng này»; «khả năng anh Mạnh đạt 4 điểm» asks about one member's matches.
       if (routed?.kind === "title_race" && !/\b(?:vo dich|quan quan|len ngoi|gianh cup|am cup|top 1|dan dau|dung dau|nhat thang|cuoc dua)\b/.test(plain)) routed.kind = "question";
+      // «Bốc số cho mọi người» in other words: done at once when the AI is sure, otherwise the exact phrase is offered.
+      if (routed?.kind === "draw_all") {
+        if (!routed.sure || asking) {
+          await reply(`Bạn muốn mình bốc số cho mọi người đi mà chưa có số? ${privateChat ? "G" : "Nhắc bot và g"}õ «bốc số cho mọi người» để mình bốc.`);
+          return;
+        }
+        routed.kind = "open_draw";
+        drawAll = true;
+      }
       if (routed && routed.kind !== "question") {
         kind = routed.kind;
         subject = routed.subject;
@@ -1087,6 +1097,7 @@ async function handleMessage(message: { text: string; date?: number; displayName
           "Bot làm được: điểm danh / báo vắng / bốc số cho chính người nhắn (bot nhận ra thành viên qua tên Zalo, không cần kết nối); tra BXH, ELO, kết quả và dự đoán trận, ai đã / chưa điểm danh, sân thi đấu (địa chỉ, link chỉ đường), thể lệ. Bot tự xác nhận điểm danh & mở chọn số khi cả CLB đã trả lời (từ 5 người đi). Admin và Sub-admin nhờ bot mở chọn số, «bốc số cho mọi người» (bốc luôn cho mọi người đi chưa có số), tạo lịch, nhập tỉ số («trận 3 21-15») và xóa tỉ số; riêng Admin nhờ bot chốt BXH. Bot tự báo trong nhóm khi đủ người điểm danh, khi mở chọn số, có lịch, nhập xong điểm, và nhắc lúc 9h sáng từ thứ Tư. Ngoài lệnh «bốc số cho mọi người» của Admin, bot không điểm danh / bốc số hộ từng người khác.",
           profile?.is_active && link ? `Người nhắn có vai trò ${effectiveMemberRole(profile.role, profile.description) === "admin" ? "Admin" : effectiveMemberRole(profile.role, profile.description) === "sub-admin" ? "Sub-admin" : "thành viên"} trong app.` : "",
           "Nếu người hỏi chưa liên kết, không suy đoán họ là thành viên nào.",
+          "QUAN TRỌNG: trong câu trả lời này bạn KHÔNG làm được việc gì trong app (không điểm danh, không bốc số, không lưu tỉ số, không tạo lịch, không dời / hủy buổi, không chốt BXH). TUYỆT ĐỐI không nói là đã làm hay vừa làm những việc đó, không bịa số đã bốc hay tỉ số. Người nhắn nhờ làm một việc thì nói rõ là bot chưa làm, và chỉ câu lệnh đúng để nhắn lại (ví dụ «bốc số cho mọi người», «điểm danh», «trận 3 21-15», «tạo lịch»).",
         ].filter(Boolean).join("\n");
         ({ text: answer } = await askClub(admin, profile?.is_active && profile.full_name ? profile.full_name : (selfName ?? "thành viên chưa liên kết"), [
           ...history,
@@ -1102,6 +1113,11 @@ async function handleMessage(message: { text: string; date?: number; displayName
         answer = fixed[0] !== groupHelp ? fixed.join("\n\n") : "Mình đang hơi chậm, chưa trả lời kịp câu này. Bạn hỏi lại giúp mình sau ít phút nhé.";
       }
       answer = plainZaloText(answer);
+      // The free answer never acts: one that says it did (drew, saved, checked in, scheduled, moved…) is not sent.
+      if (claimsAction(answer)) {
+        await logUnanswered(admin, question, "not_understood", `(AI nhận là đã làm, không gửi) ${answer.slice(0, 300)}`);
+        answer = "Mình chưa làm gì cả: câu này mình chưa hiểu thành lệnh. Bạn nhắn lại đúng lệnh giúp mình nhé, ví dụ «điểm danh», «bốc số», «bốc số cho mọi người» (Admin / Sub-admin), «trận 3 21-15», «tạo lịch».";
+      }
       await reply(answer.length > 2000 ? `${answer.slice(0, 1997)}...` : answer);
       // «Không phải, … mới đúng» right after an answer: the bot drafts a lesson from the correction, for the admin to approve.
       const plainQuestion = normalizeZaloText(question);
