@@ -1,0 +1,97 @@
+/* «Hồ sơ phong độ» on the member page and Thống kê › Cá nhân (app/ui/stats-screens.tsx FormProfileBlock, numbers in
+   lib/form-profile.js). Built from the Thống kê pieces (.st-card glass, .st-stat, the win / lose colours) and laid out
+   on the system's gaps; nothing here draws a border. */
+
+.fp {
+  --fp-sure: #11703c;
+  --fp-sure-bg: rgba(22, 163, 74, 0.13);
+  --fp-hint: #9a6200;
+  --fp-hint-bg: rgba(230, 160, 0, 0.16);
+  --fp-mark: rgba(29, 22, 9, 0.62);
+  --fp-portrait: linear-gradient(135deg, rgba(255, 214, 107, 0.42), rgba(255, 233, 170, 0.26));
+}
+
+:root[data-theme="dark"] .fp {
+  --fp-sure: #6ee7a0;
+  --fp-sure-bg: rgba(74, 222, 128, 0.16);
+  --fp-hint: #ffd27a;
+  --fp-hint-bg: rgba(255, 200, 61, 0.16);
+  --fp-mark: rgba(255, 250, 240, 0.7);
+  --fp-portrait: linear-gradient(135deg, rgba(255, 200, 61, 0.2), rgba(255, 200, 61, 0.07));
+}
+
+/* Confidence: green when sure, amber for a hint, quiet grey otherwise. */
+.fp-level.is-sure { background: var(--fp-sure-bg); color: var(--fp-sure); }
+.fp-level.is-hint { background: var(--fp-hint-bg); color: var(--fp-hint); }
+.fp-level.is-maybe { background: var(--pill); color: var(--st-faint); }
+.fp-level::before { content: ""; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: currentColor; }
+
+/* ---------- Chân dung ---------- */
+.fp-portraits { display: grid; gap: var(--card-gap); }
+.fp-portraits.is-many { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.st-card.fp-portrait { padding: 16px 18px; background: var(--fp-portrait), var(--glass-card); }
+.st-card.fp-portrait.is-calm { background: var(--glass-card); }
+.fp-portrait-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fp-portrait h3 { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; }
+.fp-portrait.is-calm h3 { font-size: 15.5px; }
+.fp-portrait p { margin: 6px 0 0; color: var(--bar-muted); font-size: 13.5px; font-weight: 600; line-height: 1.55; text-wrap: pretty; }
+.fp-portrait:not(.is-calm) p { color: var(--bar-text); }
+
+/* ---------- Tiles ---------- */
+.fp-tile { display: flex; flex-direction: column; }
+.fp-tile-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 6px; min-height: 20px; }
+.fp-tile-head > span:first-child { color: var(--bar-muted); font-size: 10px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.fp-tile-head .st-chip { font-size: 10px; padding: 1px 7px; }
+.st-stat.fp-tile > b { margin-top: 8px; font-variant-numeric: tabular-nums; }
+.st-stat.fp-tile > em { margin-top: 8px; line-height: 1.4; }
+.st-stat.fp-tile > em .st-chip { display: flex; width: max-content; margin-top: 8px; font-size: 10px; padding: 1px 7px; }
+
+/* ---------- Cards ---------- */
+.fp-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--card-gap); }
+.fp-cards-wide { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+.fp-card { display: flex; flex-direction: column; }
+.fp-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 22px; }
+.fp-card h3 { margin: 0; font-size: 15px; font-weight: 800; line-height: 1.3; }
+.fp-card-sub { margin: 4px 0 6px; color: var(--st-faint); font-size: 12px; font-weight: 600; line-height: 1.45; }
+/* Rows share the card's height evenly, so two cards side by side end level with no empty band. */
+.fp-rows { display: flex; flex: 1 1 auto; flex-direction: column; justify-content: space-evenly; gap: 2px; }
+.fp-none { margin: 10px 0 0; color: var(--st-faint); font-size: 12.5px; font-weight: 600; }
+
+/* A rate against the club: label, bar with the club's mark, value. */
+.fp-rate { display: grid; grid-template-columns: 84px minmax(0, 1fr) 52px; align-items: center; gap: 12px; padding: 7px 0; }
+.fp-rate-label { display: grid; min-width: 0; }
+.fp-rate-label b { overflow: hidden; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.fp-rate-label small, .fp-rate-value small { color: var(--st-faint); font-size: 11px; font-weight: 600; }
+.fp-bar { position: relative; height: 10px; border-radius: 999px; background: var(--st-track); }
+.fp-bar-fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--v, 0) * 1%); border-radius: inherit; background: var(--st-win); transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.fp-bar-fill.low { background: var(--st-lose); }
+.fp-bar-mark { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--fp-mark); }
+.fp-rate-value { display: grid; justify-items: end; }
+.fp-rate-value b { font-size: 14px; font-weight: 800; }
+.fp-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; color: var(--st-faint); font-size: 11.5px; font-weight: 700; }
+.fp-key span { display: inline-flex; align-items: center; gap: 6px; }
+.fp-key-fill { width: 14px; height: 6px; border-radius: 999px; background: var(--st-win); }
+.fp-key-mark { width: 2px; height: 12px; border-radius: 2px; background: var(--fp-mark); }
+
+/* Sessions against the expectation: up for more wins than ELO expected, down for fewer. */
+.fp-bars { position: relative; display: flex; align-items: stretch; justify-content: space-between; gap: 4px; height: 132px; margin-top: 6px; }
+.fp-bars::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px dashed var(--st-grid-line); }
+.fp-bars-col { position: relative; flex: 1 1 0; min-width: 0; max-width: 40px; }
+.fp-bars-col i { position: absolute; left: 14%; right: 14%; border-radius: 4px; }
+.fp-bars-col i.up { bottom: 50%; background: var(--st-win); }
+.fp-bars-col i.down { top: 50%; background: var(--st-lose); }
+.fp-axis { display: flex; justify-content: space-between; margin: 8px 0 0; color: var(--st-faint); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1024px) {
+  .fp-cards-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 700px) {
+  .fp-cards, .fp-cards-wide { grid-template-columns: minmax(0, 1fr); }
+  .fp-rate { grid-template-columns: 76px minmax(0, 1fr) 48px; gap: 10px; }
+  .fp-portrait h3 { font-size: 17px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fp-bar-fill { transition: none; }
+}

@@ -2,6 +2,7 @@
 
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { analyze, attendance, bestPartners, eloChange, eloSeries, highlights, inRange, MIN_MATCHES, CLOSE_MARGIN, monthsWithMatches, pairKey, pointDiff, rivals, winRate } from "@/lib/stats";
+import { formProfile } from "@/lib/form-profile";
 import { MemberFormReview } from "./ai-review";
 import { GlassSelect } from "./glass-select";
 import { LevelRing } from "./level-ring";
@@ -184,8 +185,85 @@ function useModel(data: StatsPayload | null) {
   }, [data]);
 }
 
+// ---------- Hồ sơ phong độ (lib/form-profile.js) ----------
+type FormProfile = NonNullable<ReturnType<typeof formProfile>>;
+type Level = "sure" | "hint" | "maybe";
+const LEVEL_LABEL: Record<Level, string> = { sure: "Rõ ràng", hint: "Có dấu hiệu", maybe: "Chưa chắc" };
+const dec = (n: number) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(n);
+const signedDec = (n: number) => (Math.abs(n) < 0.05 ? dec(0) : n > 0 ? `+${dec(n)}` : dec(n));
+
+function Sure({ level }: { level: Level }) {
+  return <span className={`st-chip fp-level is-${level}`} title={level === "sure" ? "Chênh lệch đủ lớn, khó là may rủi" : level === "hint" ? "Có chênh lệch, nhưng chưa thật chắc" : "Chênh lệch còn nằm trong mức may rủi"}>{LEVEL_LABEL[level]}</span>;
+}
+
+// One win rate against the club's: the bar, the club's mark on it, the rate and the record.
+function RateRow({ label, sub, w, m, club, grown }: { label: string; sub: string; w: number; m: number; club: number; grown: boolean }) {
+  const value = m ? w / m : 0;
+  return <div className="fp-rate">
+    <span className="fp-rate-label"><b>{label}</b><small>{sub}</small></span>
+    <span className="fp-bar" role="img" aria-label={`${label}: thắng ${w}/${m} trận, ${pct(value)}; trung bình CLB ${pct(club)}`}>
+      <span className={"fp-bar-fill" + (value < club ? " low" : "")} style={grow(grown, value * 100)} />
+      <i className="fp-bar-mark" style={{ left: `${club * 100}%` }} />
+    </span>
+    <span className="fp-rate-value"><b className="st-num">{m ? pct(value) : "–"}</b><small className="st-num">{w}/{m}</small></span>
+  </div>;
+}
+
+const RateKey = ({ name }: { name: string }) => <p className="fp-key"><span><i className="fp-key-fill" />{name}</span><span><i className="fp-key-mark" />Vạch: trung bình CLB</span></p>;
+
+function SessionBars({ sessions }: { sessions: FormProfile["bySession"] }) {
+  const peak = Math.max(1, ...sessions.map((s) => Math.abs(s.over)));
+  const ahead = sessions.slice(-6).filter((s) => s.known && s.over > 0.05).length;
+  const middle = sessions[Math.floor((sessions.length - 1) / 2)];
+  return <>
+    <p className="fp-card-sub">Cột xanh: thắng nhiều hơn ELO dự đoán, cột đỏ: ít hơn.{sessions.length >= 6 ? ` ${ahead} trong 6 buổi gần nhất vượt kỳ vọng.` : ""}</p>
+    <div className="fp-bars" role="img" aria-label={`Kết quả so với kỳ vọng ELO qua ${sessions.length} buổi`}>
+      {sessions.map((s) => <span key={s.date} className="fp-bars-col" title={`${fmtDate(s.date)}: thắng ${s.w}/${s.m}${s.known ? `, ${s.over >= 0 ? "hơn" : "kém"} kỳ vọng ${dec(Math.abs(s.over))} trận` : ""}`}>
+        {s.known > 0 && <i className={s.over >= 0 ? "up" : "down"} style={{ height: `${Math.max(3, (Math.abs(s.over) / peak) * 50)}%` }} />}
+      </span>)}
+    </div>
+    <p className="fp-axis"><span>{fmtDate(sessions[0].date)}</span>{sessions.length > 2 && <span>{fmtDate(middle.date)}</span>}<span>{fmtDate(sessions[sessions.length - 1].date)}</span></p>
+  </>;
+}
+
+function FormProfileBlock({ matches, id, name, rangeLabel }: { matches: StatsMatch[]; id: string; name: string; rangeLabel: string }) {
+  const grown = useGrown();
+  const p = useMemo(() => formProfile(matches, id), [matches, id]);
+  if (!p) return null;
+  const o = p.overall, r = p.recent, h = p.halves, c = p.close;
+  return <section className="panel st-panel fp">
+    <Head title="Hồ sơ phong độ" sub={`${rangeLabel} · ${p.matches} trận có tỉ số · ${p.sessions} buổi`}><RateKey name={name} /></Head>
+    <div className="st-body">
+      {p.portrait.length
+        ? <div className={"fp-portraits" + (p.portrait.length > 1 ? " is-many" : "")}>{p.portrait.map((x) => <div key={x.key} className="st-card fp-portrait"><div className="fp-portrait-head"><h3>{x.title}</h3><Sure level={x.level as Level} /></div><p>{x.text}</p></div>)}</div>
+        : <div className="st-card fp-portrait is-calm"><div className="fp-portrait-head"><h3>Chưa có quy luật nào đủ rõ</h3></div><p>Các chênh lệch của {name} còn nằm trong mức may rủi, nên chưa gọi tên được. Số liệu bên dưới vẫn chính xác, chỉ là chưa đủ để kết luận.</p></div>}
+      <div className="st-grid-4 fp-tiles">
+        <div className="st-card st-stat sm fp-tile"><div className="fp-tile-head"><span>So với kỳ vọng</span></div><b className={o.diff > 0.05 ? "st-pos" : o.diff < -0.05 ? "st-neg" : ""}>{o.m ? signedDec(o.diff) : "–"}<small>trận</small></b><em>Thắng {o.w}, ELO dự đoán {dec(o.exp)}<Sure level={o.level as Level} /></em></div>
+        <div className="st-card st-stat sm fp-tile"><div className="fp-tile-head"><span>{r.sessions} buổi gần nhất</span></div><b>{r.w}/{r.m}<small>thắng</small></b><em>Kỳ vọng {dec(r.exp)} · {r.diff >= 0 ? "hơn" : "kém"} {dec(Math.abs(r.diff))} trận</em></div>
+        <div className="st-card st-stat sm fp-tile"><div className="fp-tile-head"><span>Điểm mỗi trận</span></div><b>{dec(p.points.pf)}<small>– {dec(p.points.pa)}</small></b><em>Ghi trung bình – thua trung bình</em></div>
+        <div className="st-card st-stat sm fp-tile"><div className="fp-tile-head"><span>Độ ổn định</span></div><b>±{dec(p.spread)}<small>điểm</small></b><em>Hiệu số dao động · CLB ±{dec(p.clubSpread)}</em></div>
+      </div>
+      <div className="fp-cards">
+        <div className="st-card fp-card"><div className="fp-card-head"><h3>Đầu buổi và cuối buổi</h3><Sure level={h.level as Level} /></div><p className="fp-card-sub">Mỗi buổi chia đôi theo thứ tự trận.</p>
+          <div className="fp-rows"><RateRow label="Nửa đầu" sub={`${h.early.m} trận`} w={h.early.w} m={h.early.m} club={h.club.early} grown={grown} />
+          <RateRow label="Nửa sau" sub={`${h.late.m} trận`} w={h.late.w} m={h.late.m} club={h.club.late} grown={grown} /></div></div>
+        <div className="st-card fp-card"><div className="fp-card-head"><h3>Theo cửa trận</h3></div><p className="fp-card-sub">Cơ hội thắng ELO tính cho đội trước trận.</p>
+          <div className="fp-rows"><RateRow label="Cửa trên" sub="ELO trên 55%" w={p.odds.fav.w} m={p.odds.fav.m} club={p.odds.fav.club} grown={grown} />
+          <RateRow label="Cân kèo" sub="45 – 55%" w={p.odds.even.w} m={p.odds.even.m} club={p.odds.even.club} grown={grown} />
+          <RateRow label="Cửa dưới" sub="ELO dưới 45%" w={p.odds.dog.w} m={p.odds.dog.m} club={p.odds.dog.club} grown={grown} /></div></div>
+      </div>
+      <div className="fp-cards fp-cards-wide">
+        <div className="st-card fp-card"><div className="fp-card-head"><h3>So với kỳ vọng từng buổi</h3></div><SessionBars sessions={p.bySession} /></div>
+        <div className="st-card fp-card"><div className="fp-card-head"><h3>Trận căng</h3><Sure level={c.level as Level} /></div><p className="fp-card-sub">Sát nút: cách {CLOSE_MARGIN} điểm trở xuống. Deuce: đội thắng ghi quá 21.</p>
+          {c.m ? <div className="fp-rows"><RateRow label="Sát nút" sub={`${c.narrow.m} trận`} w={c.narrow.w} m={c.narrow.m} club={c.narrow.club} grown={grown} />
+          <RateRow label="Deuce" sub={`${c.deuce.m} trận`} w={c.deuce.w} m={c.deuce.m} club={c.deuce.club} grown={grown} /></div> : <p className="fp-none">Chưa có trận sát nút hay deuce nào.</p>}</div>
+      </div>
+    </div>
+  </section>;
+}
+
 // ---------- Personal block (the Cá nhân tab and the member page) ----------
-function Personal({ st, data, id, compact, rangeLabel, model, avatarOf, sessions, meId, onOpenMember, filters }: { filters?: ReactNode; st: Stats; data: StatsPayload; id: string; compact: boolean; rangeLabel: string; model: NonNullable<ReturnType<typeof useModel>>; avatarOf: (id: string, size?: AvatarSize) => ReactNode; sessions: { date: string; present: string[] }[]; meId: string | null; onOpenMember: (id: string) => void }) {
+function Personal({ st, data, id, compact, rangeLabel, model, avatarOf, sessions, meId, onOpenMember, filters, matches, review }: { filters?: ReactNode; review?: ReactNode; matches: StatsMatch[]; st: Stats; data: StatsPayload; id: string; compact: boolean; rangeLabel: string; model: NonNullable<ReturnType<typeof useModel>>; avatarOf: (id: string, size?: AvatarSize) => ReactNode; sessions: { date: string; present: string[] }[]; meId: string | null; onOpenMember: (id: string) => void }) {
   const grown = useGrown();
   const member = model.byId.get(id);
   const p = (st.person as Record<string, Tally & { closeW: number; closeL: number; deuceW: number; deuceL: number; blowW: number; upsetW: number; bestStreak: number; current: { won: boolean; n: number } }>)[id];
@@ -204,7 +282,9 @@ function Personal({ st, data, id, compact, rangeLabel, model, avatarOf, sessions
   const { nemesis, prey } = rivals(st, id, model.nameOf, collator) as { nemesis: [string, Tally][]; prey: [string, Tally][] };
   const partners = bestPartners(st, id, model.nameOf, collator) as [string, Tally][];
   const cur = p.current.n ? `${p.current.won ? "Thắng" : "Thua"} ${p.current.n}` : "–";
+  const profile = <FormProfileBlock matches={matches} id={id} name={name} rangeLabel={rangeLabel} />;
   return <>
+    {compact && <>{profile}{review}</>}
     <section className="panel st-panel">{head}
       <div className="st-body"><div className="st-me-main">
         <div className="st-ring" role="img" aria-label={`Tỉ lệ thắng ${pct(winRate(p))}`}><svg viewBox="0 0 148 148"><circle className="bg" cx="74" cy="74" r="60" /><circle className="fg" cx="74" cy="74" r="60" style={grow(grown, winRate(p) * 100)} /></svg><div><b><Count value={winRate(p) * 100} format="pct" /></b><span>tỉ lệ thắng</span></div></div>
@@ -220,6 +300,7 @@ function Personal({ st, data, id, compact, rangeLabel, model, avatarOf, sessions
         </div>
       </div></div>
     </section>
+    {!compact && profile}
     <section className="panel st-panel"><Head title={`ELO của ${name}`} sub="Sau mỗi buổi trong khoảng thời gian đã chọn." /><div className="st-body"><EloChart ids={[id]} points={eloSeries(data.eloBySession, sessions)} nameOf={model.nameOf} /></div></section>
     <section className="panel st-panel"><Head title="Chuyên cần" sub="Các buổi đã diễn ra trong khoảng thời gian đã chọn." />
       <div className="st-body"><div className="st-attend">
@@ -399,7 +480,7 @@ export function StatsScreen({ data, error, meId, avatar, onOpenMember }: Common)
         <div className="st-body"><Heat ids={model.eloRank.map((m) => m.id)} get={(x, y) => h2h[x]?.[y]} none="chưa gặp" nameOf={model.nameOf} /></div>
       </section>
     </>;
-  } else body = personId ? <Personal st={st} data={data} id={personId} compact={false} rangeLabel={rangeLabel} model={model} avatarOf={avatarOf} sessions={sessions} meId={me} onOpenMember={onOpenMember} filters={cardFilters} /> : null;
+  } else body = personId ? <Personal matches={matches} st={st} data={data} id={personId} compact={false} rangeLabel={rangeLabel} model={model} avatarOf={avatarOf} sessions={sessions} meId={me} onOpenMember={onOpenMember} filters={cardFilters} /> : null;
 
   return <>
     <PageHero eyebrow="THỐNG KÊ" title="Số liệu thi đấu của CLB" description="Ai đánh cặp hợp nhau, ai là khắc tinh của ai, phong độ ELO đi lên hay đi xuống. Số liệu tính từ các trận đã có tỉ số." statsLabel="Tóm tắt" stats={[{ label: "Trận đã tính", value: nf.format(st.n) }, { label: "Buổi", value: nf.format(sessions.length) }]} />
@@ -457,8 +538,7 @@ export function MemberStatsPage({ data, error, meId, avatar, onOpenMember, membe
         <div><span>4 tuần qua</span><b className={delta >= 0 ? "st-pos" : "st-neg"}>{signed(delta)}</b></div>
       </div>
     </section>
-    <MemberFormReview key={memberId} memberId={memberId} />
-    <Personal st={st} data={data} id={memberId} compact rangeLabel={rangeLabel} model={model} avatarOf={avatarOf} sessions={sessions} meId={meId} onOpenMember={onOpenMember} />
+    <Personal matches={matches} review={<MemberFormReview key={memberId} memberId={memberId} />} st={st} data={data} id={memberId} compact rangeLabel={rangeLabel} model={model} avatarOf={avatarOf} sessions={sessions} meId={meId} onOpenMember={onOpenMember} />
     {p && <>
       <div className="st-cols even">
         <section className="panel st-panel"><Head title="Với từng đồng đội" sub="Mọi người đã đánh cùng đội. Bấm để mở trang của người đó." />

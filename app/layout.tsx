@@ -57,6 +57,7 @@ import "./photo-fullscreen.css";
 import "./dark-theme.css";
 import "./button-states.css";
 import "./stats.css";
+import "./form-profile.css";
 import "./draw-board.css";
 import "./session-calendar.css";
 import "./session-recap.css";
